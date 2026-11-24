@@ -1,7 +1,7 @@
 # CRAFTLINE — Project Status
 
 **Last Updated:** 2026-11-25  
-**Current Phase:** Part 1 — Stage 4 Configuration Checkpoint (Waiting for User Firebase Web App Config)
+**Current Phase:** Part 1 — Stage 4 Complete (Ready for Stage 5: Platform Development)
 
 ---
 
@@ -15,27 +15,36 @@
 3. **Stage 3: Project Foundation** (Git commit `6444608`)
    - Next.js 16.4.6, React 19.3.1, TypeScript 5, Tailwind CSS 4.3.3, `firebase` 13.4.0, `lucide-react` 1.79.0.
    - Design tokens, `ThemeProvider`, UI primitives, feedback components, root layout, and entry page.
-4. **Stage 4 (Part A — Pre-Checkpoint Preparation):**
-   - Hardened `src/lib/firebase/{config,auth,firestore}.ts` with safe singleton initialization, config validation (`getFirebaseConfigStatus()`), `requireFirebaseAuth()` / `requireFirebaseDb()`, and optional local emulator support.
-   - Created `firebase.json`, baseline `firestore.rules` (deny-by-default; owner-only `users` & `userPreferences`), and `firestore.indexes.json`.
-   - Updated `.env.example`, `README.md`, and created `docs/firebase-setup.md` and `docs/firestore-schema.md`.
+4. **Stage 4: Firebase Configuration & Real Backend Integration**
+   - Hardened `src/lib/firebase/{config,auth,firestore}.ts` with safe singleton initialization, config validation, and optional emulator support.
+   - Created `firebase.json`, baseline `firestore.rules`, `firestore.indexes.json`, `docs/firebase-setup.md`, `docs/firestore-schema.md`, and updated `README.md` & `.env.example`.
+   - Configured `.env.local` (verified gitignored) for Firebase project `craftline-65861`.
+   - Verified live Firebase initialization (`projectId=craftline-65861`), live Auth connectivity (`auth/invalid-credential` on dummy probe), and live Firestore connectivity (`permission-denied` under production rules).
 
 ---
 
 ## Remaining Milestones
 
-- **Stage 4 (Part B — Post-Config):** Receive Firebase Web App config, create `.env.local`, verify real Auth & Firestore connectivity.
-- **Stage 5:** Platform Development (Auth UI, Onboarding, Orgs, Workspaces, RBAC, Shell, Dashboard, Module Manager, Settings, Notifications).
-- **Stage 6:** Security Implementation (Full multi-tenant `firestore.rules` & testing).
-- **Stage 7:** Testing & Documentation.
-- **Stage 8:** Completion Report.
+- **Stage 5:** Platform Development
+  - Authentication (`AuthProvider`, `/login`, `/register`, `/forgot-password`, `/verify-email`, protected route guards)
+  - Onboarding (`/onboarding` multi-step flow with Firestore persistence)
+  - Organizations & Workspaces services and switcher
+  - Membership & RBAC (`usePermissions`, member management)
+  - Global Application Shell (sidebar, topbar, workspace selector, global search, mobile drawer)
+  - Central Dashboard (`/dashboard`)
+  - Module Manager (`/modules`)
+  - Centralized Settings (`/settings/*`)
+  - In-App Notification System (`/notifications`)
+- **Stage 6:** Security Implementation (Full multi-tenant `firestore.rules` deployment & testing)
+- **Stage 7:** Testing & Documentation
+- **Stage 8:** Completion Report
 
 ---
 
 ## Current Architecture
 
 - **Frontend:** Next.js App Router + React 19 + TypeScript (strict) + Tailwind CSS v4
-- **Backend / Auth / DB:** Firebase Auth + Cloud Firestore (Client Web SDK only, Spark Plan compatible)
+- **Backend / Auth / DB:** Firebase Auth + Cloud Firestore (Client Web SDK v13, project `craftline-65861`, Spark Plan)
 - **Hosting Target:** Vercel Free/Hobby
 - **AI Features:** None
 
@@ -49,15 +58,10 @@
 
 ## Pending Configuration
 
-Waiting on user to provide Firebase Web App configuration for `.env.local`:
-- `NEXT_PUBLIC_FIREBASE_API_KEY`
-- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_APP_ID`
-- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` (optional)
+- None for client SDK. (Deployment of `firestore.rules` to `craftline-65861` will occur in Stage 6 via Firebase CLI or Console.)
 
 ---
 
 ## Next Exact Development Task
 
-Receive the Firebase Web App configuration from the user, populate `.env.local` (gitignored), and run real Firebase Auth + Firestore connectivity verification to complete Stage 4.
+Begin **Stage 5: Platform Development** — starting with Milestone 5.1: Authentication system (`AuthProvider`, `user-service.ts`, `/login`, `/register`, `/forgot-password`, `/verify-email`, and route protection).
