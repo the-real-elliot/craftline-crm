@@ -16,12 +16,16 @@
   - Security & Indexes: Added CRM collections to `firestore.rules` (workspace-isolated, `crm`-module-gated, RBAC-enforced) and composite indexes to `firestore.indexes.json`.
   - Unit Tests & Docs: `tests/crm.test.ts` and `docs/crm-module.md`.
 
+- **Part 2, Stage 10.8 — Live CRM Verification, RBAC Audit & Google Sign-In:**
+  - Verified live Firestore CRM CRUD, indexed queries, cross-tenant isolation, and RBAC (`viewer`, `member`, `manager`, `owner`) against `craftline-65861`.
+  - Added Google Sign-In (`loginWithGoogle` via `GoogleAuthProvider` + `signInWithPopup`) on `/login` and `/register`.
+
 ---
 
 ## Pending / Unverified Items
 
-- Deploy updated `firestore.rules` and `firestore.indexes.json` (with the 6 CRM collections & 5 CRM composite indexes) to `craftline-65861`.
-- Live browser E2E walkthrough of CRM workflows after rules/index deployment.
+- Enable **Google** under **Firebase Console > Build > Authentication > Sign-in method** to use Google Sign-In in live browsers.
+- Live browser click-through of Google Sign-In popup.
 
 ---
 

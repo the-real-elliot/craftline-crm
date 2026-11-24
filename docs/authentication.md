@@ -1,6 +1,6 @@
 # Craftline — Authentication & User Management
 
-Craftline uses **Firebase Authentication** (Email/Password provider via modular Web SDK v13) paired with **Cloud Firestore** user profile (`users/{uid}`) and preference (`userPreferences/{uid}`) documents.
+Craftline uses **Firebase Authentication** (Email/Password and Google Sign-In providers via modular Web SDK v13) paired with **Cloud Firestore** user profile (`users/{uid}`) and preference (`userPreferences/{uid}`) documents.
 
 ---
 

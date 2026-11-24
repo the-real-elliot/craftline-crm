@@ -1,6 +1,8 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   signOut,
   sendPasswordResetEmail,
   sendEmailVerification,
@@ -87,6 +89,30 @@ export async function loginWithEmail(email: string, password: string): Promise<U
   try {
     const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
     return credential.user;
+  } catch (error) {
+    const code = extractFirebaseCode(error);
+    throw new AppError(getAuthErrorMessage(code), code, 401);
+  }
+}
+
+export async function loginWithGoogle(): Promise<User> {
+  const auth = requireFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    await ensureUserProfile({
+      uid: user.uid,
+      email: user.email ?? '',
+      displayName: user.displayName ?? user.email?.split('@')[0] ?? 'User',
+      photoURL: user.photoURL,
+      emailVerified: user.emailVerified,
+    });
+
+    return user;
   } catch (error) {
     const code = extractFirebaseCode(error);
     throw new AppError(getAuthErrorMessage(code), code, 401);

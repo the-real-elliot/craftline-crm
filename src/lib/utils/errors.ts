@@ -21,6 +21,8 @@ const FIREBASE_AUTH_ERRORS: Record<string, string> = {
   'auth/invalid-credential': 'Invalid email or password.',
   'auth/network-request-failed': 'Network error. Check your connection.',
   'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+  'auth/unauthorized-domain': 'This domain is not authorized for sign-in. Add it in Firebase Console > Authentication > Settings > Authorized domains.',
+  'auth/account-exists-with-different-credential': 'An account already exists with this email using a different sign-in method.',
   'auth/requires-recent-login': 'Please sign in again to complete this action.',
 };
 
