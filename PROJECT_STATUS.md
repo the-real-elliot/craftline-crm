@@ -1,40 +1,36 @@
 # CRAFTLINE — Project Status
 
 **Last Updated:** 2026-11-25  
-**Current Phase:** Part 1 — Stage 4 Complete (Ready for Stage 5: Platform Development)
+**Current Phase:** Part 1 — Stage 5 Milestone 5.1 (Authentication & User Management) Complete
 
 ---
 
 ## Completed Milestones
 
 1. **Stage 1: Environment Audit**
-   - Verified Node.js `v26.13.1` (via `fnm`), npm `11.20.0`, Git `2.56.1.windows.1`.
-   - Audited installed skills (7 of 10 present; `firebase-firestore-standard`, `firestore-security-rules-auditor`, and `firebase-local-env-setup` not installed).
 2. **Stage 2: Architecture Planning**
-   - Approved architecture plan in [craftline-architecture.md](file:///C:/Users/soura/.gemini/antigravity/brain/3dae3dd7-c6bf-4163-8b62-f10b25dfa6f2/craftline-architecture.md).
-3. **Stage 3: Project Foundation** (Git commit `6444608`)
-   - Next.js 16.4.6, React 19.3.1, TypeScript 5, Tailwind CSS 4.3.3, `firebase` 13.4.0, `lucide-react` 1.79.0.
-   - Design tokens, `ThemeProvider`, UI primitives, feedback components, root layout, and entry page.
-4. **Stage 4: Firebase Configuration & Real Backend Integration**
-   - Hardened `src/lib/firebase/{config,auth,firestore}.ts` with safe singleton initialization, config validation, and optional emulator support.
-   - Created `firebase.json`, baseline `firestore.rules`, `firestore.indexes.json`, `docs/firebase-setup.md`, `docs/firestore-schema.md`, and updated `README.md` & `.env.example`.
-   - Configured `.env.local` (verified gitignored) for Firebase project `craftline-65861`.
-   - Verified live Firebase initialization (`projectId=craftline-65861`), live Auth connectivity (`auth/invalid-credential` on dummy probe), and live Firestore connectivity (`permission-denied` under production rules).
+3. **Stage 3: Project Foundation** (`6444608`)
+4. **Stage 4: Firebase Configuration & Real Backend Integration** (`1fe9a07`)
+5. **Stage 5 (Milestone 5.1): Authentication & User Management**
+   - `src/lib/types/auth.ts`: Added `AccountStatus` and `UserPreferences`.
+   - `src/lib/services/user-service.ts`: Firestore CRUD for `users/{uid}` and `userPreferences/{uid}`, duplicate-profile prevention, and account record cleanup.
+   - `src/lib/services/auth-service.ts`: Registration, login, logout, password reset, email verification, profile update, and re-authenticated account deletion.
+   - `src/lib/contexts/auth-context.tsx` & `src/lib/hooks/use-auth.ts`: `AuthProvider` with `browserLocalPersistence` and `onIdTokenChanged`.
+   - `src/components/auth/auth-guard.tsx`: `AuthGuard` and `GuestGuard`.
+   - Auth routes: `/login`, `/register`, `/forgot-password`, `/verify-email`.
+   - Account settings: `/settings/profile` (profile editing, verification status, password reset, theme & notification prefs, account deletion modal).
+   - Protected placeholders: `/onboarding`, `/dashboard`.
+   - Docs: `docs/authentication.md`.
+   - Verified `tsc --noEmit`, `eslint`, `next build`, and live Firebase Auth workflows (register, profile update, verification email, logout, invalid credentials, valid login, delete user).
 
 ---
 
 ## Remaining Milestones
 
-- **Stage 5:** Platform Development
-  - Authentication (`AuthProvider`, `/login`, `/register`, `/forgot-password`, `/verify-email`, protected route guards)
-  - Onboarding (`/onboarding` multi-step flow with Firestore persistence)
-  - Organizations & Workspaces services and switcher
-  - Membership & RBAC (`usePermissions`, member management)
-  - Global Application Shell (sidebar, topbar, workspace selector, global search, mobile drawer)
-  - Central Dashboard (`/dashboard`)
-  - Module Manager (`/modules`)
-  - Centralized Settings (`/settings/*`)
-  - In-App Notification System (`/notifications`)
+- **Stage 5 (Remaining Platform Milestones):**
+  - Milestone 5.2: Onboarding multi-step flow (`/onboarding`)
+  - Milestone 5.3: Organizations, Workspaces, Membership & RBAC (`workspaceMembers`, `usePermissions`)
+  - Milestone 5.4: Global Application Shell, Central Dashboard, Module Manager (`/modules`), Centralized Settings (`/settings/*`), and In-App Notifications (`/notifications`)
 - **Stage 6:** Security Implementation (Full multi-tenant `firestore.rules` deployment & testing)
 - **Stage 7:** Testing & Documentation
 - **Stage 8:** Completion Report
@@ -50,18 +46,12 @@
 
 ---
 
-## Known Errors
+## Known Errors / Pending Actions
 
-- None.
-
----
-
-## Pending Configuration
-
-- None for client SDK. (Deployment of `firestore.rules` to `craftline-65861` will occur in Stage 6 via Firebase CLI or Console.)
+- Live Firestore writes to `users/{uid}` currently return `PERMISSION_DENIED` until [firestore.rules](firestore.rules) is deployed to `craftline-65861` (currently running default production-mode `allow read, write: if false`).
 
 ---
 
 ## Next Exact Development Task
 
-Begin **Stage 5: Platform Development** — starting with Milestone 5.1: Authentication system (`AuthProvider`, `user-service.ts`, `/login`, `/register`, `/forgot-password`, `/verify-email`, and route protection).
+Deploy baseline `firestore.rules` (or proceed to **Stage 5 Milestone 5.2: Onboarding, Organizations, Workspaces & RBAC**).

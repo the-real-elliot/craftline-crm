@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/lib/contexts/theme-context';
+import { AuthProvider } from '@/lib/contexts/auth-context';
 import { ToastProvider } from '@/components/feedback/toast';
 import './globals.css';
 
@@ -35,7 +36,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-full flex flex-col bg-cl-bg text-cl-text-primary">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <AuthProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

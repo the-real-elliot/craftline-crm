@@ -8,14 +8,29 @@ export interface AuthUser {
   emailVerified: boolean;
 }
 
+export type AccountStatus = 'active' | 'pending_verification';
+
 export interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
   photoURL: string | null;
+  accountStatus: AccountStatus;
   onboardingComplete: boolean;
   onboardingStep: number;
   createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserPreferences {
+  theme: 'light' | 'dark' | 'system';
+  sidebarCollapsed: boolean;
+  lastWorkspaceId: string | null;
+  lastOrganizationId: string | null;
+  notificationSettings: {
+    emailUpdates: boolean;
+    inAppAlerts: boolean;
+  };
   updatedAt: Date;
 }
 
