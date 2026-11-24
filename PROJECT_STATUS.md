@@ -19,6 +19,10 @@
 - **Part 2, Stage 10.8 — Live CRM Verification, RBAC Audit & Google Sign-In:**
   - Verified live Firestore CRM CRUD, indexed queries, cross-tenant isolation, and RBAC (`viewer`, `member`, `manager`, `owner`) against `craftline-65861`.
   - Added Google Sign-In (`loginWithGoogle` via `GoogleAuthProvider` + `signInWithPopup`) on `/login` and `/register`.
+- **UI Refinement 01 — Module Manager Simplification + Collapsible Sidebar + GSAP Polish:**
+  - Removed category filter tabs from `/modules`; unified all 8 modules into one responsive grid with search and active count.
+  - Added `SidebarModuleGroup` (`src/components/layout/sidebar-module-group.tsx`) driven by `MODULE_REGISTRY` (`navItems` & `baseHref`) with independent expand/collapse, `aria-expanded`, `localStorage` persistence, and GSAP height/opacity transitions respecting `prefers-reduced-motion`.
+  - Added GSAP entrance/dialog/search transitions (`gsap` + `@gsap/react`) and refined primary button contrast (`#287FC1` fill).
 
 ---
 

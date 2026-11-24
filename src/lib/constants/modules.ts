@@ -1,4 +1,5 @@
 import type { ModuleDefinition } from '../types/module';
+import { ROUTES } from './routes.ts';
 
 export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
@@ -10,6 +11,15 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'Sales',
     dependencies: [],
     requiredRole: 'admin',
+    baseHref: ROUTES.CRM.ROOT,
+    navItems: [
+      { label: 'Overview', href: ROUTES.CRM.ROOT },
+      { label: 'Contacts', href: ROUTES.CRM.CONTACTS },
+      { label: 'Leads', href: ROUTES.CRM.LEADS },
+      { label: 'Pipeline', href: ROUTES.CRM.PIPELINE },
+      { label: 'Deals', href: ROUTES.CRM.DEALS },
+      { label: 'Tasks', href: ROUTES.CRM.TASKS },
+    ],
   },
   {
     id: 'erp',

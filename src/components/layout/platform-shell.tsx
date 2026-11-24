@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -19,12 +19,13 @@ import {
   Search,
   Settings,
   Sun,
-  Users,
   X,
 } from 'lucide-react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { AuthGuard } from '@/components/auth/auth-guard';
+import { SidebarModuleGroup } from '@/components/layout/sidebar-module-group';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -38,6 +39,8 @@ import { ROUTES } from '@/lib/constants/routes';
 import { getModuleById } from '@/lib/constants/modules';
 import { createWorkspace } from '@/lib/services/workspace-service';
 import { validateWorkspaceName } from '@/lib/utils/validation';
+
+gsap.registerPlugin(useGSAP);
 
 const CORE_NAV = [
   { href: ROUTES.DASHBOARD, label: 'Dashboard', icon: Home },
@@ -83,6 +86,8 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   const [newWsDesc, setNewWsDesc] = useState('');
   const [creatingWs, setCreatingWs] = useState(false);
 
+  const searchListRef = useRef<HTMLDivElement>(null);
+
   const activeModules = useMemo(
     () =>
       workspaceModules
@@ -96,25 +101,45 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const moduleEntries = activeModules.flatMap((m) =>
+      (m.navItems ?? [{ label: m.name, href: m.baseHref ?? ROUTES.MODULES }]).map((nav) => ({
+        label: `${m.name}: ${nav.label}`,
+        href: nav.href,
+        category: 'Active Module',
+      }))
+    );
+
     const items = [
       ...CORE_NAV.map((n) => ({ label: n.label, href: n.href, category: 'Platform' })),
+      ...moduleEntries,
       { label: 'Profile Settings', href: ROUTES.SETTINGS.PROFILE, category: 'Settings' },
       { label: 'Organization Settings', href: ROUTES.SETTINGS.ORGANIZATION, category: 'Settings' },
       { label: 'Workspace Settings', href: ROUTES.SETTINGS.WORKSPACE, category: 'Settings' },
       { label: 'Team Management', href: ROUTES.SETTINGS.TEAM, category: 'Settings' },
       { label: 'Security Settings', href: ROUTES.SETTINGS.SECURITY, category: 'Settings' },
       { label: 'Appearance', href: ROUTES.SETTINGS.APPEARANCE, category: 'Settings' },
-      ...activeModules.map((m) => ({
-        label: `${m.name} Module`,
-        href: ROUTES.MODULES,
-        category: 'Active Module',
-      })),
     ];
     if (!q) return items.slice(0, 8);
     return items.filter(
       (i) => i.label.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)
     );
   }, [searchQuery, activeModules]);
+
+  useGSAP(
+    () => {
+      if (!searchOpen || !searchListRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          searchListRef.current,
+          { opacity: 0, y: 4 },
+          { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out', clearProps: 'transform' }
+        );
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [searchOpen, searchQuery] }
+  );
 
   async function handleCreateWorkspace(e: React.FormEvent) {
     e.preventDefault();
@@ -260,74 +285,29 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
         {!collapsed && (
           <div className="mt-4 pt-3 border-t border-cl-border">
-            <p className="px-2.5 mb-1.5 text-[11px] font-medium text-cl-text-secondary">
+            <p className="px-2.5 mb-2 text-[11px] font-medium tracking-wide text-cl-text-secondary uppercase">
               Active Modules
             </p>
             {activeModules.length === 0 ? (
               <Link
                 href={ROUTES.MODULES}
+                onClick={() => setMobileOpen(false)}
                 className="block px-2.5 py-1.5 text-xs text-cl-text-secondary hover:text-cl-primary-deep"
               >
                 No modules active — Browse
               </Link>
             ) : (
-              activeModules.map((mod) =>
-                mod.id === 'crm' ? (
-                  <div key={mod.id} className="flex flex-col gap-0.5">
-                    <Link
-                      href={ROUTES.CRM.ROOT}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm ${
-                        pathname.startsWith(ROUTES.CRM.ROOT)
-                          ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
-                          : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">CRM</span>
-                      </span>
-                      <Badge variant="success">On</Badge>
-                    </Link>
-                    <div className="pl-5 flex flex-col gap-0.5 mt-0.5">
-                      {[
-                        { href: ROUTES.CRM.ROOT, label: 'Overview' },
-                        { href: ROUTES.CRM.CONTACTS, label: 'Contacts' },
-                        { href: ROUTES.CRM.LEADS, label: 'Leads' },
-                        { href: ROUTES.CRM.PIPELINE, label: 'Pipeline' },
-                        { href: ROUTES.CRM.DEALS, label: 'Deals' },
-                        { href: ROUTES.CRM.TASKS, label: 'Tasks' },
-                      ].map((sub) => (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          onClick={() => setMobileOpen(false)}
-                          className={`h-7 px-2 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
-                            pathname === sub.href
-                              ? 'text-cl-primary-deep font-medium bg-cl-primary-10/60'
-                              : 'text-cl-text-secondary hover:text-cl-text-primary'
-                          }`}
-                        >
-                          {sub.label}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <Link
-                    key={mod.id}
-                    href={ROUTES.MODULES}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary"
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{mod.name}</span>
-                    </span>
-                    <Badge variant="success">On</Badge>
-                  </Link>
-                )
-              )
+              <div className="flex flex-col gap-1">
+                {activeModules.map((mod) => (
+                  <SidebarModuleGroup
+                    key={`${currentWorkspace?.id ?? 'default'}-${mod.id}`}
+                    module={mod}
+                    workspaceId={currentWorkspace?.id ?? 'default'}
+                    pathname={pathname}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -481,7 +461,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
             onChange={(e) => setSearchQuery(e.target.value)}
             autoFocus
           />
-          <div className="flex flex-col gap-1 max-h-64 overflow-y-auto">
+          <div ref={searchListRef} className="flex flex-col gap-1 max-h-64 overflow-y-auto">
             {searchResults.length === 0 ? (
               <p className="text-sm text-cl-text-secondary py-4 text-center">No matching results.</p>
             ) : (

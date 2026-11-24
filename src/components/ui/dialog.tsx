@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(useGSAP);
 
 interface DialogProps {
   open: boolean;
@@ -27,6 +31,7 @@ export function Dialog({
   maxWidth = 'md',
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -46,6 +51,22 @@ export function Dialog({
     return () => dialog.removeEventListener('close', handleClose);
   }, [onClose]);
 
+  useGSAP(
+    () => {
+      if (!open || !contentRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          contentRef.current,
+          { opacity: 0, scale: 0.97, y: 4 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.18, ease: 'power2.out', clearProps: 'transform' }
+        );
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [open], scope: dialogRef }
+  );
+
   if (!open) return null;
 
   return (
@@ -56,7 +77,7 @@ export function Dialog({
         if (e.target === dialogRef.current) onClose();
       }}
     >
-      <div className="p-5">
+      <div ref={contentRef} className="p-5">
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
             <h2 className="text-base font-semibold text-cl-text-primary">{title}</h2>

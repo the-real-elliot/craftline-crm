@@ -14,7 +14,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: 'bg-cl-primary text-white hover:bg-cl-primary-hover active:bg-cl-primary-deep',
+  primary: 'bg-cl-primary-deep text-white hover:bg-cl-primary-hover active:bg-cl-primary',
   secondary: 'bg-cl-primary-10 text-cl-primary-deep hover:bg-cl-primary-20',
   ghost: 'text-cl-text-secondary hover:bg-cl-primary-10 hover:text-cl-text-primary',
   danger: 'bg-cl-error text-white hover:opacity-90',
@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
-      className={`inline-flex items-center justify-center font-medium rounded-[var(--cl-radius-md)] transition-colors duration-[var(--cl-duration-fast)] disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      className={`inline-flex items-center justify-center font-medium rounded-[var(--cl-radius-md)] transition-[background-color,color,border-color,transform] duration-[var(--cl-duration-fast)] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >

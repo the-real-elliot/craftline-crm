@@ -1,5 +1,10 @@
 export type ModuleStatus = 'available' | 'coming_soon' | 'unavailable';
 
+export interface ModuleNavItem {
+  label: string;
+  href: string;
+}
+
 export interface ModuleDefinition {
   id: string;
   name: string;
@@ -9,6 +14,8 @@ export interface ModuleDefinition {
   category: string;
   dependencies: string[];
   requiredRole: 'owner' | 'admin';
+  baseHref?: string;
+  navItems?: ModuleNavItem[];
 }
 
 export interface WorkspaceModule {

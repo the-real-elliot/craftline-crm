@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Blocks,
@@ -9,15 +9,17 @@ import {
   Globe,
   Layout,
   Package,
+  Search,
   Server,
   Users,
   Webhook,
 } from 'lucide-react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { PlatformShell } from '@/components/layout/platform-shell';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { useToast } from '@/components/feedback/toast';
@@ -31,6 +33,8 @@ import {
   deactivateWorkspaceModule,
 } from '@/lib/services/module-service';
 import { logActivity } from '@/lib/services/activity-service';
+
+gsap.registerPlugin(useGSAP);
 
 const ICON_MAP: Record<string, typeof Users> = {
   Users,
@@ -51,14 +55,10 @@ function ModulesContent() {
   const { addToast } = useToast();
 
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
   const [confirmDeactivate, setConfirmDeactivate] = useState<ModuleDefinition | null>(null);
   const [busyModuleId, setBusyModuleId] = useState<string | null>(null);
 
-  const categories = useMemo(
-    () => ['All', ...Array.from(new Set(MODULE_REGISTRY.map((m) => m.category)))],
-    []
-  );
+  const gridRef = useRef<HTMLDivElement>(null);
 
   const activeMap = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -68,18 +68,58 @@ function ModulesContent() {
     return map;
   }, [workspaceModules]);
 
+  const activeCount = useMemo(
+    () => MODULE_REGISTRY.filter((m) => activeMap.get(m.id) === true).length,
+    [activeMap]
+  );
+
   const filteredModules = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return MODULE_REGISTRY.filter((m) => {
-      const matchesCat = category === 'All' || m.category === category;
-      const matchesQuery =
-        !q ||
+    if (!q) return MODULE_REGISTRY;
+    return MODULE_REGISTRY.filter(
+      (m) =>
         m.name.toLowerCase().includes(q) ||
-        m.description.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
-    });
-  }, [search, category]);
+        m.description.toLowerCase().includes(q)
+    );
+  }, [search]);
+
+  useGSAP(
+    () => {
+      if (!gridRef.current) return;
+      const cards = gridRef.current.querySelectorAll('[data-module-card]');
+      if (cards.length === 0) return;
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          cards,
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.25,
+            stagger: 0.03,
+            ease: 'power2.out',
+            clearProps: 'transform',
+          }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: gridRef }
+  );
+
+  function pulseCard(moduleId: string) {
+    if (!gridRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cardEl = gridRef.current.querySelector(`[data-module-id="${moduleId}"]`);
+    if (!cardEl) return;
+    gsap.fromTo(
+      cardEl,
+      { scale: 0.985 },
+      { scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform' }
+    );
+  }
 
   async function handleActivate(mod: ModuleDefinition) {
     if (!user || !currentWorkspace || !currentOrganization) {
@@ -103,12 +143,13 @@ function ModulesContent() {
         userId: user.uid,
         workspaceId: currentWorkspace.id,
         organizationId: currentOrganization.id,
-        action: `module.activated`,
+        action: 'module.activated',
         entityType: 'module',
         entityId: mod.id,
         metadata: { moduleName: mod.name },
       });
       await refreshWorkspaceData();
+      pulseCard(mod.id);
       addToast('success', `${mod.name} activated for ${currentWorkspace.name}.`);
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Unable to activate module.');
@@ -127,7 +168,7 @@ function ModulesContent() {
         userId: user.uid,
         workspaceId: currentWorkspace.id,
         organizationId: currentOrganization.id,
-        action: `module.deactivated`,
+        action: 'module.deactivated',
         entityType: 'module',
         entityId: mod.id,
         metadata: { moduleName: mod.name },
@@ -144,58 +185,55 @@ function ModulesContent() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
-          Module Manager
-        </h1>
-        <p className="text-sm text-cl-text-secondary mt-1">
-          Browse and activate Craftline modules for{' '}
-          <span className="font-medium text-cl-text-primary">
-            {currentWorkspace?.name ?? 'your workspace'}
-          </span>
-          .
-        </p>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`h-8 px-3 rounded-[var(--cl-radius-md)] text-xs font-medium transition-colors cursor-pointer ${
-                category === cat
-                  ? 'bg-cl-primary text-white'
-                  : 'border border-cl-border bg-cl-surface text-cl-text-secondary hover:text-cl-text-primary'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
+              Module Manager
+            </h1>
+            <Badge variant="primary">
+              {activeCount} active · {MODULE_REGISTRY.length} total
+            </Badge>
+          </div>
+          <p className="text-sm text-cl-text-secondary mt-1">
+            Activate and manage business modules for{' '}
+            <span className="font-medium text-cl-text-primary">
+              {currentWorkspace?.name ?? 'your workspace'}
+            </span>
+            .
+          </p>
         </div>
 
-        <div className="w-full sm:w-64">
-          <Input
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cl-text-secondary"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search modules"
             placeholder="Search modules…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            className="h-9 w-full rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface pl-9 pr-3 text-sm text-cl-text-primary placeholder:text-cl-text-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent"
           />
         </div>
       </div>
 
-      {/* Module Grid */}
+      {/* Unified Module Grid */}
       {filteredModules.length === 0 ? (
         <Card>
           <EmptyState
             icon={Blocks}
             title="No matching modules"
-            description="Try adjusting your category filter or search term."
+            description="Try a different search term to find a module."
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          ref={gridRef}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+        >
           {filteredModules.map((mod) => {
             const Icon = ICON_MAP[mod.icon] ?? Blocks;
             const isActive = activeMap.get(mod.id) === true;
@@ -203,16 +241,31 @@ function ModulesContent() {
             const isBusy = busyModuleId === mod.id;
 
             return (
-              <Card key={mod.id} padding="lg" className="flex flex-col justify-between gap-4">
+              <Card
+                key={mod.id}
+                padding="lg"
+                data-module-card
+                data-module-id={mod.id}
+                className={`h-full flex flex-col justify-between gap-5 transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-cl-md ${
+                  isActive ? 'border-cl-primary/50' : ''
+                }`}
+              >
                 <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="h-9 w-9 rounded-[var(--cl-radius-md)] bg-cl-primary-10 flex items-center justify-center shrink-0">
-                      <Icon className="h-5 w-5 text-cl-primary-deep" aria-hidden="true" />
+                  <div className="flex items-start justify-between gap-3 mb-3.5">
+                    <div
+                      className={`h-9 w-9 rounded-[var(--cl-radius-md)] flex items-center justify-center shrink-0 ${
+                        isActive
+                          ? 'bg-cl-primary text-white'
+                          : 'bg-cl-primary-10 text-cl-primary-deep'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <div className="flex items-center gap-1.5">
                       {isActive && (
                         <Badge variant="success">
-                          <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+                          <CheckCircle2 className="h-3 w-3 mr-1" aria-hidden="true" />
+                          Active
                         </Badge>
                       )}
                       {!isAvailable && (
@@ -224,8 +277,8 @@ function ModulesContent() {
                     </div>
                   </div>
 
-                  <CardTitle>{mod.name}</CardTitle>
-                  <CardDescription className="mt-1.5 leading-relaxed">
+                  <CardTitle className="text-base">{mod.name}</CardTitle>
+                  <CardDescription className="mt-1.5 text-sm leading-relaxed">
                     {mod.description}
                   </CardDescription>
 
@@ -236,12 +289,14 @@ function ModulesContent() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-cl-border flex items-center justify-between gap-2">
-                  <span className="text-xs text-cl-text-secondary">{mod.category}</span>
+                <div className="pt-3.5 border-t border-cl-border flex items-center justify-between gap-2">
+                  <span className="text-xs text-cl-text-secondary">
+                    {isActive ? 'Enabled' : isAvailable ? 'Ready to enable' : 'In development'}
+                  </span>
 
                   {!isAvailable ? (
                     <Button variant="outline" size="sm" disabled>
-                      Unavailable
+                      Coming soon
                     </Button>
                   ) : isActive ? (
                     <Button
