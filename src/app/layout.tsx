@@ -1,0 +1,43 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { Inter, JetBrains_Mono } from 'next/font/google';
+import { ThemeProvider } from '@/lib/contexts/theme-context';
+import { ToastProvider } from '@/components/feedback/toast';
+import './globals.css';
+
+const inter = Inter({
+  variable: '--font-inter',
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: '--font-jetbrains-mono',
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Craftline — The unified operating platform for growing businesses',
+    template: '%s | Craftline',
+  },
+  description:
+    'Modular business operating ecosystem uniting CRM, operations, portals, analytics, and team management in one cohesive platform.',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full flex flex-col bg-cl-bg text-cl-text-primary">
+        <ThemeProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

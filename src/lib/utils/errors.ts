@@ -1,0 +1,40 @@
+export class AppError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public statusCode: number = 400
+  ) {
+    super(message);
+    this.name = 'AppError';
+  }
+}
+
+const FIREBASE_AUTH_ERRORS: Record<string, string> = {
+  'auth/email-already-in-use': 'An account with this email already exists.',
+  'auth/invalid-email': 'Please enter a valid email address.',
+  'auth/operation-not-allowed': 'This sign-in method is not enabled.',
+  'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/user-disabled': 'This account has been disabled.',
+  'auth/user-not-found': 'No account found with this email.',
+  'auth/wrong-password': 'Incorrect password.',
+  'auth/too-many-requests': 'Too many attempts. Please try again later.',
+  'auth/invalid-credential': 'Invalid email or password.',
+  'auth/network-request-failed': 'Network error. Check your connection.',
+  'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+  'auth/requires-recent-login': 'Please sign in again to complete this action.',
+};
+
+export function getAuthErrorMessage(errorCode: string): string {
+  return FIREBASE_AUTH_ERRORS[errorCode] ?? 'An unexpected error occurred. Please try again.';
+}
+
+export function getFirestoreErrorMessage(errorCode: string): string {
+  const errors: Record<string, string> = {
+    'permission-denied': 'You do not have permission to perform this action.',
+    'not-found': 'The requested resource was not found.',
+    'already-exists': 'This resource already exists.',
+    'resource-exhausted': 'Service temporarily unavailable. Please try again.',
+    'unavailable': 'Service temporarily unavailable. Please try again.',
+  };
+  return errors[errorCode] ?? 'A database error occurred. Please try again.';
+}
