@@ -1,0 +1,81 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { canManageRole, hasPermission } from '../src/lib/types/permissions.ts';
+import {
+  generateSlug,
+  validateDisplayName,
+  validateEmail,
+  validateOrganizationName,
+  validatePassword,
+  validateWorkspaceName,
+} from '../src/lib/utils/validation.ts';
+import { getAvailableModules, getModuleById, MODULE_REGISTRY } from '../src/lib/constants/modules.ts';
+
+describe('RBAC Permission Matrix', () => {
+  it('grants owner full organization and workspace control', () => {
+    assert.equal(hasPermission('owner', 'org:delete'), true);
+    assert.equal(hasPermission('owner', 'workspace:delete'), true);
+    assert.equal(hasPermission('owner', 'modules:activate'), true);
+  });
+
+  it('restricts admin from deleting organizations or workspaces', () => {
+    assert.equal(hasPermission('admin', 'org:update'), true);
+    assert.equal(hasPermission('admin', 'org:delete'), false);
+    assert.equal(hasPermission('admin', 'workspace:delete'), false);
+    assert.equal(hasPermission('admin', 'modules:activate'), true);
+  });
+
+  it('restricts member and viewer from administrative actions', () => {
+    assert.equal(hasPermission('member', 'records:create'), true);
+    assert.equal(hasPermission('member', 'records:delete'), false);
+    assert.equal(hasPermission('member', 'modules:activate'), false);
+    assert.equal(hasPermission('viewer', 'records:read'), true);
+    assert.equal(hasPermission('viewer', 'records:create'), false);
+  });
+
+  it('enforces strict role management hierarchy', () => {
+    assert.equal(canManageRole('owner', 'admin'), true);
+    assert.equal(canManageRole('admin', 'owner'), false);
+    assert.equal(canManageRole('admin', 'admin'), false);
+    assert.equal(canManageRole('admin', 'manager'), true);
+    assert.equal(canManageRole('manager', 'member'), true);
+    assert.equal(canManageRole('member', 'viewer'), true);
+    assert.equal(canManageRole('viewer', 'member'), false);
+  });
+});
+
+describe('Input Validation Utilities', () => {
+  it('validates email addresses', () => {
+    assert.equal(validateEmail('user@craftline.io').valid, true);
+    assert.equal(validateEmail('').valid, false);
+    assert.equal(validateEmail('invalid-email').valid, false);
+  });
+
+  it('enforces password strength rules', () => {
+    assert.equal(validatePassword('StrongPass1').valid, true);
+    assert.equal(validatePassword('short1A').valid, false);
+    assert.equal(validatePassword('alllowercase1').valid, false);
+    assert.equal(validatePassword('ALLUPPERCASE1').valid, false);
+    assert.equal(validatePassword('NoNumbersHere').valid, false);
+  });
+
+  it('validates names and generates clean slugs', () => {
+    assert.equal(validateDisplayName('Alex Morgan').valid, true);
+    assert.equal(validateDisplayName('A').valid, false);
+    assert.equal(validateOrganizationName('Acme Corp').valid, true);
+    assert.equal(validateWorkspaceName('Main Workspace').valid, true);
+    assert.equal(generateSlug('  Acme Operations Ltd.! '), 'acme-operations-ltd');
+  });
+});
+
+describe('Module Registry', () => {
+  it('contains all 8 initial modules with CRM available', () => {
+    assert.equal(MODULE_REGISTRY.length, 8);
+    const crm = getModuleById('crm');
+    assert.ok(crm);
+    assert.equal(crm.status, 'available');
+    const available = getAvailableModules();
+    assert.equal(available.length, 1);
+    assert.equal(available[0].id, 'crm');
+  });
+});

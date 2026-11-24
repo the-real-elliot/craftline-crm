@@ -1,31 +1,146 @@
 rules_version = '2';
 
-// CRAFTLINE — Initial Baseline Firestore Security Rules (Stage 4)
-// Deny all access by default. Only authenticated users may access their own
-// user profile and preferences documents until Stage 6 multi-tenant rules
-// (organizations, workspaces, workspaceMembers, etc.) are implemented & tested.
+// CRAFTLINE — Multi-Tenant Firestore Security Rules (Stage 6)
+// Enforces authentication, organization/workspace isolation, role-based access
+// control, immutable audit logs, and protection against privilege escalation.
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
+    function isSelf(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // User profiles: owner-only read/write
+    function memberPath(workspaceId) {
+      return /databases/$(database)/documents/workspaceMembers/$(workspaceId + '_' + request.auth.uid);
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isAuthenticated() && exists(memberPath(workspaceId));
+    }
+
+    function hasWorkspaceRole(workspaceId, roles) {
+      return isWorkspaceMember(workspaceId) && get(memberPath(workspaceId)).data.role in roles;
+    }
+
+    function isWorkspaceAdminOrOwner(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin']);
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner']);
+    }
+
+    // 1. User profiles (owner-only)
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSelf(userId);
     }
 
-    // User preferences: owner-only read/write
+    // 2. User preferences (owner-only)
     match /userPreferences/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSelf(userId);
     }
 
-    // Deny all other collections by default until Stage 6 authorization rules
+    // 3. Organizations (owner-isolated)
+    match /organizations/{orgId} {
+      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if false;
+    }
+
+    // 4. Workspaces (scoped to organization & workspace membership)
+    match /workspaces/{workspaceId} {
+      allow read: if isWorkspaceMember(workspaceId)
+        || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isWorkspaceAdminOrOwner(workspaceId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isWorkspaceOwner(workspaceId);
+    }
+
+    // 5. Workspace Members (central RBAC document; deterministic ID {workspaceId}_{userId})
+    match /workspaceMembers/{memberId} {
+      allow read: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || isWorkspaceMember(resource.data.workspaceId));
+
+      allow create: if isAuthenticated() && (
+        // Initial workspace creator bootstrapping owner membership in atomic batch
+        (
+          memberId == request.resource.data.workspaceId + '_' + request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.role == 'owner'
+          && getAfter(/databases/$(database)/documents/workspaces/$(request.resource.data.workspaceId)).data.ownerId == request.auth.uid
+        )
+        ||
+        // Admin/Owner adding non-owner members
+        (
+          isWorkspaceAdminOrOwner(request.resource.data.workspaceId)
+          && request.resource.data.role in ['admin', 'manager', 'member', 'viewer']
+        )
+      );
+
+      allow update: if isWorkspaceAdminOrOwner(resource.data.workspaceId)
+        && resource.data.userId != request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.role in ['admin', 'manager', 'member', 'viewer']
+        && (request.resource.data.role != 'admin' || isWorkspaceOwner(resource.data.workspaceId));
+
+      allow delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId)
+        && resource.data.userId != request.auth.uid
+        && resource.data.role != 'owner';
+    }
+
+    // 6. Invitations
+    match /invitations/{invitationId} {
+      allow read: if isAuthenticated()
+        && (isWorkspaceMember(resource.data.workspaceId)
+          || resource.data.email == request.auth.token.email);
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.role in ['admin', 'manager', 'member', 'viewer'];
+      allow update, delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId);
+    }
+
+    // 7. Workspace Modules (deterministic ID {workspaceId}_{moduleId})
+    match /workspaceModules/{docId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId);
+      allow create, update: if isWorkspaceAdminOrOwner(request.resource.data.workspaceId)
+        && docId == request.resource.data.workspaceId + '_' + request.resource.data.moduleId;
+      allow delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId);
+    }
+
+    // 8. Notifications (scoped to user & workspace)
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && isWorkspaceMember(resource.data.workspaceId);
+      allow create: if isWorkspaceAdminOrOwner(request.resource.data.workspaceId);
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.workspaceId == resource.data.workspaceId;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // 9. Activity Logs (immutable audit trail)
+    match /activityLogs/{logId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId);
+      allow create: if isWorkspaceMember(request.resource.data.workspaceId)
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Deny everything else by default
     match /{document=**} {
       allow read, write: if false;
     }
