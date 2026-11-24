@@ -140,6 +140,80 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // 10. CRM Module Collections (workspace-isolated, module-gated, RBAC-enforced)
+    function isCrmActive(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_crm'))
+        && get(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_crm')).data.isActive == true;
+    }
+
+    function canReadCrm(workspaceId) {
+      return isWorkspaceMember(workspaceId) && isCrmActive(workspaceId);
+    }
+
+    function canWriteCrm(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isCrmActive(workspaceId);
+    }
+
+    function canDeleteCrm(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isCrmActive(workspaceId);
+    }
+
+    match /crmContacts/{contactId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmLeads/{leadId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmDeals/{dealId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmTasks/{taskId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmInteractions/{interactionId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmPipelines/{workspaceId} {
+      allow read: if canReadCrm(workspaceId);
+      allow create, update: if isWorkspaceAdminOrOwner(workspaceId) && isCrmActive(workspaceId);
+      allow delete: if false;
+    }
+
     // Deny everything else by default
     match /{document=**} {
       allow read, write: if false;

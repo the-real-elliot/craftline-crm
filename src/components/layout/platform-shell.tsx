@@ -271,20 +271,63 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
                 No modules active — Browse
               </Link>
             ) : (
-              activeModules.map((mod) => (
-                <Link
-                  key={mod.id}
-                  href={ROUTES.MODULES}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary"
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{mod.name}</span>
-                  </span>
-                  <Badge variant="success">On</Badge>
-                </Link>
-              ))
+              activeModules.map((mod) =>
+                mod.id === 'crm' ? (
+                  <div key={mod.id} className="flex flex-col gap-0.5">
+                    <Link
+                      href={ROUTES.CRM.ROOT}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm ${
+                        pathname.startsWith(ROUTES.CRM.ROOT)
+                          ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
+                          : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">CRM</span>
+                      </span>
+                      <Badge variant="success">On</Badge>
+                    </Link>
+                    <div className="pl-5 flex flex-col gap-0.5 mt-0.5">
+                      {[
+                        { href: ROUTES.CRM.ROOT, label: 'Overview' },
+                        { href: ROUTES.CRM.CONTACTS, label: 'Contacts' },
+                        { href: ROUTES.CRM.LEADS, label: 'Leads' },
+                        { href: ROUTES.CRM.PIPELINE, label: 'Pipeline' },
+                        { href: ROUTES.CRM.DEALS, label: 'Deals' },
+                        { href: ROUTES.CRM.TASKS, label: 'Tasks' },
+                      ].map((sub) => (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          onClick={() => setMobileOpen(false)}
+                          className={`h-7 px-2 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
+                            pathname === sub.href
+                              ? 'text-cl-primary-deep font-medium bg-cl-primary-10/60'
+                              : 'text-cl-text-secondary hover:text-cl-text-primary'
+                          }`}
+                        >
+                          {sub.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <Link
+                    key={mod.id}
+                    href={ROUTES.MODULES}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{mod.name}</span>
+                    </span>
+                    <Badge variant="success">On</Badge>
+                  </Link>
+                )
+              )
             )}
           </div>
         )}

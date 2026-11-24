@@ -16,6 +16,12 @@ export const COLLECTIONS = {
   NOTIFICATIONS: 'notifications',
   ACTIVITY_LOGS: 'activityLogs',
   USER_PREFERENCES: 'userPreferences',
+  CRM_CONTACTS: 'crmContacts',
+  CRM_LEADS: 'crmLeads',
+  CRM_DEALS: 'crmDeals',
+  CRM_TASKS: 'crmTasks',
+  CRM_INTERACTIONS: 'crmInteractions',
+  CRM_PIPELINES: 'crmPipelines',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

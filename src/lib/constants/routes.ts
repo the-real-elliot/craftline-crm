@@ -8,6 +8,14 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   MODULES: '/modules',
   NOTIFICATIONS: '/notifications',
+  CRM: {
+    ROOT: '/crm',
+    CONTACTS: '/crm/contacts',
+    LEADS: '/crm/leads',
+    PIPELINE: '/crm/pipeline',
+    DEALS: '/crm/deals',
+    TASKS: '/crm/tasks',
+  },
   SETTINGS: {
     ROOT: '/settings',
     PROFILE: '/settings/profile',
