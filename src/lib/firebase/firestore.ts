@@ -1,7 +1,9 @@
-import { getFirestore } from 'firebase/firestore';
-import { app } from './config';
+import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore';
+import { getFirebaseApp, getFirebaseConfigStatus } from './config';
+import { AppError } from '@/lib/utils/errors';
 
-export const db = getFirestore(app);
+let cachedDb: Firestore | null = null;
+let emulatorConnected = false;
 
 /** Collection name constants for type safety */
 export const COLLECTIONS = {
@@ -15,3 +17,44 @@ export const COLLECTIONS = {
   ACTIVITY_LOGS: 'activityLogs',
   USER_PREFERENCES: 'userPreferences',
 } as const;
+
+export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
+
+/**
+ * Returns the singleton Cloud Firestore instance, or null if Firebase is not configured.
+ */
+export function getFirebaseDb(): Firestore | null {
+  if (cachedDb) return cachedDb;
+
+  const app = getFirebaseApp();
+  if (!app) return null;
+
+  cachedDb = getFirestore(app);
+
+  if (
+    !emulatorConnected &&
+    typeof window !== 'undefined' &&
+    getFirebaseConfigStatus().useEmulators &&
+    window.location.hostname === 'localhost'
+  ) {
+    connectFirestoreEmulator(cachedDb, '127.0.0.1', 8080);
+    emulatorConnected = true;
+  }
+
+  return cachedDb;
+}
+
+/**
+ * Returns the Cloud Firestore instance or throws a clear AppError if unconfigured.
+ */
+export function requireFirebaseDb(): Firestore {
+  const dbInstance = getFirebaseDb();
+  if (!dbInstance) {
+    throw new AppError(
+      'Cloud Firestore is not configured. Check your .env.local settings.',
+      'firebase/not-configured',
+      500
+    );
+  }
+  return dbInstance;
+}

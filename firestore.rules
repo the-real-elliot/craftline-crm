@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// CRAFTLINE — Initial Baseline Firestore Security Rules (Stage 4)
+// Deny all access by default. Only authenticated users may access their own
+// user profile and preferences documents until Stage 6 multi-tenant rules
+// (organizations, workspaces, workspaceMembers, etc.) are implemented & tested.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User profiles: owner-only read/write
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // User preferences: owner-only read/write
+    match /userPreferences/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Deny all other collections by default until Stage 6 authorization rules
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
