@@ -32,6 +32,7 @@ import { activateWorkspaceModule } from '@/lib/services/module-service';
 import { updateAccountProfile } from '@/lib/services/auth-service';
 import { updateUserPreferences, updateUserProfile } from '@/lib/services/user-service';
 import { logActivity } from '@/lib/services/activity-service';
+import { ThemedBackground } from '@/components/ui/themed-background';
 import {
   validateDisplayName,
   validateOrganizationName,
@@ -236,8 +237,9 @@ function OnboardingWizard() {
         </span>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-xl flex flex-col gap-5">
+      <main className="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden">
+        <ThemedBackground variant="blob" opacityClass="opacity-15" />
+        <div className="relative z-10 w-full max-w-xl flex flex-col gap-5">
           {/* Progress indicator */}
           <nav aria-label="Onboarding progress" className="grid grid-cols-5 gap-2">
             {STEP_LABELS.map((label, idx) => {

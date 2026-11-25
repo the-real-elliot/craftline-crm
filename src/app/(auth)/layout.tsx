@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Layers, Moon, Sun } from 'lucide-react';
 import { ROUTES } from '@/lib/constants/routes';
 import { useTheme } from '@/lib/contexts/theme-context';
+import { ThemedBackground } from '@/components/ui/themed-background';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const { resolvedTheme, setTheme } = useTheme();
@@ -33,11 +34,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </button>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md">{children}</div>
+      <main className="relative flex-1 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+        <ThemedBackground variant="horizon" opacityClass="opacity-35" />
+        <div className="relative z-10 w-full max-w-md">{children}</div>
       </main>
 
-      <footer className="py-4 text-center text-xs text-cl-text-secondary">
+      <footer className="relative z-10 py-4 text-center text-xs text-cl-text-secondary bg-cl-bg/80">
         Craftline — The unified operating platform for growing businesses
       </footer>
     </div>

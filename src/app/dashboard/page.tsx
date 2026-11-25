@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
+import { ThemedBackground } from '@/components/ui/themed-background';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
@@ -81,8 +82,9 @@ function DashboardContent() {
   return (
     <div className="flex flex-col gap-6">
       {/* Greeting & Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="relative overflow-hidden rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface p-5 shadow-cl-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <ThemedBackground variant="horizon" opacityClass="opacity-15" />
+        <div className="relative z-10">
           <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
             Welcome back, {displayName}
           </h1>
@@ -93,7 +95,7 @@ function DashboardContent() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
           {!currentWorkspace && (
             <Link href={ROUTES.ONBOARDING}>
               <Button size="sm">Complete onboarding</Button>
