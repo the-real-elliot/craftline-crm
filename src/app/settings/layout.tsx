@@ -50,13 +50,13 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2.5 h-9 px-3 rounded-[var(--cl-radius-md)] text-sm whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-2.5 h-8 px-3 rounded-[var(--cl-radius-md)] text-sm whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
                       : 'text-cl-text-secondary hover:bg-cl-primary-10/50 hover:text-cl-text-primary'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               );

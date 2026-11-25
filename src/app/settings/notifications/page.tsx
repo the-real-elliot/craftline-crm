@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useToast } from '@/components/feedback/toast';
 import { getUserPreferences, updateUserPreferences } from '@/lib/services/user-service';
@@ -54,35 +55,33 @@ export default function NotificationSettingsPage() {
         <CardDescription>Control how Craftline delivers workspace and account alerts.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+        <div className="flex items-center justify-between gap-4 py-1.5">
           <div>
             <span className="text-sm font-medium text-cl-text-primary block">In-app alerts</span>
             <span className="text-xs text-cl-text-secondary">
               Show workspace invitations, module updates, and activity alerts in Craftline.
             </span>
           </div>
-          <input
-            type="checkbox"
+          <Switch
             checked={inAppAlerts}
-            onChange={(e) => setInAppAlerts(e.target.checked)}
-            className="h-4 w-4 accent-[var(--cl-primary)]"
+            onChange={setInAppAlerts}
+            label="In-app alerts"
           />
-        </label>
+        </div>
 
-        <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+        <div className="flex items-center justify-between gap-4 py-1.5">
           <div>
             <span className="text-sm font-medium text-cl-text-primary block">Email updates</span>
             <span className="text-xs text-cl-text-secondary">
               Receive account and security notifications via email.
             </span>
           </div>
-          <input
-            type="checkbox"
+          <Switch
             checked={emailUpdates}
-            onChange={(e) => setEmailUpdates(e.target.checked)}
-            className="h-4 w-4 accent-[var(--cl-primary)]"
+            onChange={setEmailUpdates}
+            label="Email updates"
           />
-        </label>
+        </div>
 
         <div className="flex justify-end">
           <Button onClick={handleSave} loading={saving}>

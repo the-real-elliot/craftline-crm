@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { useToast } from '@/components/feedback/toast';
@@ -324,7 +325,7 @@ function ContactsInner() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="border-b border-cl-border text-xs text-cl-text-secondary bg-cl-bg/50">
+                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface/95 backdrop-blur-xs">
                   <tr>
                     <th className="px-4 py-3 font-medium">Name</th>
                     <th className="px-4 py-3 font-medium">Company</th>
@@ -335,7 +336,7 @@ function ContactsInner() {
                 </thead>
                 <tbody className="divide-y divide-cl-border">
                   {paginated.map((c) => (
-                    <tr key={c.id} className="hover:bg-cl-primary-10/25">
+                    <tr key={c.id} className="hover:bg-cl-primary-10/25 transition-colors">
                       <td className="px-4 py-3">
                         <p className="font-medium text-cl-text-primary">{c.fullName}</p>
                         <p className="text-xs text-cl-text-secondary">{c.jobTitle || '—'}</p>
@@ -486,7 +487,7 @@ function ContactsInner() {
       </Dialog>
 
       {/* Contact Details + Interaction History */}
-      <Dialog
+      <Sheet
         open={Boolean(detailContact)}
         onClose={() => setDetailContact(null)}
         title={detailContact?.fullName ?? 'Contact'}
@@ -495,7 +496,6 @@ function ContactsInner() {
             ? `${detailContact.jobTitle || 'Role N/A'} at ${detailContact.company || 'Company N/A'}`
             : undefined
         }
-        maxWidth="lg"
       >
         {detailContact && (
           <div className="flex flex-col gap-4">
@@ -529,7 +529,7 @@ function ContactsInner() {
             />
           </div>
         )}
-      </Dialog>
+      </Sheet>
 
       {/* Delete Confirmation */}
       <Dialog

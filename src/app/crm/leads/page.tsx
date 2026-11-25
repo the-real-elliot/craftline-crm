@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { useToast } from '@/components/feedback/toast';
@@ -258,7 +259,7 @@ function LeadsInner() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="border-b border-cl-border text-xs text-cl-text-secondary bg-cl-bg/50">
+                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface/95 backdrop-blur-xs">
                   <tr>
                     <th className="px-4 py-3 font-medium">Lead</th>
                     <th className="px-4 py-3 font-medium">Company & Source</th>
@@ -268,7 +269,7 @@ function LeadsInner() {
                 </thead>
                 <tbody className="divide-y divide-cl-border">
                   {filtered.map((lead) => (
-                    <tr key={lead.id} className="hover:bg-cl-primary-10/25">
+                    <tr key={lead.id} className="hover:bg-cl-primary-10/25 transition-colors">
                       <td className="px-4 py-3">
                         <p className="font-medium text-cl-text-primary">{lead.fullName}</p>
                         <p className="text-xs text-cl-text-secondary">{lead.email}</p>
@@ -281,19 +282,20 @@ function LeadsInner() {
                         {lead.status === 'converted' ? (
                           <Badge variant="success">Converted</Badge>
                         ) : can('records:update') ? (
-                          <select
+                          <Select
                             aria-label={`Status for ${lead.fullName}`}
                             value={lead.status}
                             onChange={(e) =>
                               handleStatusChange(lead, e.target.value as CrmLeadStatus)
                             }
-                            className="h-8 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface px-2 text-xs font-medium text-cl-text-primary"
-                          >
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="qualified">Qualified</option>
-                            <option value="unqualified">Unqualified</option>
-                          </select>
+                            options={[
+                              { value: 'new', label: 'New' },
+                              { value: 'contacted', label: 'Contacted' },
+                              { value: 'qualified', label: 'Qualified' },
+                              { value: 'unqualified', label: 'Unqualified' },
+                            ]}
+                            className="h-8 text-xs w-36"
+                          />
                         ) : (
                           <Badge variant="primary" className="capitalize">
                             {lead.status}
@@ -378,12 +380,11 @@ function LeadsInner() {
         </form>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={Boolean(detailLead)}
         onClose={() => setDetailLead(null)}
         title={detailLead?.fullName ?? 'Lead details'}
         description={detailLead ? `${detailLead.email} · ${detailLead.company || 'No company'}` : undefined}
-        maxWidth="lg"
       >
         {detailLead && (
           <div className="flex flex-col gap-4">
@@ -409,7 +410,7 @@ function LeadsInner() {
             />
           </div>
         )}
-      </Dialog>
+      </Sheet>
     </div>
   );
 }

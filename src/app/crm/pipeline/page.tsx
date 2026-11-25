@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -202,22 +203,17 @@ function PipelineInner() {
 
                       {can('records:update') && (
                         <div className="mt-2.5 pt-2 border-t border-cl-border">
-                          <select
+                          <Select
                             aria-label={`Move ${deal.title} to stage`}
                             value={deal.stage}
                             onChange={(e) => handleMoveDeal(deal, e.target.value as DealStage)}
-                            className="w-full h-7 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-surface px-2 text-xs text-cl-text-primary"
-                          >
-                            {stages.map((s) => (
-                              <option
-                                key={s.id}
-                                value={s.id}
-                                disabled={!isValidStageTransition(deal.stage, s.id)}
-                              >
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={stages.map((s) => ({
+                              value: s.id,
+                              label: s.label,
+                              disabled: !isValidStageTransition(deal.stage, s.id),
+                            }))}
+                            className="h-8 text-xs"
+                          />
                         </div>
                       )}
                     </Card>

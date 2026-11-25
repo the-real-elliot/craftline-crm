@@ -205,25 +205,71 @@ function CrmDashboardInner() {
                 description="Create your first deal to start tracking pipeline stages and revenue."
               />
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {stages.map((stage) => {
-                  const stageDeals = deals.filter((d) => d.stage === stage.id);
-                  const stageValue = stageDeals.reduce((s, d) => s + d.value, 0);
+              <div className="flex flex-col gap-4">
+                {(() => {
+                  const totalValue = deals.reduce((s, d) => s + d.value, 0);
+                  const stageColors = [
+                    'bg-cl-primary',
+                    'bg-cl-primary-deep',
+                    'bg-sky-500',
+                    'bg-indigo-500',
+                    'bg-emerald-500',
+                    'bg-amber-500',
+                    'bg-rose-500',
+                  ];
                   return (
-                    <div
-                      key={stage.id}
-                      className="p-3 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/40"
-                    >
-                      <p className="text-xs font-medium text-cl-text-secondary">{stage.label}</p>
-                      <p className="text-lg font-semibold text-cl-text-primary mt-0.5">
-                        {stageDeals.length}
-                      </p>
-                      <p className="text-xs text-cl-text-secondary mt-0.5">
-                        {formatCurrency(stageValue)}
-                      </p>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-xs text-cl-text-secondary">
+                        <span>Total pipeline volume</span>
+                        <span className="font-semibold text-cl-text-primary tabular-nums">
+                          {formatCurrency(totalValue)}
+                        </span>
+                      </div>
+                      <div
+                        className="h-2.5 w-full rounded-full bg-cl-bg border border-cl-border/80 overflow-hidden flex"
+                        role="img"
+                        aria-label="Pipeline value distribution across stages"
+                      >
+                        {stages.map((stage, idx) => {
+                          const stageValue = deals
+                            .filter((d) => d.stage === stage.id)
+                            .reduce((s, d) => s + d.value, 0);
+                          const pct = totalValue > 0 ? (stageValue / totalValue) * 100 : 0;
+                          if (pct <= 0) return null;
+                          return (
+                            <div
+                              key={stage.id}
+                              style={{ width: `${pct}%` }}
+                              title={`${stage.label}: ${formatCurrency(stageValue)}`}
+                              className={`${stageColors[idx % stageColors.length]} h-full transition-all duration-300`}
+                            />
+                          );
+                        })}
+                      </div>
                     </div>
                   );
-                })}
+                })()}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {stages.map((stage) => {
+                    const stageDeals = deals.filter((d) => d.stage === stage.id);
+                    const stageValue = stageDeals.reduce((s, d) => s + d.value, 0);
+                    return (
+                      <div
+                        key={stage.id}
+                        className="p-3 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/40"
+                      >
+                        <p className="text-xs font-medium text-cl-text-secondary truncate">{stage.label}</p>
+                        <p className="text-lg font-semibold text-cl-text-primary mt-0.5 tabular-nums">
+                          {stageDeals.length}
+                        </p>
+                        <p className="text-xs text-cl-text-secondary mt-0.5 tabular-nums">
+                          {formatCurrency(stageValue)}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </CardContent>

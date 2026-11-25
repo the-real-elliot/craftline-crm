@@ -19,7 +19,7 @@ export function CrmSubnav() {
   return (
     <nav
       aria-label="CRM sections"
-      className="flex items-center gap-1 border-b border-cl-border pb-3 overflow-x-auto"
+      className="inline-flex items-center gap-1 p-1 rounded-[var(--cl-radius-md)] bg-cl-bg/80 border border-cl-border overflow-x-auto max-w-full"
     >
       {CRM_TABS.map((tab) => {
         const active = pathname === tab.href;
@@ -27,10 +27,10 @@ export function CrmSubnav() {
           <Link
             key={tab.href}
             href={tab.href}
-            className={`h-8 px-3 inline-flex items-center rounded-[var(--cl-radius-md)] text-sm whitespace-nowrap transition-colors ${
+            className={`h-8 px-3.5 inline-flex items-center rounded-[var(--cl-radius-sm)] text-sm whitespace-nowrap transition-all ${
               active
-                ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
-                : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/40'
+                ? 'bg-cl-surface text-cl-text-primary font-medium shadow-cl-sm border border-cl-border/80'
+                : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface/60'
             }`}
           >
             {tab.label}

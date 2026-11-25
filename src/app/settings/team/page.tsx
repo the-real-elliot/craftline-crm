@@ -196,18 +196,13 @@ export default function TeamSettingsPage() {
 
                     <div className="flex items-center gap-2">
                       {canEditThisMember ? (
-                        <select
+                        <Select
                           aria-label={`Role for ${member.displayName}`}
                           value={member.role}
                           onChange={(e) => handleRoleChange(member, e.target.value as Role)}
-                          className="h-8 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface px-2.5 text-xs font-medium text-cl-text-primary"
-                        >
-                          {assignableRoles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={assignableRoles.map((r) => ({ value: r.id, label: r.label }))}
+                          className="h-8 text-xs w-32"
+                        />
                       ) : (
                         <Badge variant="primary" className="capitalize">
                           {member.role}

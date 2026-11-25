@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { useToast } from '@/components/feedback/toast';
@@ -284,10 +285,10 @@ function DealsInner() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="border-b border-cl-border text-xs text-cl-text-secondary bg-cl-bg/50">
+                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface/95 backdrop-blur-xs">
                   <tr>
                     <th className="px-4 py-3 font-medium">Deal</th>
-                    <th className="px-4 py-3 font-medium">Value</th>
+                    <th className="px-4 py-3 font-medium text-right">Value</th>
                     <th className="px-4 py-3 font-medium">Stage & Status</th>
                     <th className="px-4 py-3 font-medium">Close Date</th>
                     <th className="px-4 py-3 font-medium text-right">Actions</th>
@@ -295,14 +296,14 @@ function DealsInner() {
                 </thead>
                 <tbody className="divide-y divide-cl-border">
                   {filtered.map((deal) => (
-                    <tr key={deal.id} className="hover:bg-cl-primary-10/25">
+                    <tr key={deal.id} className="hover:bg-cl-primary-10/25 transition-colors">
                       <td className="px-4 py-3">
                         <p className="font-medium text-cl-text-primary">{deal.title}</p>
                         <p className="text-xs text-cl-text-secondary">
                           {deal.contactName ? `Contact: ${deal.contactName}` : 'No linked contact'}
                         </p>
                       </td>
-                      <td className="px-4 py-3 font-medium text-cl-text-primary tabular-nums">
+                      <td className="px-4 py-3 font-medium text-cl-text-primary text-right tabular-nums">
                         {formatCurrency(deal.value)}
                       </td>
                       <td className="px-4 py-3">
@@ -430,12 +431,11 @@ function DealsInner() {
         </form>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={Boolean(detailDeal)}
         onClose={() => setDetailDeal(null)}
         title={detailDeal?.title ?? 'Deal details'}
         description={detailDeal ? `${formatCurrency(detailDeal.value)} · Stage: ${detailDeal.stage}` : undefined}
-        maxWidth="lg"
       >
         {detailDeal && (
           <div className="flex flex-col gap-4">
@@ -460,7 +460,7 @@ function DealsInner() {
             />
           </div>
         )}
-      </Dialog>
+      </Sheet>
     </div>
   );
 }
