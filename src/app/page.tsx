@@ -29,13 +29,13 @@ const FOUNDATION_PILLARS = [
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-cl-bg text-cl-text-primary">
-      <header className="sticky top-0 z-20 border-b border-cl-border cl-material-chrome">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <div className="sticky top-3 z-20 px-4 sm:px-6 w-full">
+        <header className="max-w-6xl mx-auto h-13 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between">
           <Link
             href={ROUTES.HOME}
             className="flex items-center gap-2.5 font-semibold text-cl-text-primary"
           >
-            <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white">
+            <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shadow-cl-sm">
               <Layers className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="tracking-[-0.01em] text-base">CRAFTLINE</span>
@@ -50,13 +50,13 @@ export default function HomePage() {
             </Link>
             <Link
               href={ROUTES.REGISTER}
-              className="h-8 px-3.5 inline-flex items-center justify-center text-sm font-medium bg-cl-primary-deep text-white hover:bg-cl-primary-hover active:scale-[0.97] rounded-[var(--cl-radius-md)] transition-[background-color,transform] duration-100 ease-out"
+              className="h-8 px-3.5 inline-flex items-center justify-center text-sm font-medium bg-cl-primary-deep text-white hover:bg-cl-primary-hover active:scale-[0.97] rounded-xl transition-[background-color,transform] duration-100 ease-out"
             >
               Create account
             </Link>
           </nav>
-        </div>
-      </header>
+        </header>
+      </div>
 
       <main className="flex-1">
         {/* Asymmetric Hero with Real Product Preview */}
