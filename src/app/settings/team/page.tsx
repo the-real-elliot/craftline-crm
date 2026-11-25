@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Copy, Link2, MailPlus, Trash2, UserPlus, Users } from 'lucide-react';
+import { Check, Copy, Link2, MailPlus, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -19,10 +19,12 @@ import { ROLE_DEFINITIONS } from '@/lib/constants/roles';
 import type { Role, WorkspaceInvitation, WorkspaceMember } from '@/lib/types/member';
 import {
   createInvitation,
+  getInvitationWorkerUrl,
   getWorkspaceInvitations,
   getWorkspaceMembers,
   removeWorkspaceMember,
   revokeInvitation,
+  triggerInvitationDispatch,
   updateMemberRole,
 } from '@/lib/services/member-service';
 import { logActivity } from '@/lib/services/activity-service';
@@ -37,6 +39,25 @@ function invitationBadgeVariant(
   if (status === 'accepted') return 'success';
   if (status === 'expired') return 'warning';
   return 'default';
+}
+
+function getEmailDeliveryBadge(inv: WorkspaceInvitation): {
+  label: string;
+  variant: 'default' | 'primary' | 'success' | 'warning' | 'error';
+} {
+  if (inv.emailStatus === 'sent') {
+    return { label: 'Email sent', variant: 'success' };
+  }
+  if (inv.emailStatus === 'sending') {
+    return { label: 'Sending email', variant: 'warning' };
+  }
+  if (inv.emailStatus === 'failed') {
+    return { label: 'Email failed', variant: 'error' };
+  }
+  if (inv.emailDeliveryMode === 'worker_resend') {
+    return { label: 'Email pending', variant: 'default' };
+  }
+  return { label: 'Manual link', variant: 'default' };
 }
 
 export default function TeamSettingsPage() {
@@ -63,6 +84,13 @@ export default function TeamSettingsPage() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<WorkspaceInvitation | null>(null);
+  const [dispatchFeedback, setDispatchFeedback] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    message: string;
+  } | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  const workerConfigured = Boolean(getInvitationWorkerUrl());
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<WorkspaceInvitation | null>(null);
@@ -116,6 +144,7 @@ export default function TeamSettingsPage() {
     setInviteRole(assignableRoles.find((r) => r.id === 'member')?.id ?? assignableRoles[0]?.id ?? 'viewer');
     setInviteError(null);
     setCreatedInvite(null);
+    setDispatchFeedback(null);
     setInviteOpen(true);
   }
 
@@ -141,6 +170,7 @@ export default function TeamSettingsPage() {
     e.preventDefault();
     if (!user || !actorRole || !currentWorkspace || !currentOrganization) return;
     setInviteError(null);
+    setDispatchFeedback(null);
 
     const check = validateEmail(inviteEmail);
     if (!check.valid) {
@@ -173,16 +203,95 @@ export default function TeamSettingsPage() {
         // Non-fatal audit write
       });
 
-      setInvitations((prev) => [created, ...prev]);
-      setCreatedInvite(created);
+      let displayInvite = created;
+      if (workerConfigured) {
+        const dispatch = await triggerInvitationDispatch(created.id);
+        const latestInvites = await getWorkspaceInvitations(currentWorkspace.id).catch(() => null);
+        if (latestInvites) {
+          setInvitations(latestInvites);
+          displayInvite =
+            latestInvites.find((item) => item.id === created.id) ?? {
+              ...created,
+              emailStatus: dispatch.emailStatus,
+            };
+        } else {
+          displayInvite = {
+            ...created,
+            emailStatus: dispatch.emailStatus,
+            emailError: dispatch.dispatched ? null : (dispatch.message ?? null),
+          };
+          setInvitations((prev) => [displayInvite, ...prev]);
+        }
+
+        if (dispatch.dispatched) {
+          const msg = `Invitation email sent to ${created.email}. If they already have a Craftline account, an in-app notification is also available.`;
+          setDispatchFeedback({ tone: 'success', message: msg });
+          addToast('success', msg);
+        } else if (dispatch.inProgress) {
+          const msg = `Invitation created for ${created.email}. Email delivery is currently in progress.`;
+          setDispatchFeedback({ tone: 'warning', message: msg });
+          addToast('info', msg);
+        } else {
+          const msg = `Invitation created for ${created.email}, but email delivery did not complete. Retry delivery or copy the link below.`;
+          setDispatchFeedback({ tone: 'error', message: msg });
+          addToast('warning', msg);
+        }
+      } else {
+        setInvitations((prev) => [created, ...prev]);
+        addToast('success', `Invitation created for ${created.email}. Copy and share the link.`);
+      }
+
+      setCreatedInvite(displayInvite);
       setInviteEmail('');
-      addToast('success', `Invitation created for ${created.email}. Copy and share the link.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to create invitation.';
       setInviteError(msg);
       addToast('error', msg);
     } finally {
       setInviting(false);
+    }
+  }
+
+  async function handleRetryDispatch(inv: WorkspaceInvitation) {
+    if (!currentWorkspace || !workerConfigured) return;
+    setRetryingId(inv.id);
+    try {
+      const result = await triggerInvitationDispatch(inv.id);
+      const latestInvites = await getWorkspaceInvitations(currentWorkspace.id).catch(() => null);
+      if (latestInvites) {
+        setInvitations(latestInvites);
+        const refreshed = latestInvites.find((item) => item.id === inv.id);
+        if (refreshed && createdInvite?.id === inv.id) {
+          setCreatedInvite(refreshed);
+        }
+      } else {
+        setInvitations((prev) =>
+          prev.map((item) =>
+            item.id === inv.id
+              ? {
+                  ...item,
+                  emailStatus: result.emailStatus,
+                  emailError: result.dispatched ? null : (result.message ?? item.emailError),
+                }
+              : item
+          )
+        );
+      }
+
+      if (result.dispatched) {
+        addToast('success', `Invitation email dispatched for ${inv.email}.`);
+      } else if (result.inProgress) {
+        addToast('info', 'Email delivery is currently in progress for this invitation.');
+      } else {
+        addToast(
+          'error',
+          result.message ?? 'Email delivery failed. You can retry or copy the invitation link.'
+        );
+      }
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : 'Unable to retry email delivery.');
+    } finally {
+      setRetryingId(null);
     }
   }
 
@@ -358,6 +467,13 @@ export default function TeamSettingsPage() {
                 const inviterLabel = inv.invitedByName || memberLookup[inv.invitedBy] || 'Administrator';
                 const isPending = inv.status === 'pending';
                 const copied = copiedId === inv.id;
+                const retrying = retryingId === inv.id;
+                const emailBadge = getEmailDeliveryBadge(inv);
+                const showRetry =
+                  workerConfigured &&
+                  isPending &&
+                  can('members:invite') &&
+                  inv.emailStatus !== 'sent';
 
                 return (
                   <div
@@ -373,14 +489,31 @@ export default function TeamSettingsPage() {
                         <Badge variant={invitationBadgeVariant(inv.status)} className="capitalize">
                           {inv.status}
                         </Badge>
+                        {isPending && (
+                          <Badge variant={emailBadge.variant}>{emailBadge.label}</Badge>
+                        )}
                       </div>
                       <p className="text-xs text-cl-text-secondary">
                         Invited by {inviterLabel} · Created {formatDate(inv.createdAt)} · Expires{' '}
                         {formatDate(inv.expiresAt)}
                       </p>
+                      {isPending && inv.emailStatus === 'failed' && inv.emailError && (
+                        <p className="text-xs text-cl-error">{inv.emailError}</p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {showRetry && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          loading={retrying}
+                          icon={<RefreshCw className="h-3.5 w-3.5" />}
+                          onClick={() => void handleRetryDispatch(inv)}
+                        >
+                          {inv.emailStatus === 'sending' ? 'Check / retry email' : 'Retry email'}
+                        </Button>
+                      )}
                       {isPending && (
                         <Button
                           variant="outline"
@@ -419,18 +552,41 @@ export default function TeamSettingsPage() {
       <Dialog
         open={inviteOpen}
         onClose={() => !inviting && setInviteOpen(false)}
-        title={createdInvite ? 'Invitation link ready' : 'Invite team member'}
+        title={createdInvite ? 'Invitation created' : 'Invite team member'}
         description={
           createdInvite
-            ? `Share this link directly with ${createdInvite.email}. Automated email delivery is not configured.`
-            : 'Generate a 7-day invitation link for a teammate to sign in, verify their email, and accept access.'
+            ? workerConfigured
+              ? `An invitation is active for ${createdInvite.email}. You can also copy the link below.`
+              : `Share this link directly with ${createdInvite.email}. Automated email delivery is not configured.`
+            : workerConfigured
+              ? 'Send a 7-day workspace invitation email and in-app notification for existing Craftline users.'
+              : 'Generate a 7-day invitation link for a teammate to sign in, verify their email, and accept access.'
         }
       >
         {createdInvite ? (
           <div className="flex flex-col gap-4">
+            {dispatchFeedback && (
+              <div
+                className={`rounded-[var(--cl-radius-md)] border px-3 py-2 text-xs ${
+                  dispatchFeedback.tone === 'success'
+                    ? 'border-cl-success/40 bg-cl-success-10 text-cl-success'
+                    : dispatchFeedback.tone === 'warning'
+                      ? 'border-cl-warning/40 bg-cl-warning-10 text-cl-warning'
+                      : 'border-cl-error/40 bg-cl-error-10 text-cl-error'
+                }`}
+                role="status"
+              >
+                {dispatchFeedback.message}
+              </div>
+            )}
             <div className="rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/50 p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs text-cl-text-secondary">
-                <span>Invitation link ({createdInvite.role})</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-cl-text-secondary">
+                <span className="inline-flex items-center gap-2">
+                  <span>Invitation link ({createdInvite.role})</span>
+                  <Badge variant={getEmailDeliveryBadge(createdInvite).variant}>
+                    {getEmailDeliveryBadge(createdInvite).label}
+                  </Badge>
+                </span>
                 <span>Expires {formatDate(createdInvite.expiresAt)}</span>
               </div>
               <Input
@@ -439,7 +595,17 @@ export default function TeamSettingsPage() {
                 readOnly
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {workerConfigured && createdInvite.emailStatus !== 'sent' && (
+                <Button
+                  variant="outline"
+                  loading={retryingId === createdInvite.id}
+                  icon={<RefreshCw className="h-4 w-4" />}
+                  onClick={() => void handleRetryDispatch(createdInvite)}
+                >
+                  Retry email
+                </Button>
+              )}
               <Button variant="outline" onClick={() => setInviteOpen(false)}>
                 Done
               </Button>
@@ -484,7 +650,9 @@ export default function TeamSettingsPage() {
               options={assignableRoles.map((r) => ({ value: r.id, label: r.label }))}
             />
             <p className="text-xs text-cl-text-secondary">
-              Inviting creates a pending link you will copy and share manually. The recipient must sign in and verify this exact email before joining.
+              {workerConfigured
+                ? 'Automatically emails an invitation link and notifies any existing Craftline account matching this address.'
+                : 'Inviting creates a pending link you will copy and share manually. The recipient must sign in and verify this exact email before joining.'}
             </p>
             <div className="flex justify-end gap-2">
               <Button
@@ -496,7 +664,7 @@ export default function TeamSettingsPage() {
                 Cancel
               </Button>
               <Button type="submit" loading={inviting}>
-                Create invitation
+                {workerConfigured ? 'Send invitation' : 'Create invitation'}
               </Button>
             </div>
           </form>

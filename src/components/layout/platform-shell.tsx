@@ -38,6 +38,7 @@ import { useTheme } from '@/lib/contexts/theme-context';
 import { ROUTES } from '@/lib/constants/routes';
 import { getModuleById } from '@/lib/constants/modules';
 import { createWorkspace } from '@/lib/services/workspace-service';
+import { subscribeToUserUnreadNotifications } from '@/lib/services/notification-service';
 import { validateWorkspaceName } from '@/lib/utils/validation';
 
 gsap.registerPlugin(useGSAP);
@@ -85,10 +86,33 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   const [newWsName, setNewWsName] = useState('');
   const [newWsDesc, setNewWsDesc] = useState('');
   const [creatingWs, setCreatingWs] = useState(false);
+  const [unreadCountState, setUnreadCountState] = useState<{
+    scopeKey: string;
+    count: number;
+  }>({ scopeKey: '', count: 0 });
 
   const searchListRef = useRef<HTMLDivElement>(null);
   const drawerPanelRef = useRef<HTMLElement>(null);
   const drawerScrimRef = useRef<HTMLDivElement>(null);
+
+  const unreadScopeKey = user?.uid
+    ? `${user.uid}:${currentWorkspace?.id ?? 'none'}`
+    : null;
+  const unreadNotificationsCount =
+    unreadScopeKey && unreadCountState.scopeKey === unreadScopeKey
+      ? unreadCountState.count
+      : 0;
+
+  useEffect(() => {
+    if (!user?.uid || !unreadScopeKey) return;
+    return subscribeToUserUnreadNotifications(
+      user.uid,
+      currentWorkspace?.id ?? null,
+      (count) => {
+        setUnreadCountState({ scopeKey: unreadScopeKey, count });
+      }
+    );
+  }, [user?.uid, currentWorkspace?.id, unreadScopeKey]);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette search
   useEffect(() => {
@@ -287,6 +311,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       <nav className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-1" aria-label="Main navigation">
         {CORE_NAV.map((item) => {
           const Icon = item.icon;
+          const isNotifications = item.href === ROUTES.NOTIFICATIONS;
           const active =
             pathname === item.href ||
             (item.href !== ROUTES.DASHBOARD && pathname.startsWith(item.href));
@@ -300,10 +325,29 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
                   ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
                   : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
               }`}
-              title={collapsed ? item.label : undefined}
+              title={
+                collapsed
+                  ? isNotifications && unreadNotificationsCount > 0
+                    ? `${item.label} (${unreadNotificationsCount} unread)`
+                    : item.label
+                  : undefined
+              }
             >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="relative inline-flex shrink-0">
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {collapsed && isNotifications && unreadNotificationsCount > 0 && (
+                  <span
+                    className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-cl-primary"
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
               {!collapsed && <span className="truncate">{item.label}</span>}
+              {!collapsed && isNotifications && unreadNotificationsCount > 0 && (
+                <span className="ml-auto inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-cl-primary text-[11px] font-semibold text-white tabular-nums">
+                  {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -455,10 +499,22 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
               <Link
                 href={ROUTES.NOTIFICATIONS}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors"
-                aria-label="Notifications"
+                className="relative h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors"
+                aria-label={
+                  unreadNotificationsCount > 0
+                    ? `Notifications (${unreadNotificationsCount} unread)`
+                    : 'Notifications'
+                }
               >
                 <Bell className="h-4 w-4" strokeWidth={1.75} />
+                {unreadNotificationsCount > 0 && (
+                  <span
+                    className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-cl-primary text-[10px] font-semibold leading-none text-white tabular-nums"
+                    aria-hidden="true"
+                  >
+                    {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                  </span>
+                )}
               </Link>
 
               <button

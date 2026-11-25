@@ -25,6 +25,12 @@ export interface WorkspaceMember {
 
 export type WorkspaceInvitationStatus = 'pending' | 'accepted' | 'declined' | 'expired';
 
+export type InvitationEmailStatus =
+  | 'pending_delivery'
+  | 'sending'
+  | 'sent'
+  | 'failed';
+
 export interface WorkspaceInvitation {
   id: string;
   email: string;
@@ -37,7 +43,15 @@ export interface WorkspaceInvitation {
   invitedByName: string;
   invitedByEmail: string;
   status: WorkspaceInvitationStatus;
-  emailDeliveryMode: 'manual_link' | 'queued';
+  emailDeliveryMode: 'manual_link' | 'worker_resend' | 'queued';
+  emailStatus: InvitationEmailStatus;
+  emailDeliveryAttemptCount: number;
+  emailProvider?: string | null;
+  emailMessageId?: string | null;
+  emailSentAt?: Date | null;
+  emailLastAttemptAt?: Date | null;
+  emailSendingStartedAt?: Date | null;
+  emailError?: string | null;
   createdAt: Date;
   expiresAt: Date;
   acceptedAt?: Date | null;

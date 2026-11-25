@@ -1,0 +1,10 @@
+name = "craftline-invitation-dispatcher"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "craftline-65861"
+APP_BASE_URL = "https://craftline.site"
+ALLOWED_ORIGINS = "https://craftline.site,https://craftline-65861.web.app,https://craftline-65861.firebaseapp.com"
+RESEND_FROM_EMAIL = "Craftline Invitations <invitations@craftline.site>"
+STALE_LOCK_MS = "120000"

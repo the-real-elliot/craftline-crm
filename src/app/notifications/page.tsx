@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { ROUTES } from '@/lib/constants/routes';
 import {
-  getUserNotifications,
+  getUserAllNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/lib/services/notification-service';
@@ -41,13 +41,13 @@ function NotificationsContent() {
   const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
-    if (!user?.uid || !currentWorkspace?.id) return;
+    if (!user?.uid) return;
     let mounted = true;
     Promise.resolve().then(() => {
       if (mounted) setLoading(true);
     });
 
-    getUserNotifications(user.uid, currentWorkspace.id)
+    getUserAllNotifications(user.uid, currentWorkspace?.id ?? null)
       .then((items) => {
         if (mounted) setNotifications(items);
       })
@@ -111,7 +111,9 @@ function NotificationsContent() {
             Notifications
           </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
-            Updates for {currentWorkspace?.name ?? 'your active workspace'}.
+            {currentWorkspace?.name
+              ? `Updates for ${currentWorkspace.name} and your workspace invitations.`
+              : 'Your workspace invitations and account notifications.'}
           </p>
         </div>
 
@@ -158,7 +160,9 @@ function NotificationsContent() {
       <Card padding="lg">
         <CardHeader>
           <CardTitle>Notification History</CardTitle>
-          <CardDescription>Workspace-scoped alerts and system events.</CardDescription>
+          <CardDescription>
+            Workspace-scoped alerts, invitation notices, and system events.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {visibleNotifications.length === 0 ? (
@@ -177,16 +181,24 @@ function NotificationsContent() {
                   }`}
                 >
                   <div className="flex flex-col gap-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium text-cl-text-primary">{item.title}</span>
+                      {item.type === 'invitation' && item.invitedRole && (
+                        <Badge variant="default" className="capitalize">
+                          {item.invitedRole}
+                        </Badge>
+                      )}
                       {!item.isRead && <Badge variant="primary">New</Badge>}
                     </div>
                     <p className="text-sm text-cl-text-secondary">{item.message}</p>
-                    <div className="flex items-center gap-3 text-xs text-cl-text-secondary mt-0.5">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-cl-text-secondary mt-0.5">
                       <span>{formatRelativeTime(item.createdAt)}</span>
                       {item.actionUrl && (
-                        <Link href={item.actionUrl} className="text-cl-primary-deep hover:underline">
-                          View details
+                        <Link
+                          href={item.actionUrl}
+                          className="text-cl-primary-deep font-medium hover:underline"
+                        >
+                          {item.type === 'invitation' ? 'Review invitation' : 'View details'}
                         </Link>
                       )}
                     </div>

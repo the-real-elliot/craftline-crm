@@ -12,8 +12,10 @@ import {
   writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
+import { getFirebaseAuth } from '@/lib/firebase/auth';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
 import type {
+  InvitationEmailStatus,
   InviteMemberInput,
   Role,
   WorkspaceInvitation,
@@ -58,10 +60,29 @@ function mapMember(id: string, data: Record<string, unknown>): WorkspaceMember {
   };
 }
 
+export function getInvitationWorkerUrl(): string | null {
+  const raw = process.env.NEXT_PUBLIC_INVITATION_WORKER_URL?.trim();
+  if (!raw) return null;
+  return raw.replace(/\/+$/, '');
+}
+
 function mapInvitation(id: string, data: Record<string, unknown>): WorkspaceInvitation {
   const rawStatus =
     (data.status as WorkspaceInvitation['status']) || 'pending';
   const expiresAt = toDate(data.expiresAt);
+  const emailDeliveryMode: WorkspaceInvitation['emailDeliveryMode'] =
+    data.emailDeliveryMode === 'worker_resend'
+      ? 'worker_resend'
+      : data.emailDeliveryMode === 'queued'
+        ? 'queued'
+        : 'manual_link';
+  const emailStatus: InvitationEmailStatus =
+    data.emailStatus === 'sending' ||
+    data.emailStatus === 'sent' ||
+    data.emailStatus === 'failed'
+      ? data.emailStatus
+      : 'pending_delivery';
+
   return {
     id,
     email: String(data.email ?? ''),
@@ -74,7 +95,21 @@ function mapInvitation(id: string, data: Record<string, unknown>): WorkspaceInvi
     invitedByName: String(data.invitedByName ?? 'Workspace administrator'),
     invitedByEmail: String(data.invitedByEmail ?? ''),
     status: getEffectiveInvitationStatus({ status: rawStatus, expiresAt }),
-    emailDeliveryMode: data.emailDeliveryMode === 'queued' ? 'queued' : 'manual_link',
+    emailDeliveryMode,
+    emailStatus,
+    emailDeliveryAttemptCount:
+      typeof data.emailDeliveryAttemptCount === 'number' &&
+      Number.isFinite(data.emailDeliveryAttemptCount)
+        ? data.emailDeliveryAttemptCount
+        : 0,
+    emailProvider: typeof data.emailProvider === 'string' ? data.emailProvider : null,
+    emailMessageId: typeof data.emailMessageId === 'string' ? data.emailMessageId : null,
+    emailSentAt: data.emailSentAt ? toDate(data.emailSentAt) : null,
+    emailLastAttemptAt: data.emailLastAttemptAt ? toDate(data.emailLastAttemptAt) : null,
+    emailSendingStartedAt: data.emailSendingStartedAt
+      ? toDate(data.emailSendingStartedAt)
+      : null,
+    emailError: typeof data.emailError === 'string' ? data.emailError : null,
     createdAt: toDate(data.createdAt),
     expiresAt,
     acceptedAt: data.acceptedAt ? toDate(data.acceptedAt) : null,
@@ -175,6 +210,8 @@ export async function createInvitation(
   const ref = doc(db, COLLECTIONS.INVITATIONS, tokenId);
   const now = new Date();
   const expiresAt = calculateInvitationExpiry(now);
+  const initialDeliveryMode: WorkspaceInvitation['emailDeliveryMode'] =
+    getInvitationWorkerUrl() ? 'worker_resend' : 'manual_link';
 
   await setDoc(ref, {
     email: normalizedEmail,
@@ -187,7 +224,9 @@ export async function createInvitation(
     invitedByName: input.invitedByName.trim() || 'Workspace administrator',
     invitedByEmail: input.invitedByEmail ? normalizeInviteEmail(input.invitedByEmail) : '',
     status: 'pending',
-    emailDeliveryMode: 'manual_link',
+    emailDeliveryMode: initialDeliveryMode,
+    emailStatus: 'pending_delivery',
+    emailDeliveryAttemptCount: 0,
     createdAt: serverTimestamp(),
     expiresAt,
   });
@@ -204,7 +243,15 @@ export async function createInvitation(
     invitedByName: input.invitedByName.trim() || 'Workspace administrator',
     invitedByEmail: input.invitedByEmail ? normalizeInviteEmail(input.invitedByEmail) : '',
     status: 'pending',
-    emailDeliveryMode: 'manual_link',
+    emailDeliveryMode: initialDeliveryMode,
+    emailStatus: 'pending_delivery',
+    emailDeliveryAttemptCount: 0,
+    emailProvider: null,
+    emailMessageId: null,
+    emailSentAt: null,
+    emailLastAttemptAt: null,
+    emailSendingStartedAt: null,
+    emailError: null,
     createdAt: now,
     expiresAt,
     acceptedAt: null,
@@ -372,4 +419,106 @@ export async function declineInvitation(
 export async function revokeInvitation(invitationId: string): Promise<void> {
   const db = requireFirebaseDb();
   await deleteDoc(doc(db, COLLECTIONS.INVITATIONS, invitationId));
+}
+
+export interface InvitationDispatchResult {
+  configured: boolean;
+  dispatched: boolean;
+  emailStatus: InvitationEmailStatus;
+  alreadySent?: boolean;
+  inProgress?: boolean;
+  message?: string;
+}
+
+/**
+ * Triggers the external Cloudflare Worker dispatcher to:
+ * 1) Create an in-app notification if the recipient already has a Craftline account, and
+ * 2) Send the invitation email via Resend.
+ * Never reveals whether the recipient has an existing Craftline account.
+ */
+export async function triggerInvitationDispatch(
+  invitationId: string
+): Promise<InvitationDispatchResult> {
+  const cleanId = sanitizeInviteParam(invitationId);
+  if (!cleanId) {
+    return {
+      configured: false,
+      dispatched: false,
+      emailStatus: 'failed',
+      message: 'Invalid invitation identifier.',
+    };
+  }
+
+  const workerUrl = getInvitationWorkerUrl();
+  if (!workerUrl) {
+    return {
+      configured: false,
+      dispatched: false,
+      emailStatus: 'pending_delivery',
+      message: 'Automated email worker URL is not configured. Share the invitation link manually.',
+    };
+  }
+
+  const auth = getFirebaseAuth();
+  const currentUser = auth?.currentUser;
+  if (!currentUser) {
+    return {
+      configured: true,
+      dispatched: false,
+      emailStatus: 'pending_delivery',
+      message: 'Sign in session is required to dispatch invitation notifications.',
+    };
+  }
+
+  try {
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch(`${workerUrl}/send-invitation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ invitationId: cleanId }),
+    });
+
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      emailStatus?: InvitationEmailStatus;
+      alreadySent?: boolean;
+      inProgress?: boolean;
+      message?: string;
+      error?: string;
+    } | null;
+
+    const status: InvitationEmailStatus =
+      payload?.emailStatus === 'sending' ||
+      payload?.emailStatus === 'sent' ||
+      payload?.emailStatus === 'failed'
+        ? payload.emailStatus
+        : response.ok
+          ? 'sent'
+          : 'failed';
+
+    return {
+      configured: true,
+      dispatched: response.ok && Boolean(payload?.ok ?? true),
+      emailStatus: status,
+      alreadySent: Boolean(payload?.alreadySent),
+      inProgress: Boolean(payload?.inProgress),
+      message:
+        payload?.message ??
+        payload?.error ??
+        (response.ok
+          ? 'Invitation notifications processed.'
+          : 'Email delivery failed. You can retry or copy the invitation link.'),
+    };
+  } catch {
+    return {
+      configured: true,
+      dispatched: false,
+      emailStatus: 'failed',
+      message:
+        'Unable to reach the invitation email dispatcher. The invitation was saved and its shareable link remains active.',
+    };
+  }
 }

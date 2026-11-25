@@ -170,6 +170,9 @@ service cloud.firestore {
       allow create: if canInviteRole(request.resource.data.workspaceId, request.resource.data.role)
         && request.resource.data.invitedBy == request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.get('emailStatus', 'pending_delivery') == 'pending_delivery'
+        && request.resource.data.get('emailDeliveryAttemptCount', 0) == 0
+        && !request.resource.data.keys().hasAny(['emailMessageId', 'emailSentAt', 'emailSendingStartedAt', 'emailAttemptId', 'emailError'])
         && request.resource.data.email is string
         && request.resource.data.email.size() >= 3
         && request.resource.data.email.size() <= 320
@@ -225,16 +228,19 @@ service cloud.firestore {
       allow delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId);
     }
 
-    // 8. Notifications (scoped to user & workspace)
+    // 8. Notifications (workspace-scoped alerts + recipient-scoped invitation alerts)
     match /notifications/{notificationId} {
       allow read: if isAuthenticated()
         && resource.data.userId == request.auth.uid
-        && isWorkspaceMember(resource.data.workspaceId);
-      allow create: if isWorkspaceAdminOrOwner(request.resource.data.workspaceId);
+        && (
+          isWorkspaceMember(resource.data.workspaceId)
+          || resource.data.type == 'invitation'
+        );
+      allow create: if isWorkspaceAdminOrOwner(request.resource.data.workspaceId)
+        && request.resource.data.type != 'invitation';
       allow update: if isAuthenticated()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.workspaceId == resource.data.workspaceId;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'readAt']);
       allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
 

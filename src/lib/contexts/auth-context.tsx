@@ -110,6 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     await currentUser.reload();
     if (auth.currentUser) {
+      if (auth.currentUser.emailVerified) {
+        await auth.currentUser.getIdToken(true);
+      }
       await syncUserProfile(auth.currentUser);
     }
   }, [syncUserProfile]);

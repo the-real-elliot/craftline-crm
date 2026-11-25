@@ -31,6 +31,7 @@ import {
 } from '@/lib/services/member-service';
 import { updateUserPreferences, updateUserProfile } from '@/lib/services/user-service';
 import { logActivity } from '@/lib/services/activity-service';
+import { markInvitationNotificationRead } from '@/lib/services/notification-service';
 import {
   appendInviteParam,
   clearPendingInviteId,
@@ -237,6 +238,10 @@ export function PendingInvitationsPanel({
         // Non-fatal audit write
       });
 
+      await markInvitationNotificationRead(inv.id, user.uid).catch(() => {
+        // Non-fatal notification state sync
+      });
+
       setInvitations((prev) => prev.filter((item) => item.id !== inv.id));
       clearInviteContext();
 
@@ -266,6 +271,9 @@ export function PendingInvitationsPanel({
         uid: user.uid,
         email: user.email,
         emailVerified: user.emailVerified,
+      });
+      await markInvitationNotificationRead(inv.id, user.uid).catch(() => {
+        // Non-fatal notification state sync
       });
       setInvitations((prev) => prev.filter((item) => item.id !== inv.id));
       if (cleanHighlightId === inv.id) {
