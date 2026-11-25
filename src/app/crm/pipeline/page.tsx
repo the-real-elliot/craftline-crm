@@ -171,7 +171,7 @@ function PipelineInner() {
               <div className="flex items-center justify-between pb-2 border-b border-cl-border">
                 <div>
                   <h2 className="text-sm font-semibold text-cl-text-primary">{stage.label}</h2>
-                  <p className="text-xs text-cl-text-secondary">{formatCurrency(stageTotal)}</p>
+                  <p className="text-xs text-cl-text-secondary tabular-nums">{formatCurrency(stageTotal)}</p>
                 </div>
                 <Badge variant="default">{stageDeals.length}</Badge>
               </div>
@@ -186,7 +186,7 @@ function PipelineInner() {
                   stageDeals.map((deal) => (
                     <Card key={deal.id} padding="sm" className="bg-cl-bg/40">
                       <p className="text-sm font-medium text-cl-text-primary truncate">{deal.title}</p>
-                      <p className="text-xs font-semibold text-cl-primary-deep mt-0.5">
+                      <p className="text-xs font-semibold text-cl-primary-deep mt-0.5 tabular-nums">
                         {formatCurrency(deal.value)}
                       </p>
                       {deal.contactName && (

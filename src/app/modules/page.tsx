@@ -187,20 +187,19 @@ function ModulesContent() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
               Module Manager
             </h1>
-            <Badge variant="primary">
-              {activeCount} active · {MODULE_REGISTRY.length} total
-            </Badge>
+            <span className="font-mono text-xs text-cl-text-secondary tabular-nums">
+              {activeCount} active / {MODULE_REGISTRY.length} total
+            </span>
           </div>
           <p className="text-sm text-cl-text-secondary mt-1">
             Activate and manage business modules for{' '}
             <span className="font-medium text-cl-text-primary">
               {currentWorkspace?.name ?? 'your workspace'}
             </span>
-            .
           </p>
         </div>
 

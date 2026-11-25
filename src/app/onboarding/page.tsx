@@ -238,7 +238,7 @@ function OnboardingWizard() {
       </header>
 
       <main className="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden">
-        <ThemedBackground variant="blob" opacityClass="opacity-15" />
+        <ThemedBackground variant="horizon" opacityClass="opacity-25" />
         <div className="relative z-10 w-full max-w-xl flex flex-col gap-5">
           {/* Progress indicator */}
           <nav aria-label="Onboarding progress" className="grid grid-cols-5 gap-2">

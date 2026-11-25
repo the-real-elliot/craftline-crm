@@ -302,7 +302,7 @@ function DealsInner() {
                           {deal.contactName ? `Contact: ${deal.contactName}` : 'No linked contact'}
                         </p>
                       </td>
-                      <td className="px-4 py-3 font-medium text-cl-text-primary">
+                      <td className="px-4 py-3 font-medium text-cl-text-primary tabular-nums">
                         {formatCurrency(deal.value)}
                       </td>
                       <td className="px-4 py-3">

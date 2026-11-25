@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
   ArrowRight,
@@ -18,7 +19,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
-import { ThemedBackground } from '@/components/ui/themed-background';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
@@ -28,6 +28,7 @@ import { getWorkspaceActivity, type ActivityLog } from '@/lib/services/activity-
 import { formatRelativeTime } from '@/lib/utils/format';
 
 function DashboardContent() {
+  const router = useRouter();
   const { user, profile } = useAuth();
   const {
     currentOrganization,
@@ -81,10 +82,9 @@ function DashboardContent() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Greeting & Workspace Header */}
-      <div className="relative overflow-hidden rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface p-5 shadow-cl-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <ThemedBackground variant="horizon" opacityClass="opacity-15" />
-        <div className="relative z-10">
+      {/* Workspace Header */}
+      <div className="rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface p-5 shadow-cl-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
           <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
             {currentWorkspace?.name ?? 'Workspace Overview'}
           </h1>
@@ -95,7 +95,7 @@ function DashboardContent() {
           </p>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!currentWorkspace && (
             <Link href={ROUTES.ONBOARDING}>
               <Button size="sm">Complete onboarding</Button>
@@ -186,11 +186,9 @@ function DashboardContent() {
               <EmptyState
                 icon={Blocks}
                 title="No modules activated"
-                description="Enable supported modules like CRM from the Module Manager to unlock business capabilities."
+                description="Enable supported modules like CRM from the Module Manager to unlock business capabilities"
                 actionLabel="Browse modules"
-                onAction={() => {
-                  window.location.href = ROUTES.MODULES;
-                }}
+                onAction={() => router.push(ROUTES.MODULES)}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
