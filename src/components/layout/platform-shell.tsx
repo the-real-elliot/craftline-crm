@@ -379,7 +379,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+        <header className="sticky top-0 z-30 h-14 border-b border-cl-border cl-material-chrome px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

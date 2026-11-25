@@ -84,10 +84,12 @@ function RegisterForm() {
   }
 
   return (
-    <Card padding="lg">
+    <Card padding="lg" className="cl-material-elevated shadow-cl-lg p-6 sm:p-7">
       <CardHeader>
-        <CardTitle className="text-xl">Create your Craftline account</CardTitle>
-        <CardDescription>Get started with your unified business workspace.</CardDescription>
+        <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
+          Create your Craftline account
+        </CardTitle>
+        <CardDescription>Get started with your unified business workspace</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>

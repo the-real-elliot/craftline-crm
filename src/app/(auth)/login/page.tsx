@@ -60,10 +60,12 @@ function LoginForm() {
   }
 
   return (
-    <Card padding="lg">
+    <Card padding="lg" className="cl-material-elevated shadow-cl-lg p-6 sm:p-7">
       <CardHeader>
-        <CardTitle className="text-xl">Sign in to Craftline</CardTitle>
-        <CardDescription>Enter your credentials to access your workspace.</CardDescription>
+        <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
+          Sign in to Craftline
+        </CardTitle>
+        <CardDescription>Enter your credentials to access your workspace</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>

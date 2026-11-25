@@ -12,7 +12,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-cl-bg text-cl-text-primary">
-      <header className="h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between">
+      <header className="sticky top-0 z-20 h-14 border-b border-cl-border cl-material-chrome px-4 sm:px-6 flex items-center justify-between">
         <Link href={ROUTES.HOME} className="flex items-center gap-2.5 font-semibold text-cl-text-primary">
           <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary flex items-center justify-center text-white">
             <Layers className="h-4 w-4" aria-hidden="true" />

@@ -188,7 +188,7 @@ function ModulesContent() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
+            <h1 className="text-2xl font-semibold tracking-[-0.015em] leading-[1.2] text-cl-text-primary">
               Module Manager
             </h1>
             <span className="font-mono text-xs text-cl-text-secondary tabular-nums">
@@ -276,7 +276,7 @@ function ModulesContent() {
                     </div>
                   </div>
 
-                  <CardTitle className="text-base">{mod.name}</CardTitle>
+                  <CardTitle className="text-base tracking-[-0.01em]">{mod.name}</CardTitle>
                   <CardDescription className="mt-1.5 text-sm leading-relaxed">
                     {mod.description}
                   </CardDescription>
