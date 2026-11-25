@@ -47,6 +47,8 @@ const ICON_MAP: Record<string, typeof Users> = {
   Webhook,
 };
 
+type StatusFilter = 'all' | 'active' | 'available';
+
 function ModulesContent() {
   const { user } = useAuth();
   const { currentWorkspace, currentOrganization, workspaceModules, refreshWorkspaceData } =
@@ -55,6 +57,7 @@ function ModulesContent() {
   const { addToast } = useToast();
 
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [confirmDeactivate, setConfirmDeactivate] = useState<ModuleDefinition | null>(null);
   const [busyModuleId, setBusyModuleId] = useState<string | null>(null);
 
@@ -75,13 +78,17 @@ function ModulesContent() {
 
   const filteredModules = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return MODULE_REGISTRY;
-    return MODULE_REGISTRY.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        m.description.toLowerCase().includes(q)
-    );
-  }, [search]);
+    return MODULE_REGISTRY.filter((m) => {
+      const isActive = activeMap.get(m.id) === true;
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'active' && isActive) ||
+        (statusFilter === 'available' && m.status === 'available');
+      const matchesQuery =
+        !q || m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [search, statusFilter, activeMap]);
 
   useGSAP(
     () => {
@@ -97,7 +104,7 @@ function ModulesContent() {
           {
             opacity: 1,
             y: 0,
-            duration: 0.25,
+            duration: 0.24,
             stagger: 0.03,
             ease: 'power2.out',
             clearProps: 'transform',
@@ -117,7 +124,7 @@ function ModulesContent() {
     gsap.fromTo(
       cardEl,
       { scale: 0.985 },
-      { scale: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform' }
+      { scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform' }
     );
   }
 
@@ -185,7 +192,7 @@ function ModulesContent() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-semibold tracking-[-0.015em] leading-[1.2] text-cl-text-primary">
@@ -203,19 +210,50 @@ function ModulesContent() {
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cl-text-secondary"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Search modules"
-            placeholder="Search modules"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-full rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface pl-9 pr-3 text-sm text-cl-text-primary placeholder:text-cl-text-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          {/* Apple-style Segmented Control (status only, zero categories) */}
+          <div
+            role="group"
+            aria-label="Filter modules by status"
+            className="inline-flex items-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/70 p-0.5"
+          >
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'active', label: 'Active' },
+                { id: 'available', label: 'Available' },
+              ] as const
+            ).map((seg) => (
+              <button
+                key={seg.id}
+                type="button"
+                onClick={() => setStatusFilter(seg.id)}
+                className={`h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                  statusFilter === seg.id
+                    ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm'
+                    : 'text-cl-text-secondary hover:text-cl-text-primary'
+                }`}
+              >
+                {seg.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cl-text-secondary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search modules"
+              placeholder="Search modules"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 w-full rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface pl-9 pr-3 text-sm text-cl-text-primary placeholder:text-cl-text-secondary transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent"
+            />
+          </div>
         </div>
       </div>
 
@@ -225,7 +263,7 @@ function ModulesContent() {
           <EmptyState
             icon={Blocks}
             title="No matching modules"
-            description="Try a different search term to find a module."
+            description="Try adjusting your status filter or search term"
           />
         </Card>
       ) : (
@@ -242,7 +280,7 @@ function ModulesContent() {
             return (
               <Card
                 key={mod.id}
-                padding="lg"
+                padding="md"
                 data-module-card
                 data-module-id={mod.id}
                 className={`h-full flex flex-col justify-between gap-5 transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-cl-md ${
@@ -254,11 +292,11 @@ function ModulesContent() {
                     <div
                       className={`h-9 w-9 rounded-[var(--cl-radius-md)] flex items-center justify-center shrink-0 ${
                         isActive
-                          ? 'bg-cl-primary text-white'
+                          ? 'bg-cl-primary-deep text-white'
                           : 'bg-cl-primary-10 text-cl-primary-deep'
                       }`}
                     >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </div>
                     <div className="flex items-center gap-1.5">
                       {isActive && (

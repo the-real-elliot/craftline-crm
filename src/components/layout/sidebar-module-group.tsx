@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import {
   BarChart3,
@@ -14,12 +14,8 @@ import {
   Users,
   Webhook,
 } from 'lucide-react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
 import type { ModuleDefinition } from '@/lib/types/module';
 import { ROUTES } from '@/lib/constants/routes';
-
-gsap.registerPlugin(useGSAP);
 
 const ICON_MAP: Record<string, typeof Users> = {
   Users,
@@ -72,10 +68,6 @@ export function SidebarModuleGroup({
   onNavigate,
 }: SidebarModuleGroupProps) {
   const panelId = useId();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const chevronRef = useRef<SVGSVGElement>(null);
-  const isFirstRender = useRef(true);
 
   const navItems = module.navItems ?? [
     { label: 'Overview', href: module.baseHref ?? ROUTES.MODULES },
@@ -89,88 +81,17 @@ export function SidebarModuleGroup({
     return hasActiveChild || module.id === 'crm';
   });
 
-  // Sync if workspace switches
   useEffect(() => {
     const stored = readStoredExpanded(storageKey);
     const next = stored !== null ? stored : hasActiveChild || module.id === 'crm';
     Promise.resolve().then(() => setExpanded(next));
   }, [storageKey, hasActiveChild, module.id]);
 
-  // Auto-expand when navigating directly to a child route
   useEffect(() => {
     if (hasActiveChild) {
       Promise.resolve().then(() => setExpanded(true));
     }
   }, [hasActiveChild]);
-
-  useGSAP(
-    () => {
-      const panel = panelRef.current;
-      const chevron = chevronRef.current;
-      if (!panel || !chevron) return;
-
-      // Set initial state without animation on mount
-      if (isFirstRender.current) {
-        isFirstRender.current = false;
-        gsap.set(panel, {
-          height: expanded ? 'auto' : 0,
-          opacity: expanded ? 1 : 0,
-          display: expanded ? 'block' : 'none',
-        });
-        gsap.set(chevron, { rotation: expanded ? 90 : 0 });
-        return;
-      }
-
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.to(chevron, {
-          rotation: expanded ? 90 : 0,
-          duration: 0.18,
-          ease: 'power2.out',
-        });
-
-        if (expanded) {
-          gsap.set(panel, { display: 'block', overflow: 'hidden' });
-          gsap.fromTo(
-            panel,
-            { height: 0, opacity: 0 },
-            {
-              height: 'auto',
-              opacity: 1,
-              duration: 0.22,
-              ease: 'power2.out',
-              onComplete: () => {
-                gsap.set(panel, { overflow: 'visible' });
-              },
-            }
-          );
-        } else {
-          gsap.set(panel, { overflow: 'hidden' });
-          gsap.to(panel, {
-            height: 0,
-            opacity: 0,
-            duration: 0.16,
-            ease: 'power2.in',
-            onComplete: () => {
-              gsap.set(panel, { display: 'none' });
-            },
-          });
-        }
-      });
-
-      mm.add('(prefers-reduced-motion: reduce)', () => {
-        gsap.set(chevron, { rotation: expanded ? 90 : 0 });
-        gsap.set(panel, {
-          height: expanded ? 'auto' : 0,
-          opacity: expanded ? 1 : 0,
-          display: expanded ? 'block' : 'none',
-        });
-      });
-
-      return () => mm.revert();
-    },
-    { dependencies: [expanded], scope: containerRef }
-  );
 
   function handleToggle() {
     setExpanded((prev) => {
@@ -184,7 +105,7 @@ export function SidebarModuleGroup({
   const isModuleRoute = module.baseHref ? pathname.startsWith(module.baseHref) : false;
 
   return (
-    <div ref={containerRef} className="flex flex-col">
+    <div className="flex flex-col">
       <button
         type="button"
         onClick={handleToggle}
@@ -197,34 +118,38 @@ export function SidebarModuleGroup({
         }`}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="truncate">{module.name}</span>
         </span>
         <ChevronRight
-          ref={chevronRef}
-          className="h-3.5 w-3.5 shrink-0 text-cl-text-secondary"
+          className={`h-3.5 w-3.5 shrink-0 text-cl-text-secondary transition-transform duration-150 ease-out ${
+            expanded ? 'rotate-90' : ''
+          }`}
           aria-hidden="true"
         />
       </button>
 
-      <div ref={panelRef} id={panelId} className="pl-5 flex flex-col gap-0.5 mt-0.5">
-        {navItems.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              className={`h-7 px-2.5 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
-                active
-                  ? 'text-cl-primary-deep font-medium bg-cl-primary-10'
-                  : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/40'
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
+      <div id={panelId} data-open={expanded} className="cl-collapse-grid">
+        <div className="cl-collapse-inner pl-6 flex flex-col gap-0.5 pt-0.5">
+          {navItems.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                tabIndex={expanded ? 0 : -1}
+                onClick={onNavigate}
+                className={`h-7 px-2.5 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
+                  active
+                    ? 'text-cl-primary-deep font-medium bg-cl-primary-10'
+                    : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/40'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -225,17 +225,19 @@ function OnboardingWizard() {
 
   return (
     <div className="min-h-screen bg-cl-bg text-cl-text-primary flex flex-col">
-      <header className="h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 font-semibold">
-          <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary flex items-center justify-center text-white">
-            <Layers className="h-4 w-4" aria-hidden="true" />
+      <div className="sticky top-3 z-20 px-4 sm:px-6 w-full">
+        <header className="max-w-3xl mx-auto h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 font-semibold">
+            <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shadow-cl-sm">
+              <Layers className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="tracking-[-0.01em] text-base">CRAFTLINE</span>
+          </div>
+          <span className="font-mono text-xs text-cl-text-secondary tabular-nums">
+            Step {step} / {TOTAL_STEPS}
           </span>
-          <span className="tracking-tight text-base">CRAFTLINE</span>
-        </div>
-        <span className="text-xs text-cl-text-secondary">
-          Step {step} of {TOTAL_STEPS}
-        </span>
-      </header>
+        </header>
+      </div>
 
       <main className="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden">
         <ThemedBackground variant="horizon" opacityClass="opacity-25" />
@@ -267,7 +269,7 @@ function OnboardingWizard() {
             })}
           </nav>
 
-          <Card padding="lg">
+          <Card padding="lg" className="cl-material-elevated shadow-cl-lg">
             <form onSubmit={handleNextStep} className="flex flex-col gap-5">
               {error && (
                 <div

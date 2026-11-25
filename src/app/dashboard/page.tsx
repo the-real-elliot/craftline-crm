@@ -83,9 +83,9 @@ function DashboardContent() {
   return (
     <div className="flex flex-col gap-6">
       {/* Workspace Header */}
-      <div className="rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface p-5 shadow-cl-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
+          <h1 className="text-2xl font-semibold tracking-[-0.015em] leading-[1.2] text-cl-text-primary">
             {currentWorkspace?.name ?? 'Workspace Overview'}
           </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
@@ -111,201 +111,173 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Building2 className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Organization
-            </CardDescription>
-            <CardTitle className="text-lg truncate">
-              {currentOrganization?.name ?? 'Not configured'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-3 flex items-center justify-between text-xs text-cl-text-secondary">
+      {/* Unified Summary Strip */}
+      <Card padding="none" className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-cl-border">
+        <div className="p-5 flex flex-col justify-between gap-2">
+          <span className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
+            <Building2 className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+            Organization
+          </span>
+          <p className="text-lg font-semibold tracking-[-0.01em] text-cl-text-primary truncate">
+            {currentOrganization?.name ?? 'Not configured'}
+          </p>
+          <div className="flex items-center justify-between text-xs text-cl-text-secondary">
             <span>{currentOrganization?.businessType ?? '—'}</span>
             <Link href={ROUTES.SETTINGS.ORGANIZATION} className="text-cl-primary-deep hover:underline">
               Settings
             </Link>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Layers className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Active Workspace
-            </CardDescription>
-            <CardTitle className="text-lg truncate">
-              {currentWorkspace?.name ?? 'None'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-3 flex items-center justify-between text-xs text-cl-text-secondary">
-            <span>{workspaces.length} total workspace{workspaces.length === 1 ? '' : 's'}</span>
+        <div className="p-5 flex flex-col justify-between gap-2">
+          <span className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
+            <Layers className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+            Active Workspace
+          </span>
+          <p className="text-lg font-semibold tracking-[-0.01em] text-cl-text-primary truncate">
+            {currentWorkspace?.name ?? 'None'}
+          </p>
+          <div className="flex items-center justify-between text-xs text-cl-text-secondary">
+            <span className="tabular-nums">
+              {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}
+            </span>
             <Badge variant="primary" className="capitalize">
               {role ?? 'No role'}
             </Badge>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Blocks className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Active Modules
-            </CardDescription>
-            <CardTitle className="text-lg tabular-nums">{activeModules.length} enabled</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-3 flex items-center justify-between text-xs text-cl-text-secondary">
+        <div className="p-5 flex flex-col justify-between gap-2">
+          <span className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
+            <Blocks className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+            Active Modules
+          </span>
+          <p className="text-lg font-semibold tracking-[-0.01em] text-cl-text-primary tabular-nums">
+            {activeModules.length} enabled
+          </p>
+          <div className="flex items-center justify-between text-xs text-cl-text-secondary">
             <span>Workspace scope</span>
             <Link href={ROUTES.MODULES} className="text-cl-primary-deep hover:underline">
               Browse catalog
             </Link>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      </Card>
 
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Active Modules */}
-        <Card className="lg:col-span-2" padding="lg">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Active Modules</CardTitle>
-              <CardDescription>Modules currently enabled in this workspace.</CardDescription>
-            </div>
-            <Link href={ROUTES.MODULES}>
-              <Button variant="ghost" size="sm" icon={<ArrowRight className="h-4 w-4" />}>
-                Module manager
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {activeModules.length === 0 ? (
-              <EmptyState
-                icon={Blocks}
-                title="No modules activated"
-                description="Enable supported modules like CRM from the Module Manager to unlock business capabilities"
-                actionLabel="Browse modules"
-                onAction={() => router.push(ROUTES.MODULES)}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {activeModules.map((mod) => (
-                  <div
-                    key={mod.id}
-                    className="p-3.5 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/40 flex flex-col justify-between gap-2"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-cl-text-primary">{mod.name}</span>
-                        <Badge variant="success">Active</Badge>
-                      </div>
-                      <p className="text-xs text-cl-text-secondary mt-1">{mod.description}</p>
-                    </div>
-                    <div className="pt-1 flex items-center justify-between text-xs">
-                      <span className="text-cl-text-secondary">{mod.category}</span>
-                      <Link href={ROUTES.MODULES} className="text-cl-primary-deep hover:underline">
-                        Configure
-                      </Link>
-                    </div>
-                  </div>
-                ))}
+      {/* Asymmetric Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 flex flex-col gap-6">
+          <Card padding="lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Active Modules</CardTitle>
+                <CardDescription>Modules currently enabled in this workspace</CardDescription>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <Link href={ROUTES.MODULES}>
+                <Button variant="ghost" size="sm" icon={<ArrowRight className="h-4 w-4" />}>
+                  Module manager
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {activeModules.length === 0 ? (
+                <EmptyState
+                  icon={Blocks}
+                  title="No modules activated"
+                  description="Enable supported modules like CRM from the Module Manager to unlock business capabilities"
+                  actionLabel="Browse modules"
+                  onAction={() => router.push(ROUTES.MODULES)}
+                />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {activeModules.map((mod) => (
+                    <Link
+                      key={mod.id}
+                      href={mod.baseHref ?? ROUTES.MODULES}
+                      className="p-4 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/40 hover:border-cl-primary/50 hover:bg-cl-primary-10/30 transition-colors flex flex-col justify-between gap-2"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-cl-text-primary">{mod.name}</span>
+                          <Badge variant="success">Active</Badge>
+                        </div>
+                        <p className="text-xs text-cl-text-secondary mt-1">{mod.description}</p>
+                      </div>
+                      <span className="text-xs font-medium text-cl-primary-deep">Open module</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-        {/* Shortcuts & Account */}
-        <Card padding="lg">
+          <Card padding="lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+                Recent Workspace Activity
+              </CardTitle>
+              <CardDescription>Recorded events from your active workspace</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingActivity ? (
+                <p className="text-sm text-cl-text-secondary py-4">Loading activity…</p>
+              ) : activities.length === 0 ? (
+                <EmptyState
+                  icon={Activity}
+                  title="No recorded activity yet"
+                  description="Actions such as activating modules, inviting team members, and updating settings will appear here"
+                />
+              ) : (
+                <ul className="divide-y divide-cl-border">
+                  {activities.map((item) => (
+                    <li key={item.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                      <div className="min-w-0 truncate">
+                        <span className="font-medium text-cl-text-primary">{item.action}</span>
+                        <span className="text-cl-text-secondary"> — {item.entityType}</span>
+                      </div>
+                      <span className="font-mono text-xs text-cl-text-secondary shrink-0 tabular-nums">
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Rail */}
+        <Card className="lg:col-span-4" padding="lg">
           <CardHeader>
             <CardTitle>Workspace Shortcuts</CardTitle>
-            <CardDescription>Quick access to common platform controls.</CardDescription>
+            <CardDescription>Quick access to platform controls</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Link
-              href={ROUTES.SETTINGS.TEAM}
-              className="flex items-center justify-between p-2.5 rounded-[var(--cl-radius-md)] border border-cl-border hover:bg-cl-primary-10/60 text-sm transition-colors"
-            >
-              <span className="flex items-center gap-2.5">
-                <Users className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-                Team & Roles
-              </span>
-              <ArrowRight className="h-4 w-4 text-cl-text-secondary" />
-            </Link>
-
-            <Link
-              href={ROUTES.MODULES}
-              className="flex items-center justify-between p-2.5 rounded-[var(--cl-radius-md)] border border-cl-border hover:bg-cl-primary-10/60 text-sm transition-colors"
-            >
-              <span className="flex items-center gap-2.5">
-                <Blocks className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-                Module Marketplace
-              </span>
-              <ArrowRight className="h-4 w-4 text-cl-text-secondary" />
-            </Link>
-
-            <Link
-              href={ROUTES.NOTIFICATIONS}
-              className="flex items-center justify-between p-2.5 rounded-[var(--cl-radius-md)] border border-cl-border hover:bg-cl-primary-10/60 text-sm transition-colors"
-            >
-              <span className="flex items-center gap-2.5">
-                <Bell className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-                Notifications
-              </span>
-              <ArrowRight className="h-4 w-4 text-cl-text-secondary" />
-            </Link>
-
-            <Link
-              href={ROUTES.SETTINGS.WORKSPACE}
-              className="flex items-center justify-between p-2.5 rounded-[var(--cl-radius-md)] border border-cl-border hover:bg-cl-primary-10/60 text-sm transition-colors"
-            >
-              <span className="flex items-center gap-2.5">
-                <Settings className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-                Workspace Settings
-              </span>
-              <ArrowRight className="h-4 w-4 text-cl-text-secondary" />
-            </Link>
+            {[
+              { href: ROUTES.SETTINGS.TEAM, label: 'Team & Roles', icon: Users },
+              { href: ROUTES.MODULES, label: 'Module Marketplace', icon: Blocks },
+              { href: ROUTES.NOTIFICATIONS, label: 'Notifications', icon: Bell },
+              { href: ROUTES.SETTINGS.WORKSPACE, label: 'Workspace Settings', icon: Settings },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex items-center justify-between p-2.5 rounded-[var(--cl-radius-md)] border border-cl-border hover:bg-cl-primary-10/60 text-sm transition-colors"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+                    {item.label}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-cl-text-secondary" />
+                </Link>
+              );
+            })}
           </CardContent>
         </Card>
       </div>
-
-      {/* Recent Activity */}
-      <Card padding="lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-            Recent Workspace Activity
-          </CardTitle>
-          <CardDescription>Recorded events from your active workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loadingActivity ? (
-            <p className="text-sm text-cl-text-secondary py-4">Loading activity…</p>
-          ) : activities.length === 0 ? (
-            <EmptyState
-              icon={Activity}
-              title="No recorded activity yet"
-              description="Actions such as activating modules, inviting team members, and updating settings will appear here."
-            />
-          ) : (
-            <ul className="divide-y divide-cl-border">
-              {activities.map((item) => (
-                <li key={item.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <span className="font-medium text-cl-text-primary">{item.action}</span>
-                    <span className="text-cl-text-secondary"> — {item.entityType}</span>
-                  </div>
-                  <span className="text-xs text-cl-text-secondary shrink-0">
-                    {formatRelativeTime(item.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

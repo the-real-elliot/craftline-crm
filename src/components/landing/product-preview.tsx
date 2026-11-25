@@ -49,19 +49,19 @@ export function ProductPreview() {
           <span className="h-2.5 w-2.5 rounded-full bg-cl-border" />
           <span className="h-2.5 w-2.5 rounded-full bg-cl-border" />
         </div>
-        <span className="font-mono text-[11px] text-cl-text-secondary">
+        <span className="hidden sm:inline font-mono text-[11px] text-cl-text-secondary truncate">
           acme-operations / main-workspace
         </span>
-        <span className="text-[11px] font-medium text-cl-success flex items-center gap-1">
+        <span className="text-[11px] font-medium text-cl-success flex items-center gap-1 shrink-0">
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
           CRM active
         </span>
       </div>
 
       {/* App body */}
-      <div className="grid grid-cols-12 min-h-[290px]">
+      <div className="grid grid-cols-12 min-h-[280px]">
         {/* Mini sidebar */}
-        <div className="col-span-4 border-r border-cl-border p-3 bg-cl-bg/30 flex flex-col justify-between">
+        <div className="hidden sm:flex sm:col-span-4 border-r border-cl-border p-3 bg-cl-bg/30 flex-col justify-between">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 px-2 py-1.5 rounded-[var(--cl-radius-sm)] bg-cl-primary-10 text-cl-primary-deep text-xs font-medium">
               <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function ProductPreview() {
         </div>
 
         {/* Pipeline preview */}
-        <div className="col-span-8 p-4 flex flex-col justify-between gap-3">
+        <div className="col-span-12 sm:col-span-8 p-4 flex flex-col justify-between gap-3">
           <div className="flex items-baseline justify-between">
             <div>
               <p className="text-xs font-semibold text-cl-text-primary">Sales Pipeline</p>

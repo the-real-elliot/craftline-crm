@@ -1,13 +1,12 @@
 'use client';
 
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
   Blocks,
   Building2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -29,6 +28,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -87,6 +87,39 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   const [creatingWs, setCreatingWs] = useState(false);
 
   const searchListRef = useRef<HTMLDivElement>(null);
+  const drawerPanelRef = useRef<HTMLElement>(null);
+  const drawerScrimRef = useRef<HTMLDivElement>(null);
+
+  // Global Cmd+K / Ctrl+K shortcut for Command Palette search
+  useEffect(() => {
+    function handleGlobalKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, []);
+
+  useGSAP(
+    () => {
+      if (!mobileOpen || !drawerPanelRef.current || !drawerScrimRef.current) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      gsap.fromTo(
+        drawerScrimRef.current,
+        { opacity: 0 },
+        { opacity: 1, duration: 0.18, ease: 'power2.out' }
+      );
+      gsap.fromTo(
+        drawerPanelRef.current,
+        { x: -240 },
+        { x: 0, duration: 0.22, ease: 'power3.out', clearProps: 'transform' }
+      );
+    },
+    { dependencies: [mobileOpen] }
+  );
 
   const activeModules = useMemo(
     () =>
@@ -189,10 +222,10 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {/* Brand header */}
       <div className="h-14 px-3.5 border-b border-cl-border flex items-center justify-between shrink-0">
         <Link href={ROUTES.DASHBOARD} className="flex items-center gap-2.5 font-semibold min-w-0">
-          <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary flex items-center justify-center text-white shrink-0">
-            <Layers className="h-4 w-4" aria-hidden="true" />
+          <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shrink-0 shadow-cl-sm">
+            <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </span>
-          {!collapsed && <span className="tracking-tight text-sm truncate">CRAFTLINE</span>}
+          {!collapsed && <span className="tracking-[-0.01em] text-sm truncate">CRAFTLINE</span>}
         </Link>
         <button
           type="button"
@@ -215,8 +248,8 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {/* Workspace selector */}
       {!collapsed && (
         <div className="p-3 border-b border-cl-border">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-medium text-cl-text-secondary truncate">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-cl-text-secondary truncate">
               {currentOrganization?.name ?? 'Organization'}
             </span>
             {can('workspace:create') && currentOrganization && (
@@ -232,21 +265,13 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
             )}
           </div>
           {workspaces.length > 0 ? (
-            <div className="relative">
-              <select
-                aria-label="Select workspace"
-                value={currentWorkspace?.id ?? ''}
-                onChange={(e) => switchWorkspace(e.target.value)}
-                className="w-full h-8 appearance-none rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg px-2.5 pr-7 text-xs font-medium text-cl-text-primary focus:outline-none focus:ring-2 focus:ring-cl-primary"
-              >
-                {workspaces.map((ws) => (
-                  <option key={ws.id} value={ws.id}>
-                    {ws.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-cl-text-secondary" />
-            </div>
+            <Select
+              aria-label="Select workspace"
+              value={currentWorkspace?.id ?? ''}
+              onChange={(e) => switchWorkspace(e.target.value)}
+              options={workspaces.map((ws) => ({ value: ws.id, label: ws.name }))}
+              className="h-8 text-xs"
+            />
           ) : (
             <Link
               href={ROUTES.ONBOARDING}
@@ -270,14 +295,14 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2.5 h-9 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors ${
+              className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors ${
                 active
                   ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
                   : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
               }`}
               title={collapsed ? item.label : undefined}
             >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>
           );
@@ -344,7 +369,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
             title="Sign out"
             aria-label="Sign out"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4" strokeWidth={1.75} />
           </button>
         )}
       </div>
@@ -366,11 +391,15 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40"
+            ref={drawerScrimRef}
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-[260px] max-w-[85vw] bg-cl-surface border-r border-cl-border h-full z-10">
+          <aside
+            ref={drawerPanelRef}
+            className="relative w-[260px] max-w-[85vw] cl-material-elevated border-r border-cl-border h-full z-10 shadow-cl-lg"
+          >
             {sidebarContent}
           </aside>
         </div>
@@ -378,81 +407,86 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 h-14 border-b border-cl-border cl-material-chrome px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border text-cl-text-secondary"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
+        {/* Floating Liquid Glass Topbar */}
+        <div className="sticky top-3 z-30 px-4 sm:px-6 pt-3">
+          <header className="h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
 
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm truncate">
-              {breadcrumbs.map((crumb, idx) => (
-                <span key={crumb.href} className="flex items-center gap-1.5 truncate">
-                  {idx > 0 && <span className="text-cl-text-secondary">/</span>}
-                  <Link
-                    href={crumb.href}
-                    className={
-                      idx === breadcrumbs.length - 1
-                        ? 'font-medium text-cl-text-primary truncate'
-                        : 'text-cl-text-secondary hover:text-cl-text-primary truncate'
-                    }
-                  >
-                    {crumb.label}
-                  </Link>
-                </span>
-              ))}
-            </nav>
-          </div>
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm truncate">
+                {breadcrumbs.map((crumb, idx) => (
+                  <span key={crumb.href} className="flex items-center gap-1.5 truncate">
+                    {idx > 0 && <span className="text-cl-text-secondary">/</span>}
+                    <Link
+                      href={crumb.href}
+                      className={
+                        idx === breadcrumbs.length - 1
+                          ? 'font-medium text-cl-text-primary truncate'
+                          : 'text-cl-text-secondary hover:text-cl-text-primary truncate'
+                      }
+                    >
+                      {crumb.label}
+                    </Link>
+                  </span>
+                ))}
+              </nav>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="h-8 px-2.5 inline-flex items-center gap-2 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg text-xs text-cl-text-secondary hover:text-cl-text-primary cursor-pointer"
-              aria-label="Global search"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Search</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="h-8 px-2.5 inline-flex items-center gap-2 rounded-xl border border-cl-border/70 bg-cl-surface/65 text-xs text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface active:scale-[0.97] transition-[background-color,color,transform] duration-100 ease-out cursor-pointer"
+                aria-label="Global search"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden md:inline-flex items-center rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/70 px-1.5 py-0.5 font-mono text-[10px] text-cl-text-secondary">
+                  ⌘K
+                </kbd>
+              </button>
 
-            <Link
-              href={ROUTES.NOTIFICATIONS}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10 transition-colors"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-            </Link>
+              <Link
+                href={ROUTES.NOTIFICATIONS}
+                className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4 w-4" strokeWidth={1.75} />
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10 transition-colors cursor-pointer"
-              aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            >
-              {resolvedTheme === 'dark' ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-        </header>
+              <button
+                type="button"
+                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface active:scale-[0.95] transition-[background-color,color,transform] duration-100 ease-out cursor-pointer"
+                aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              >
+                {resolvedTheme === 'dark' ? (
+                  <Sun className="h-4 w-4" strokeWidth={1.75} />
+                ) : (
+                  <Moon className="h-4 w-4" strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
+          </header>
+        </div>
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>
 
-      {/* Global Search Dialog */}
+      {/* Global Command Palette Search */}
       <Dialog
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         title="Quick navigation"
-        description="Jump to a workspace page, module, or settings section."
+        description="Jump to any workspace page, active module, or setting"
       >
         <div className="flex flex-col gap-3">
           <Input
@@ -470,13 +504,22 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
                   key={`${item.category}-${item.label}`}
                   href={item.href}
                   onClick={() => setSearchOpen(false)}
-                  className="flex items-center justify-between px-3 py-2 rounded-[var(--cl-radius-md)] hover:bg-cl-primary-10 text-sm"
+                  className="flex items-center justify-between px-3 py-2 rounded-[var(--cl-radius-md)] hover:bg-cl-primary-10 text-sm transition-colors"
                 >
                   <span className="font-medium text-cl-text-primary">{item.label}</span>
-                  <span className="text-xs text-cl-text-secondary">{item.category}</span>
+                  <span className="font-mono text-xs text-cl-text-secondary">{item.category}</span>
                 </Link>
               ))
             )}
+          </div>
+          <div className="pt-2 border-t border-cl-border flex items-center justify-between text-[11px] text-cl-text-secondary">
+            <span>Navigate with Tab / Enter</span>
+            <span>
+              <kbd className="rounded-[var(--cl-radius-sm)] border border-cl-border px-1.5 py-0.5 font-mono">
+                Esc
+              </kbd>{' '}
+              to close
+            </span>
           </div>
         </div>
       </Dialog>
@@ -486,7 +529,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
         open={newWsOpen}
         onClose={() => setNewWsOpen(false)}
         title="Create workspace"
-        description={`Add a new workspace inside ${currentOrganization?.name ?? 'your organization'}.`}
+        description={`Add a new workspace inside ${currentOrganization?.name ?? 'your organization'}`}
       >
         <form onSubmit={handleCreateWorkspace} className="flex flex-col gap-4">
           <Input

@@ -37,6 +37,10 @@ export function AuthGuard({ children, requireVerified = false }: AuthGuardProps)
   return <>{children}</>;
 }
 
+/**
+ * Renders guest auth forms immediately without blocking on a loading spinner
+ * (Apple Design §1: kill perceived latency), redirecting once a session resolves.
+ */
 export function GuestGuard({ children }: { children: ReactNode }) {
   const { user, profile, loading } = useAuth();
   const router = useRouter();
@@ -52,11 +56,7 @@ export function GuestGuard({ children }: { children: ReactNode }) {
     }
   }, [user, profile, loading, router]);
 
-  if (loading) {
-    return <LoadingScreen message="Checking session…" />;
-  }
-
-  if (user) {
+  if (!loading && user) {
     return <LoadingScreen message="Redirecting…" />;
   }
 

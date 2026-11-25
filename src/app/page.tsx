@@ -30,18 +30,18 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-cl-bg text-cl-text-primary">
       <div className="sticky top-3 z-20 px-4 sm:px-6 w-full">
-        <header className="max-w-6xl mx-auto h-13 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between">
+        <header className="max-w-6xl mx-auto h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between gap-3">
           <Link
             href={ROUTES.HOME}
-            className="flex items-center gap-2.5 font-semibold text-cl-text-primary"
+            className="flex items-center gap-2 font-semibold text-cl-text-primary shrink-0"
           >
             <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shadow-cl-sm">
               <Layers className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="tracking-[-0.01em] text-base">CRAFTLINE</span>
+            <span className="tracking-[-0.01em] text-sm sm:text-base">CRAFTLINE</span>
           </Link>
 
-          <nav className="flex items-center gap-4" aria-label="Primary">
+          <nav className="flex items-center gap-3 sm:gap-4 shrink-0" aria-label="Primary">
             <Link
               href={ROUTES.LOGIN}
               className="text-sm font-medium text-cl-text-secondary hover:text-cl-text-primary transition-colors"
