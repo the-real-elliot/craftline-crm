@@ -13,7 +13,14 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
-import type { CrmLead, CrmLeadHistoryEntry, CrmLeadStatus, CrmSource } from '@/lib/types/crm';
+import {
+  deriveDealStatus,
+  type CrmLead,
+  type CrmLeadHistoryEntry,
+  type CrmLeadStatus,
+  type CrmSource,
+  type DealStage,
+} from '@/lib/types/crm';
 import { AppError } from '@/lib/utils/errors';
 
 function toDate(value: unknown): Date {
@@ -46,6 +53,28 @@ function mapLead(id: string, data: Record<string, unknown>): CrmLead {
   };
 }
 
+async function assertNoDuplicateLeadEmail(
+  workspaceId: string,
+  normalizedEmail: string,
+  excludeLeadId?: string
+): Promise<void> {
+  const db = requireFirebaseDb();
+  const dupQuery = query(
+    collection(db, COLLECTIONS.CRM_LEADS),
+    where('workspaceId', '==', workspaceId),
+    where('email', '==', normalizedEmail)
+  );
+  const dupSnap = await getDocs(dupQuery);
+  const conflict = dupSnap.docs.find((d) => d.id !== excludeLeadId);
+  if (conflict) {
+    throw new AppError(
+      `A lead with email "${normalizedEmail}" already exists in this workspace.`,
+      'crm/duplicate-lead',
+      409
+    );
+  }
+}
+
 export async function getWorkspaceLeads(workspaceId: string): Promise<CrmLead[]> {
   const db = requireFirebaseDb();
   const q = query(
@@ -74,19 +103,7 @@ export async function createLead(params: {
   const db = requireFirebaseDb();
   const normalizedEmail = params.email.trim().toLowerCase();
 
-  const dupQuery = query(
-    collection(db, COLLECTIONS.CRM_LEADS),
-    where('workspaceId', '==', params.workspaceId),
-    where('email', '==', normalizedEmail)
-  );
-  const dupSnap = await getDocs(dupQuery);
-  if (!dupSnap.empty) {
-    throw new AppError(
-      `A lead with email "${normalizedEmail}" already exists in this workspace.`,
-      'crm/duplicate-lead',
-      409
-    );
-  }
+  await assertNoDuplicateLeadEmail(params.workspaceId, normalizedEmail);
 
   const ref = doc(collection(db, COLLECTIONS.CRM_LEADS));
   const initialHistory: CrmLeadHistoryEntry[] = [
@@ -139,10 +156,20 @@ export async function updateLead(
   lead: CrmLead,
   actorId: string,
   updates: Partial<
-    Pick<CrmLead, 'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'source' | 'status' | 'assignedTo' | 'notes'>
+    Pick<
+      CrmLead,
+      'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'source' | 'status' | 'assignedTo' | 'notes'
+    >
   >
-): Promise<void> {
+): Promise<CrmLeadHistoryEntry[]> {
   const db = requireFirebaseDb();
+  const normalizedEmail =
+    updates.email !== undefined ? updates.email.trim().toLowerCase() : undefined;
+
+  if (normalizedEmail && normalizedEmail !== lead.email.toLowerCase()) {
+    await assertNoDuplicateLeadEmail(lead.workspaceId, normalizedEmail, lead.id);
+  }
+
   const nextHistory = [...lead.history];
   if (updates.status && updates.status !== lead.status) {
     nextHistory.push({
@@ -150,21 +177,56 @@ export async function updateLead(
       by: actorId,
       at: new Date().toISOString(),
     });
+  } else if (
+    updates.fullName !== undefined ||
+    updates.company !== undefined ||
+    updates.assignedTo !== undefined ||
+    normalizedEmail !== undefined
+  ) {
+    nextHistory.push({
+      action: 'Lead details updated',
+      by: actorId,
+      at: new Date().toISOString(),
+    });
   }
 
   await updateDoc(doc(db, COLLECTIONS.CRM_LEADS, lead.id), {
     ...updates,
-    ...(updates.email !== undefined ? { email: updates.email.trim().toLowerCase() } : {}),
+    ...(updates.fullName !== undefined ? { fullName: updates.fullName.trim() } : {}),
+    ...(updates.phone !== undefined ? { phone: updates.phone.trim() } : {}),
+    ...(updates.company !== undefined ? { company: updates.company.trim() } : {}),
+    ...(updates.jobTitle !== undefined ? { jobTitle: updates.jobTitle.trim() } : {}),
+    ...(updates.notes !== undefined ? { notes: updates.notes.trim() } : {}),
+    ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
     history: nextHistory,
     updatedAt: serverTimestamp(),
   });
+
+  return nextHistory;
+}
+
+export interface ConvertLeadResult {
+  contactId: string;
+  dealId?: string;
+  reusedExistingContact: boolean;
+  history: CrmLeadHistoryEntry[];
 }
 
 /**
- * Converts a qualified lead into a CRM contact without creating duplicates.
- * If a contact with the same email already exists in the workspace, links it.
+ * Converts a qualified lead into a CRM contact (and optional opening deal)
+ * inside a single atomic Firestore batch without creating duplicate contacts.
  */
-export async function convertLeadToContact(lead: CrmLead, actorId: string): Promise<string> {
+export async function convertLeadToContact(
+  lead: CrmLead,
+  actorId: string,
+  options?: {
+    deal?: {
+      title: string;
+      value: number;
+      expectedCloseDate?: string;
+    };
+  }
+): Promise<ConvertLeadResult> {
   if (lead.status === 'converted' && lead.convertedContactId) {
     throw new AppError('This lead has already been converted.', 'crm/already-converted', 409);
   }
@@ -174,19 +236,32 @@ export async function convertLeadToContact(lead: CrmLead, actorId: string): Prom
 
   const db = requireFirebaseDb();
   const batch = writeBatch(db);
+  const normalizedEmail = lead.email.trim().toLowerCase();
 
-  // Check if a contact with the same email already exists in this workspace
   const existingContactsSnap = await getDocs(
     query(
       collection(db, COLLECTIONS.CRM_CONTACTS),
       where('workspaceId', '==', lead.workspaceId),
-      where('email', '==', lead.email.toLowerCase())
+      where('email', '==', normalizedEmail)
     )
   );
 
   let contactId: string;
+  let reusedExistingContact = false;
+
   if (!existingContactsSnap.empty) {
-    contactId = existingContactsSnap.docs[0].id;
+    const existingDoc = existingContactsSnap.docs[0];
+    contactId = existingDoc.id;
+    reusedExistingContact = true;
+    const existingData = existingDoc.data();
+    // Ensure reused contact becomes active and preserves traceability to this lead
+    if (existingData.status !== 'active' || !existingData.originLeadId) {
+      batch.update(existingDoc.ref, {
+        status: 'active',
+        originLeadId: existingData.originLeadId || lead.id,
+        updatedAt: serverTimestamp(),
+      });
+    }
   } else {
     const contactRef = doc(collection(db, COLLECTIONS.CRM_CONTACTS));
     contactId = contactRef.id;
@@ -194,7 +269,7 @@ export async function convertLeadToContact(lead: CrmLead, actorId: string): Prom
       organizationId: lead.organizationId,
       workspaceId: lead.workspaceId,
       fullName: lead.fullName,
-      email: lead.email.toLowerCase(),
+      email: normalizedEmail,
       phone: lead.phone,
       company: lead.company,
       jobTitle: lead.jobTitle,
@@ -202,7 +277,41 @@ export async function convertLeadToContact(lead: CrmLead, actorId: string): Prom
       tags: ['converted-lead'],
       status: 'active',
       assignedTo: lead.assignedTo,
+      originLeadId: lead.id,
       notes: lead.notes,
+      createdBy: actorId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  let dealId: string | undefined;
+  if (options?.deal) {
+    const dealRef = doc(collection(db, COLLECTIONS.CRM_DEALS));
+    dealId = dealRef.id;
+    const initialStage: DealStage = 'qualified';
+    batch.set(dealRef, {
+      organizationId: lead.organizationId,
+      workspaceId: lead.workspaceId,
+      title: options.deal.title.trim(),
+      value: options.deal.value,
+      stage: initialStage,
+      status: deriveDealStatus(initialStage),
+      expectedCloseDate: options.deal.expectedCloseDate ?? '',
+      contactId,
+      contactName: lead.fullName,
+      assignedTo: lead.assignedTo ?? actorId,
+      outcomeNote: '',
+      notes: lead.notes,
+      history: [
+        {
+          fromStage: null,
+          toStage: initialStage,
+          by: actorId,
+          at: new Date().toISOString(),
+          note: `Created from lead conversion (${lead.fullName})`,
+        },
+      ],
       createdBy: actorId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -212,7 +321,9 @@ export async function convertLeadToContact(lead: CrmLead, actorId: string): Prom
   const nextHistory: CrmLeadHistoryEntry[] = [
     ...lead.history,
     {
-      action: `Converted to contact (${contactId})`,
+      action: dealId
+        ? `Converted to contact (${contactId}) and deal (${dealId})`
+        : `Converted to contact (${contactId})`,
       by: actorId,
       at: new Date().toISOString(),
     },
@@ -227,7 +338,7 @@ export async function convertLeadToContact(lead: CrmLead, actorId: string): Prom
   });
 
   await batch.commit();
-  return contactId;
+  return { contactId, dealId, reusedExistingContact, history: nextHistory };
 }
 
 export async function deleteLead(leadId: string): Promise<void> {

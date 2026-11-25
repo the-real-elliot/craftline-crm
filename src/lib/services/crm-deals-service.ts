@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -10,18 +9,20 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
 import {
   DEFAULT_PIPELINE_STAGES,
   deriveDealStatus,
+  getStageProbability,
   type CrmDeal,
   type CrmDealHistoryEntry,
   type DealStage,
   type PipelineStageConfig,
 } from '@/lib/types/crm';
-import { validateDealTransition } from '@/lib/utils/crm-validation';
+import { validateDealTransition, validatePipelineStagesInput } from '@/lib/utils/crm-validation';
 import { AppError } from '@/lib/utils/errors';
 
 function toDate(value: unknown): Date {
@@ -45,6 +46,7 @@ function mapDeal(id: string, data: Record<string, unknown>): CrmDeal {
     contactId: typeof data.contactId === 'string' ? data.contactId : null,
     contactName: String(data.contactName ?? ''),
     assignedTo: typeof data.assignedTo === 'string' ? data.assignedTo : null,
+    outcomeNote: String(data.outcomeNote ?? ''),
     notes: String(data.notes ?? ''),
     history: Array.isArray(data.history) ? (data.history as CrmDealHistoryEntry[]) : [],
     createdBy: String(data.createdBy ?? ''),
@@ -61,7 +63,13 @@ export async function getPipelineStages(workspaceId: string): Promise<PipelineSt
   if (!Array.isArray(data.stages) || data.stages.length === 0) {
     return DEFAULT_PIPELINE_STAGES;
   }
-  return data.stages as PipelineStageConfig[];
+  return (data.stages as PipelineStageConfig[]).map((s) => ({
+    ...s,
+    probability:
+      typeof s.probability === 'number'
+        ? s.probability
+        : getStageProbability(s.id, DEFAULT_PIPELINE_STAGES),
+  }));
 }
 
 export async function savePipelineStages(
@@ -69,11 +77,23 @@ export async function savePipelineStages(
   organizationId: string,
   stages: PipelineStageConfig[]
 ): Promise<void> {
+  const check = validatePipelineStagesInput(stages);
+  if (!check.valid) {
+    throw new AppError(check.error ?? 'Invalid pipeline stages.', 'crm/invalid-pipeline', 400);
+  }
   const db = requireFirebaseDb();
   await setDoc(doc(db, COLLECTIONS.CRM_PIPELINES, workspaceId), {
     workspaceId,
     organizationId,
-    stages,
+    stages: stages.map((s) => ({
+      id: s.id,
+      label: s.label.trim(),
+      order: s.order,
+      probability:
+        typeof s.probability === 'number'
+          ? s.probability
+          : getStageProbability(s.id, DEFAULT_PIPELINE_STAGES),
+    })),
     updatedAt: serverTimestamp(),
   });
 }
@@ -100,19 +120,21 @@ export async function createDeal(params: {
   contactId?: string | null;
   contactName?: string;
   assignedTo?: string | null;
+  outcomeNote?: string;
   notes?: string;
 }): Promise<CrmDeal> {
   const db = requireFirebaseDb();
   const ref = doc(collection(db, COLLECTIONS.CRM_DEALS));
   const stage: DealStage = params.stage ?? 'new';
   const status = deriveDealStatus(stage);
+  const outcomeNote = (params.outcomeNote ?? '').trim();
   const history: CrmDealHistoryEntry[] = [
     {
       fromStage: null,
       toStage: stage,
       by: params.createdBy,
       at: new Date().toISOString(),
-      note: 'Deal created',
+      note: outcomeNote ? `Deal created (${outcomeNote})` : 'Deal created',
     },
   ];
 
@@ -127,6 +149,7 @@ export async function createDeal(params: {
     contactId: params.contactId ?? null,
     contactName: params.contactName ?? '',
     assignedTo: params.assignedTo ?? null,
+    outcomeNote,
     notes: (params.notes ?? '').trim(),
     history,
     createdBy: params.createdBy,
@@ -146,6 +169,7 @@ export async function createDeal(params: {
     contactId: params.contactId ?? null,
     contactName: params.contactName ?? '',
     assignedTo: params.assignedTo ?? null,
+    outcomeNote,
     notes: (params.notes ?? '').trim(),
     history,
     createdBy: params.createdBy,
@@ -159,13 +183,14 @@ export async function transitionDealStage(
   nextStage: DealStage,
   actorId: string,
   note?: string
-): Promise<void> {
+): Promise<CrmDealHistoryEntry[]> {
   const check = validateDealTransition(deal.stage, nextStage);
   if (!check.valid) {
     throw new AppError(check.error ?? 'Invalid stage transition.', 'crm/invalid-transition', 400);
   }
 
   const db = requireFirebaseDb();
+  const cleanNote = note?.trim() ?? '';
   const nextHistory: CrmDealHistoryEntry[] = [
     ...deal.history,
     {
@@ -173,32 +198,70 @@ export async function transitionDealStage(
       toStage: nextStage,
       by: actorId,
       at: new Date().toISOString(),
-      ...(note ? { note } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
     },
   ];
 
+  const nextStatus = deriveDealStatus(nextStage);
   await updateDoc(doc(db, COLLECTIONS.CRM_DEALS, deal.id), {
     stage: nextStage,
-    status: deriveDealStatus(nextStage),
+    status: nextStatus,
+    ...(nextStage === 'won' || nextStage === 'lost'
+      ? { outcomeNote: cleanNote }
+      : { outcomeNote: '' }),
     history: nextHistory,
     updatedAt: serverTimestamp(),
   });
+
+  return nextHistory;
 }
 
 export async function updateDeal(
   dealId: string,
   updates: Partial<
-    Pick<CrmDeal, 'title' | 'value' | 'expectedCloseDate' | 'contactId' | 'contactName' | 'assignedTo' | 'notes'>
+    Pick<
+      CrmDeal,
+      'title' | 'value' | 'expectedCloseDate' | 'contactId' | 'contactName' | 'assignedTo' | 'outcomeNote' | 'notes'
+    >
   >
 ): Promise<void> {
   const db = requireFirebaseDb();
   await updateDoc(doc(db, COLLECTIONS.CRM_DEALS, dealId), {
     ...updates,
+    ...(updates.title !== undefined ? { title: updates.title.trim() } : {}),
+    ...(updates.notes !== undefined ? { notes: updates.notes.trim() } : {}),
+    ...(updates.outcomeNote !== undefined ? { outcomeNote: updates.outcomeNote.trim() } : {}),
     updatedAt: serverTimestamp(),
   });
 }
 
-export async function deleteDeal(dealId: string): Promise<void> {
+/**
+ * Deletes a deal and unlinks referencing CRM tasks cleanly inside a single batch.
+ */
+export async function deleteDeal(dealId: string, workspaceId?: string): Promise<void> {
   const db = requireFirebaseDb();
-  await deleteDoc(doc(db, COLLECTIONS.CRM_DEALS, dealId));
+  const dealRef = doc(db, COLLECTIONS.CRM_DEALS, dealId);
+
+  let wsId = workspaceId;
+  if (!wsId) {
+    const snap = await getDoc(dealRef);
+    wsId = snap.exists() ? String(snap.data().workspaceId ?? '') : '';
+  }
+
+  const batch = writeBatch(db);
+  if (wsId) {
+    const linkedTasksSnap = await getDocs(
+      query(
+        collection(db, COLLECTIONS.CRM_TASKS),
+        where('workspaceId', '==', wsId),
+        where('dealId', '==', dealId)
+      )
+    );
+    for (const t of linkedTasksSnap.docs) {
+      batch.update(t.ref, { dealId: null, updatedAt: serverTimestamp() });
+    }
+  }
+
+  batch.delete(dealRef);
+  await batch.commit();
 }

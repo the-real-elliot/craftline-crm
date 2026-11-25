@@ -40,7 +40,7 @@ function mapInteraction(id: string, data: Record<string, unknown>): CrmInteracti
 
 export async function getWorkspaceInteractions(
   workspaceId: string,
-  maxItems: number = 30
+  maxItems: number = 100
 ): Promise<CrmInteraction[]> {
   const db = requireFirebaseDb();
   const q = query(
@@ -51,6 +51,30 @@ export async function getWorkspaceInteractions(
   );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => mapInteraction(d.id, d.data()));
+}
+
+/**
+ * Fetches complete interaction history for one or more related CRM record IDs
+ * (e.g., a Contact plus its originating Lead) using single-field equality indexes
+ * so older records are never truncated by a workspace-wide limit.
+ */
+export async function getEntityInteractions(
+  workspaceId: string,
+  entityIds: string[]
+): Promise<CrmInteraction[]> {
+  const cleanIds = Array.from(new Set(entityIds.filter(Boolean))).slice(0, 10);
+  if (cleanIds.length === 0) return [];
+
+  const db = requireFirebaseDb();
+  const q = query(
+    collection(db, COLLECTIONS.CRM_INTERACTIONS),
+    where('workspaceId', '==', workspaceId),
+    where('entityId', 'in', cleanIds)
+  );
+  const snapshot = await getDocs(q);
+  return snapshot.docs
+    .map((d) => mapInteraction(d.id, d.data()))
+    .sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
 
 export async function recordInteraction(params: {

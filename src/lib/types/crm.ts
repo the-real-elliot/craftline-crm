@@ -32,6 +32,7 @@ export interface CrmContact {
   tags: string[];
   status: CrmContactStatus;
   assignedTo: string | null;
+  originLeadId?: string | null;
   notes: string;
   createdBy: string;
   createdAt: Date;
@@ -81,16 +82,17 @@ export interface PipelineStageConfig {
   id: DealStage;
   label: string;
   order: number;
+  probability?: number;
 }
 
 export const DEFAULT_PIPELINE_STAGES: PipelineStageConfig[] = [
-  { id: 'new', label: 'New', order: 1 },
-  { id: 'contacted', label: 'Contacted', order: 2 },
-  { id: 'qualified', label: 'Qualified', order: 3 },
-  { id: 'proposal', label: 'Proposal', order: 4 },
-  { id: 'negotiation', label: 'Negotiation', order: 5 },
-  { id: 'won', label: 'Won', order: 6 },
-  { id: 'lost', label: 'Lost', order: 7 },
+  { id: 'new', label: 'New', order: 1, probability: 10 },
+  { id: 'contacted', label: 'Contacted', order: 2, probability: 20 },
+  { id: 'qualified', label: 'Qualified', order: 3, probability: 40 },
+  { id: 'proposal', label: 'Proposal', order: 4, probability: 65 },
+  { id: 'negotiation', label: 'Negotiation', order: 5, probability: 85 },
+  { id: 'won', label: 'Won', order: 6, probability: 100 },
+  { id: 'lost', label: 'Lost', order: 7, probability: 0 },
 ];
 
 export type DealStatus = 'open' | 'won' | 'lost';
@@ -115,6 +117,7 @@ export interface CrmDeal {
   contactId: string | null;
   contactName: string;
   assignedTo: string | null;
+  outcomeNote?: string;
   notes: string;
   history: CrmDealHistoryEntry[];
   createdBy: string;
@@ -180,4 +183,65 @@ export function deriveDealStatus(stage: DealStage): DealStatus {
   if (stage === 'won') return 'won';
   if (stage === 'lost') return 'lost';
   return 'open';
+}
+
+export function getStageProbability(
+  stage: DealStage,
+  stages: PipelineStageConfig[] = DEFAULT_PIPELINE_STAGES
+): number {
+  const configured = stages.find((s) => s.id === stage)?.probability;
+  if (typeof configured === 'number' && Number.isFinite(configured)) {
+    return Math.min(100, Math.max(0, configured));
+  }
+  const fallback = DEFAULT_PIPELINE_STAGES.find((s) => s.id === stage)?.probability;
+  return fallback ?? 0;
+}
+
+export function calculateWeightedDealValue(
+  deal: Pick<CrmDeal, 'value' | 'stage'>,
+  stages: PipelineStageConfig[] = DEFAULT_PIPELINE_STAGES
+): number {
+  const pct = getStageProbability(deal.stage, stages);
+  return Math.round((deal.value * pct) / 100);
+}
+
+/**
+ * Deterministic lead readiness & fit score (0-100) calculated strictly from
+ * captured prospect attributes and qualification progression.
+ */
+export function calculateLeadScore(
+  lead: Pick<
+    CrmLead,
+    'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'status' | 'notes'
+  >
+): number {
+  let score = 0;
+  if (lead.status === 'unqualified') return 10;
+  if (lead.status === 'converted') return 100;
+
+  if (lead.email.trim()) score += 15;
+  if (lead.company.trim()) score += 15;
+  if (lead.jobTitle.trim()) score += 10;
+  if (lead.phone.trim()) score += 10;
+  if (lead.notes.trim().length >= 12) score += 10;
+
+  if (lead.status === 'contacted') score += 15;
+  if (lead.status === 'qualified') score += 40;
+
+  return Math.min(100, Math.max(0, score));
+}
+
+export function getTodayYmd(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isTaskOverdue(
+  task: Pick<CrmTask, 'completed' | 'dueDate'>,
+  todayYmd: string = getTodayYmd()
+): boolean {
+  if (task.completed || !task.dueDate) return false;
+  return task.dueDate < todayYmd;
 }

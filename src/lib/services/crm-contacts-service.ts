@@ -1,14 +1,14 @@
 import {
   collection,
-  deleteDoc,
   doc,
+  getDoc,
   getDocs,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
+  writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
@@ -36,6 +36,7 @@ function mapContact(id: string, data: Record<string, unknown>): CrmContact {
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     status: (data.status as CrmContactStatus) || 'active',
     assignedTo: typeof data.assignedTo === 'string' ? data.assignedTo : null,
+    originLeadId: typeof data.originLeadId === 'string' ? data.originLeadId : null,
     notes: String(data.notes ?? ''),
     createdBy: String(data.createdBy ?? ''),
     createdAt: toDate(data.createdAt),
@@ -54,6 +55,29 @@ export async function getWorkspaceContacts(workspaceId: string): Promise<CrmCont
   return snapshot.docs.map((d) => mapContact(d.id, d.data()));
 }
 
+async function assertNoDuplicateContactEmail(
+  workspaceId: string,
+  normalizedEmail: string,
+  excludeContactId?: string
+): Promise<void> {
+  if (!normalizedEmail) return;
+  const db = requireFirebaseDb();
+  const dupQuery = query(
+    collection(db, COLLECTIONS.CRM_CONTACTS),
+    where('workspaceId', '==', workspaceId),
+    where('email', '==', normalizedEmail)
+  );
+  const dupSnap = await getDocs(dupQuery);
+  const conflict = dupSnap.docs.find((d) => d.id !== excludeContactId);
+  if (conflict) {
+    throw new AppError(
+      `A contact with email "${normalizedEmail}" already exists in this workspace.`,
+      'crm/duplicate-contact',
+      409
+    );
+  }
+}
+
 export async function createContact(params: {
   organizationId: string;
   workspaceId: string;
@@ -67,26 +91,13 @@ export async function createContact(params: {
   tags?: string[];
   status?: CrmContactStatus;
   assignedTo?: string | null;
+  originLeadId?: string | null;
   notes?: string;
 }): Promise<CrmContact> {
   const db = requireFirebaseDb();
   const normalizedEmail = params.email.trim().toLowerCase();
 
-  if (normalizedEmail) {
-    const dupQuery = query(
-      collection(db, COLLECTIONS.CRM_CONTACTS),
-      where('workspaceId', '==', params.workspaceId),
-      where('email', '==', normalizedEmail)
-    );
-    const dupSnap = await getDocs(dupQuery);
-    if (!dupSnap.empty) {
-      throw new AppError(
-        `A contact with email "${normalizedEmail}" already exists in this workspace.`,
-        'crm/duplicate-contact',
-        409
-      );
-    }
-  }
+  await assertNoDuplicateContactEmail(params.workspaceId, normalizedEmail);
 
   const ref = doc(collection(db, COLLECTIONS.CRM_CONTACTS));
   const payload = {
@@ -101,6 +112,7 @@ export async function createContact(params: {
     tags: params.tags ?? [],
     status: params.status ?? 'active',
     assignedTo: params.assignedTo ?? null,
+    originLeadId: params.originLeadId ?? null,
     notes: (params.notes ?? '').trim(),
     createdBy: params.createdBy,
     createdAt: serverTimestamp(),
@@ -124,17 +136,127 @@ export async function updateContact(
       CrmContact,
       'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'source' | 'tags' | 'status' | 'assignedTo' | 'notes'
     >
-  >
+  >,
+  options?: { workspaceId?: string; previousFullName?: string }
 ): Promise<void> {
   const db = requireFirebaseDb();
-  await updateDoc(doc(db, COLLECTIONS.CRM_CONTACTS, contactId), {
+  const contactRef = doc(db, COLLECTIONS.CRM_CONTACTS, contactId);
+
+  let workspaceId = options?.workspaceId;
+  let previousFullName = options?.previousFullName;
+
+  if (!workspaceId || previousFullName === undefined) {
+    const snap = await getDoc(contactRef);
+    if (!snap.exists()) {
+      throw new AppError('Contact not found.', 'crm/not-found', 404);
+    }
+    const existing = snap.data();
+    workspaceId = String(existing.workspaceId ?? '');
+    previousFullName = String(existing.fullName ?? '');
+  }
+
+  const normalizedEmail =
+    updates.email !== undefined ? updates.email.trim().toLowerCase() : undefined;
+
+  if (normalizedEmail && workspaceId) {
+    await assertNoDuplicateContactEmail(workspaceId, normalizedEmail, contactId);
+  }
+
+  const batch = writeBatch(db);
+  batch.update(contactRef, {
     ...updates,
-    ...(updates.email !== undefined ? { email: updates.email.trim().toLowerCase() } : {}),
+    ...(updates.fullName !== undefined ? { fullName: updates.fullName.trim() } : {}),
+    ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
     updatedAt: serverTimestamp(),
   });
+
+  // Sync denormalized contactName on linked deals when fullName changes
+  const nextFullName = updates.fullName?.trim();
+  if (nextFullName && nextFullName !== previousFullName && workspaceId) {
+    const linkedDealsSnap = await getDocs(
+      query(
+        collection(db, COLLECTIONS.CRM_DEALS),
+        where('workspaceId', '==', workspaceId),
+        where('contactId', '==', contactId)
+      )
+    );
+    for (const dealDoc of linkedDealsSnap.docs) {
+      batch.update(dealDoc.ref, {
+        contactName: nextFullName,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  await batch.commit();
 }
 
-export async function deleteContact(contactId: string): Promise<void> {
+export async function bulkUpdateContactStatus(
+  contactIds: string[],
+  status: CrmContactStatus
+): Promise<void> {
+  if (contactIds.length === 0) return;
   const db = requireFirebaseDb();
-  await deleteDoc(doc(db, COLLECTIONS.CRM_CONTACTS, contactId));
+  const batch = writeBatch(db);
+  for (const contactId of contactIds) {
+    batch.update(doc(db, COLLECTIONS.CRM_CONTACTS, contactId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
+}
+
+/**
+ * Deletes a contact and cleanly unlinks references from workspace deals, tasks, and converted leads.
+ */
+export async function deleteContact(contactId: string, workspaceId?: string): Promise<void> {
+  const db = requireFirebaseDb();
+  const contactRef = doc(db, COLLECTIONS.CRM_CONTACTS, contactId);
+
+  let wsId = workspaceId;
+  if (!wsId) {
+    const snap = await getDoc(contactRef);
+    wsId = snap.exists() ? String(snap.data().workspaceId ?? '') : '';
+  }
+
+  const batch = writeBatch(db);
+  if (wsId) {
+    const [dealsSnap, tasksSnap, leadsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_DEALS),
+          where('workspaceId', '==', wsId),
+          where('contactId', '==', contactId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_TASKS),
+          where('workspaceId', '==', wsId),
+          where('contactId', '==', contactId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_LEADS),
+          where('workspaceId', '==', wsId),
+          where('convertedContactId', '==', contactId)
+        )
+      ),
+    ]);
+
+    for (const d of dealsSnap.docs) {
+      batch.update(d.ref, { contactId: null, contactName: '', updatedAt: serverTimestamp() });
+    }
+    for (const t of tasksSnap.docs) {
+      batch.update(t.ref, { contactId: null, updatedAt: serverTimestamp() });
+    }
+    for (const l of leadsSnap.docs) {
+      batch.update(l.ref, { convertedContactId: null, updatedAt: serverTimestamp() });
+    }
+  }
+
+  batch.delete(contactRef);
+  await batch.commit();
 }

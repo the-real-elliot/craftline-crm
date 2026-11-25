@@ -27,7 +27,8 @@ export function CrmSubnav() {
           <Link
             key={tab.href}
             href={tab.href}
-            className={`h-8 px-3.5 inline-flex items-center rounded-[var(--cl-radius-sm)] text-sm whitespace-nowrap transition-all ${
+            aria-current={active ? 'page' : undefined}
+            className={`h-8 px-3.5 inline-flex items-center rounded-[var(--cl-radius-sm)] text-sm whitespace-nowrap transition-[background-color,color,border-color,box-shadow] duration-150 ease-out ${
               active
                 ? 'bg-cl-surface text-cl-text-primary font-medium shadow-cl-sm border border-cl-border/80'
                 : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface/60'

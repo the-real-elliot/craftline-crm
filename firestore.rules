@@ -1,8 +1,8 @@
 rules_version = '2';
 
-// CRAFTLINE — Multi-Tenant Firestore Security Rules (Stage 6)
+// CRAFTLINE — Multi-Tenant Firestore Security Rules (Hardened CRM & Platform)
 // Enforces authentication, organization/workspace isolation, role-based access
-// control, immutable audit logs, and protection against privilege escalation.
+// control, immutable audit fields, and schema validation.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -140,10 +140,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // 10. CRM Module Collections (workspace-isolated, module-gated, RBAC-enforced)
+    // 10. CRM Module Collections (workspace-isolated, org-verified, module-gated, RBAC-enforced)
     function isCrmActive(workspaceId) {
       return exists(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_crm'))
         && get(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_crm')).data.isActive == true;
+    }
+
+    function workspaceMatchesOrg(workspaceId, orgId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.organizationId == orgId;
+    }
+
+    function immutableCrmAuditFields() {
+      return request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
     }
 
     function canReadCrm(workspaceId) {
@@ -160,57 +172,104 @@ service cloud.firestore {
         && isCrmActive(workspaceId);
     }
 
+    function isValidDealStage(stage) {
+      return stage in ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
+    }
+
+    function isValidDealStatus(status) {
+      return status in ['open', 'won', 'lost'];
+    }
+
     match /crmContacts/{contactId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
-        && request.resource.data.createdBy == request.auth.uid;
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.status in ['active', 'inactive', 'archived'];
       allow update: if canWriteCrm(resource.data.workspaceId)
-        && request.resource.data.workspaceId == resource.data.workspaceId
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && immutableCrmAuditFields()
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.status in ['active', 'inactive', 'archived'];
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmLeads/{leadId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
-        && request.resource.data.createdBy == request.auth.uid;
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified', 'converted'];
       allow update: if canWriteCrm(resource.data.workspaceId)
-        && request.resource.data.workspaceId == resource.data.workspaceId
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && immutableCrmAuditFields()
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified', 'converted'];
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmDeals/{dealId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
-        && request.resource.data.createdBy == request.auth.uid;
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.value is number
+        && request.resource.data.value >= 0
+        && isValidDealStage(request.resource.data.stage)
+        && isValidDealStatus(request.resource.data.status);
       allow update: if canWriteCrm(resource.data.workspaceId)
-        && request.resource.data.workspaceId == resource.data.workspaceId
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && immutableCrmAuditFields()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.value is number
+        && request.resource.data.value >= 0
+        && isValidDealStage(request.resource.data.stage)
+        && isValidDealStatus(request.resource.data.status);
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmTasks/{taskId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
-        && request.resource.data.createdBy == request.auth.uid;
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.priority in ['low', 'medium', 'high', 'urgent']
+        && request.resource.data.completed is bool;
       allow update: if canWriteCrm(resource.data.workspaceId)
-        && request.resource.data.workspaceId == resource.data.workspaceId
-        && request.resource.data.organizationId == resource.data.organizationId;
+        && immutableCrmAuditFields()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.priority in ['low', 'medium', 'high', 'urgent']
+        && request.resource.data.completed is bool;
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmInteractions/{interactionId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
-        && request.resource.data.createdBy == request.auth.uid;
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.entityType in ['contact', 'lead', 'deal']
+        && request.resource.data.type in ['call', 'meeting', 'email', 'note', 'other']
+        && request.resource.data.summary is string
+        && request.resource.data.summary.size() >= 2;
       allow update: if false;
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmPipelines/{workspaceId} {
       allow read: if canReadCrm(workspaceId);
-      allow create, update: if isWorkspaceAdminOrOwner(workspaceId) && isCrmActive(workspaceId);
+      allow create, update: if isWorkspaceAdminOrOwner(workspaceId)
+        && isCrmActive(workspaceId)
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId);
       allow delete: if false;
     }
 
