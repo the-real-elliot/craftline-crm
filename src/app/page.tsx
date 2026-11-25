@@ -3,6 +3,7 @@ import { Layers, ShieldCheck, Building2, Blocks, Check } from 'lucide-react';
 import { ROUTES } from '@/lib/constants/routes';
 import { MODULE_REGISTRY } from '@/lib/constants/modules';
 import { ThemedBackground } from '@/components/ui/themed-background';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { ProductPreview } from '@/components/landing/product-preview';
 
 const FOUNDATION_PILLARS = [
@@ -30,7 +31,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-cl-bg text-cl-text-primary">
       <div className="sticky top-3 z-20 px-4 sm:px-6 w-full">
-        <header className="max-w-6xl mx-auto h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between gap-3">
+        <header className="max-w-6xl mx-auto h-14 rounded-2xl cl-liquid-glass px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3">
           <Link
             href={ROUTES.HOME}
             className="flex items-center gap-2 font-semibold text-cl-text-primary shrink-0"
@@ -41,16 +42,17 @@ export default function HomePage() {
             <span className="tracking-[-0.01em] text-sm sm:text-base">CRAFTLINE</span>
           </Link>
 
-          <nav className="flex items-center gap-3 sm:gap-4 shrink-0" aria-label="Primary">
+          <nav className="flex items-center gap-1.5 sm:gap-3 shrink-0" aria-label="Primary">
+            <ThemeToggle className="hidden sm:inline-flex" />
             <Link
               href={ROUTES.LOGIN}
-              className="text-sm font-medium text-cl-text-secondary hover:text-cl-text-primary transition-colors"
+              className="text-xs sm:text-sm font-medium text-cl-text-secondary hover:text-cl-text-primary transition-colors px-1 sm:px-1.5 whitespace-nowrap"
             >
               Sign in
             </Link>
             <Link
               href={ROUTES.REGISTER}
-              className="h-8 px-3.5 inline-flex items-center justify-center text-sm font-medium bg-cl-primary-deep text-white hover:bg-cl-primary-hover active:scale-[0.97] rounded-xl transition-[background-color,transform] duration-100 ease-out"
+              className="h-8 px-2.5 sm:px-3.5 inline-flex items-center justify-center text-xs sm:text-sm font-medium bg-cl-primary-deep text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_1px_2px_rgba(23,37,54,0.14)] hover:bg-cl-primary-hover active:scale-[0.97] rounded-xl transition-[background-color,transform] duration-100 ease-out whitespace-nowrap"
             >
               Create account
             </Link>
@@ -64,7 +66,11 @@ export default function HomePage() {
           <ThemedBackground variant="horizon" opacityClass="opacity-25" />
           <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6">
-              <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-cl-text-primary leading-[1.12]">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-cl-border bg-cl-surface/80 text-xs font-medium text-cl-text-secondary mb-4 shadow-cl-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-cl-primary-deep" aria-hidden="true" />
+                Unified Operating Platform
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-cl-text-primary leading-[1.12]">
                 The unified operating platform for growing businesses
               </h1>
               <p className="mt-4 text-base text-cl-text-secondary leading-relaxed max-w-xl">
@@ -105,7 +111,7 @@ export default function HomePage() {
               return (
                 <div
                   key={item.title}
-                  className="bg-cl-surface border border-cl-border rounded-[var(--cl-radius-lg)] p-5 shadow-cl-sm flex items-start gap-4"
+                  className="bg-cl-surface border border-cl-border rounded-[var(--cl-radius-lg)] p-5 shadow-cl-sm hover:border-cl-primary/40 hover:shadow-cl-md transition-[border-color,box-shadow] duration-150 flex items-start gap-4"
                 >
                   <div className="h-9 w-9 rounded-[var(--cl-radius-md)] bg-cl-primary-10 flex items-center justify-center shrink-0">
                     <Icon className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />

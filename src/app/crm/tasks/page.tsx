@@ -208,18 +208,29 @@ function TasksInner() {
 
       <CrmSubnav />
 
-      <div className="flex gap-2">
-        {(['open', 'completed', 'all'] as const).map((tab) => (
-          <Button
-            key={tab}
-            variant={filter === tab ? 'primary' : 'outline'}
-            size="sm"
-            className="capitalize"
-            onClick={() => setFilter(tab)}
-          >
-            {tab}
-          </Button>
-        ))}
+      <div
+        role="group"
+        aria-label="Filter tasks"
+        className="inline-flex items-center gap-1 p-1 rounded-[var(--cl-radius-md)] bg-cl-bg/80 border border-cl-border self-start"
+      >
+        {(['open', 'completed', 'all'] as const).map((tab) => {
+          const active = filter === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              aria-pressed={active}
+              className={`h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium capitalize transition-all cursor-pointer ${
+                active
+                  ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm border border-cl-border/80'
+                  : 'text-cl-text-secondary hover:text-cl-text-primary'
+              }`}
+            >
+              {tab}
+            </button>
+          );
+        })}
       </div>
 
       <Card padding="none">
@@ -237,7 +248,7 @@ function TasksInner() {
               {visibleTasks.map((task) => (
                 <li
                   key={task.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-cl-primary-10/20 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
                     <button
