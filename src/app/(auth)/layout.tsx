@@ -2,12 +2,16 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Layers } from 'lucide-react';
 import { ROUTES } from '@/lib/constants/routes';
 import { ThemedBackground } from '@/components/ui/themed-background';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isWide = pathname === ROUTES.LOGIN;
+
   return (
     <div className="relative min-h-screen flex flex-col bg-cl-bg text-cl-text-primary overflow-hidden">
       <ThemedBackground variant="horizon" opacityClass="opacity-35" />
@@ -29,7 +33,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </div>
 
       <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md">{children}</div>
+        <div className={`w-full ${isWide ? 'max-w-5xl' : 'max-w-md'}`}>{children}</div>
       </main>
 
       <footer className="relative z-10 py-4 text-center text-xs text-cl-text-secondary">

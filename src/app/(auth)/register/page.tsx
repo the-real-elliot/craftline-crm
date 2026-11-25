@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GuestGuard } from '@/components/auth/auth-guard';
+import { GoogleIcon } from '@/components/auth/google-icon';
+import { useAuthMotion } from '@/components/auth/auth-motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,6 +17,7 @@ import { validateDisplayName, validateEmail, validatePassword } from '@/lib/util
 function RegisterForm() {
   const router = useRouter();
   const { addToast } = useToast();
+  const scopeRef = useRef<HTMLDivElement>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -30,6 +33,8 @@ function RegisterForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  useAuthMotion(scopeRef, formError);
 
   async function handleGoogleSignUp() {
     setFormError(null);
@@ -84,126 +89,122 @@ function RegisterForm() {
   }
 
   return (
-    <Card padding="lg" className="cl-material-elevated shadow-cl-lg p-6 sm:p-7">
-      <CardHeader>
-        <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
-          Create your Craftline account
-        </CardTitle>
-        <CardDescription>Get started with your unified business workspace</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {formError && (
-            <div
-              className="rounded-[var(--cl-radius-md)] border border-cl-error/40 bg-cl-error-10 px-3 py-2.5 text-sm text-cl-error"
-              role="alert"
-            >
-              {formError}
+    <div ref={scopeRef} data-auth-enter>
+      <Card padding="lg" className="cl-material-elevated shadow-cl-lg p-6 sm:p-7">
+        <CardHeader>
+          <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
+            Create your Craftline account
+          </CardTitle>
+          <CardDescription>Get started with your unified business workspace</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+            {formError && (
+              <div
+                data-auth-alert
+                className="rounded-[var(--cl-radius-md)] border border-cl-error/40 bg-cl-error-10 px-3 py-2.5 text-sm text-cl-error"
+                role="alert"
+              >
+                {formError}
+              </div>
+            )}
+
+            <div data-auth-stagger>
+              <Input
+                label="Full name"
+                type="text"
+                name="displayName"
+                autoComplete="name"
+                placeholder="Alex Morgan"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                error={errors.displayName}
+                disabled={submitting}
+                required
+              />
             </div>
-          )}
 
-          <Input
-            label="Full name"
-            type="text"
-            name="displayName"
-            autoComplete="name"
-            placeholder="Alex Morgan"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            error={errors.displayName}
-            disabled={submitting}
-            required
-          />
-
-          <Input
-            label="Work email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            placeholder="you@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={errors.email}
-            disabled={submitting}
-            required
-          />
-
-          <Input
-            label="Password"
-            type="password"
-            name="password"
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-            hint="Include uppercase, lowercase, and a number."
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={errors.password}
-            disabled={submitting}
-            required
-          />
-
-          <Input
-            label="Confirm password"
-            type="password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            placeholder="Re-enter your password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            error={errors.confirmPassword}
-            disabled={submitting}
-            required
-          />
-
-          <Button type="submit" loading={submitting} disabled={googleSubmitting} className="w-full mt-1">
-            Create account
-          </Button>
-        </form>
-
-        <div className="my-4 flex items-center gap-3">
-          <div className="h-px flex-1 bg-cl-border" />
-          <span className="text-xs text-cl-text-secondary">or</span>
-          <div className="h-px flex-1 bg-cl-border" />
-        </div>
-
-        <Button
-          variant="outline"
-          onClick={handleGoogleSignUp}
-          loading={googleSubmitting}
-          disabled={submitting}
-          className="w-full"
-          icon={
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            <div data-auth-stagger>
+              <Input
+                label="Work email"
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={errors.email}
+                disabled={submitting}
+                required
               />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-              />
-            </svg>
-          }
-        >
-          Continue with Google
-        </Button>
+            </div>
 
-        <p className="mt-5 text-center text-sm text-cl-text-secondary">
-          Already have an account?{' '}
-          <Link href={ROUTES.LOGIN} className="font-medium text-cl-primary-deep hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+            <div data-auth-stagger>
+              <Input
+                label="Password"
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                hint="Include uppercase, lowercase, and a number."
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                error={errors.password}
+                disabled={submitting}
+                required
+              />
+            </div>
+
+            <div data-auth-stagger>
+              <Input
+                label="Confirm password"
+                type="password"
+                name="confirmPassword"
+                autoComplete="new-password"
+                placeholder="Re-enter your password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                error={errors.confirmPassword}
+                disabled={submitting}
+                required
+              />
+            </div>
+
+            <div data-auth-stagger>
+              <Button type="submit" loading={submitting} disabled={googleSubmitting} className="w-full mt-1">
+                Create account
+              </Button>
+            </div>
+          </form>
+
+          <div className="my-4 flex items-center gap-3" data-auth-stagger>
+            <div className="h-px flex-1 bg-cl-border" />
+            <span className="text-xs text-cl-text-secondary">or</span>
+            <div className="h-px flex-1 bg-cl-border" />
+          </div>
+
+          <div data-auth-stagger>
+            <Button
+              variant="outline"
+              onClick={handleGoogleSignUp}
+              loading={googleSubmitting}
+              disabled={submitting}
+              className="w-full"
+              icon={<GoogleIcon />}
+            >
+              Continue with Google
+            </Button>
+          </div>
+
+          <p className="mt-5 text-center text-sm text-cl-text-secondary" data-auth-stagger>
+            Already have an account?{' '}
+            <Link href={ROUTES.LOGIN} className="font-medium text-cl-primary-deep hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
