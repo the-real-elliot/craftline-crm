@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -228,9 +229,7 @@ function OnboardingWizard() {
       <div className="sticky top-3 z-20 px-4 sm:px-6 w-full">
         <header className="max-w-3xl mx-auto h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between">
           <div className="flex items-center gap-2.5 font-semibold">
-            <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shadow-cl-sm">
-              <Layers className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo className="h-7 w-7" />
             <span className="tracking-[-0.01em] text-base">CRAFTLINE</span>
           </div>
           <span className="font-mono text-xs text-cl-text-secondary tabular-nums">

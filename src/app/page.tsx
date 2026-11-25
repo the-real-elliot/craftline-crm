@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { Layers, ShieldCheck, Building2, Blocks, Check } from 'lucide-react';
+import { ShieldCheck, Building2, Blocks, Check } from 'lucide-react';
 import { ROUTES } from '@/lib/constants/routes';
 import { MODULE_REGISTRY } from '@/lib/constants/modules';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { ThemedBackground } from '@/components/ui/themed-background';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { ProductPreview } from '@/components/landing/product-preview';
@@ -36,9 +37,7 @@ export default function HomePage() {
             href={ROUTES.HOME}
             className="flex items-center gap-2 font-semibold text-cl-text-primary shrink-0"
           >
-            <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shadow-cl-sm">
-              <Layers className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandLogo className="h-7 w-7" />
             <span className="tracking-[-0.01em] text-sm sm:text-base">CRAFTLINE</span>
           </Link>
 

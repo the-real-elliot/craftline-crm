@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Home,
-  Layers,
   LogOut,
   Menu,
   Moon,
@@ -25,6 +24,7 @@ import { useGSAP } from '@gsap/react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { SidebarModuleGroup } from '@/components/layout/sidebar-module-group';
 import { Avatar } from '@/components/ui/avatar';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -222,9 +222,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {/* Brand header */}
       <div className="h-14 px-3.5 border-b border-cl-border flex items-center justify-between shrink-0">
         <Link href={ROUTES.DASHBOARD} className="flex items-center gap-2.5 font-semibold min-w-0">
-          <span className="h-7 w-7 rounded-[var(--cl-radius-md)] bg-cl-primary-deep flex items-center justify-center text-white shrink-0 shadow-cl-sm">
-            <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </span>
+          <BrandLogo className="h-7 w-7" />
           {!collapsed && <span className="tracking-[-0.01em] text-sm truncate">CRAFTLINE</span>}
         </Link>
         <button
