@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  Blocks,
   Building2,
   Check,
   CheckCircle2,
   Layers,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
@@ -461,7 +461,7 @@ function OnboardingWizard() {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-cl-text-secondary flex items-center gap-1.5">
-                          <Sparkles className="h-4 w-4" aria-hidden="true" /> Initial Modules
+                          <Blocks className="h-4 w-4" aria-hidden="true" /> Initial modules
                         </span>
                         <span className="font-medium text-cl-text-primary">
                           {selectedModules.length > 0 ? selectedModules.join(', ').toUpperCase() : 'None'}

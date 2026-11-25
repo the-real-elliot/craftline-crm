@@ -86,12 +86,12 @@ function DashboardContent() {
         <ThemedBackground variant="horizon" opacityClass="opacity-15" />
         <div className="relative z-10">
           <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
-            Welcome back, {displayName}
+            {currentWorkspace?.name ?? 'Workspace Overview'}
           </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
             {currentWorkspace
-              ? `Operating in ${currentWorkspace.name} (${currentOrganization?.name ?? 'Organization'})`
-              : 'No workspace selected. Complete onboarding or create a workspace to get started.'}
+              ? `${currentOrganization?.name ?? 'Organization'} · Signed in as ${displayName}`
+              : `Signed in as ${displayName} · Complete onboarding or create a workspace to begin`}
           </p>
         </div>
 
@@ -155,7 +155,7 @@ function DashboardContent() {
               <Blocks className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
               Active Modules
             </CardDescription>
-            <CardTitle className="text-lg">{activeModules.length} enabled</CardTitle>
+            <CardTitle className="text-lg tabular-nums">{activeModules.length} enabled</CardTitle>
           </CardHeader>
           <CardContent className="pt-3 flex items-center justify-between text-xs text-cl-text-secondary">
             <span>Workspace scope</span>

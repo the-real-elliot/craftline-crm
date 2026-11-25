@@ -285,8 +285,8 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
         {!collapsed && (
           <div className="mt-4 pt-3 border-t border-cl-border">
-            <p className="px-2.5 mb-2 text-[11px] font-medium tracking-wide text-cl-text-secondary uppercase">
-              Active Modules
+            <p className="px-2.5 mb-2 text-xs font-medium text-cl-text-secondary">
+              Active modules
             </p>
             {activeModules.length === 0 ? (
               <Link
@@ -417,7 +417,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               aria-label="Global search"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Search…</span>
+              <span className="hidden sm:inline">Search</span>
             </button>
 
             <Link
@@ -456,7 +456,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       >
         <div className="flex flex-col gap-3">
           <Input
-            placeholder="Type to filter…"
+            placeholder="Filter pages and modules"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             autoFocus

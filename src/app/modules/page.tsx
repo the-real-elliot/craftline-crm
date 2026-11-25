@@ -212,7 +212,7 @@ function ModulesContent() {
           <input
             type="search"
             aria-label="Search modules"
-            placeholder="Search modules…"
+            placeholder="Search modules"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9 w-full rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface pl-9 pr-3 text-sm text-cl-text-primary placeholder:text-cl-text-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent"

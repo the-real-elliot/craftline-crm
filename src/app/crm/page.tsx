@@ -130,7 +130,7 @@ function CrmDashboardInner() {
               <Users className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
               Total Contacts
             </CardDescription>
-            <CardTitle className="text-2xl">{contacts.length}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{contacts.length}</CardTitle>
           </CardHeader>
           <CardContent className="pt-2 text-xs text-cl-text-secondary">
             <Link href={ROUTES.CRM.CONTACTS} className="text-cl-primary-deep hover:underline">
@@ -145,7 +145,7 @@ function CrmDashboardInner() {
               <UserCheck className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
               Total Leads
             </CardDescription>
-            <CardTitle className="text-2xl">{leads.length}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{leads.length}</CardTitle>
           </CardHeader>
           <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
             <span>Conversion: {conversionRate}%</span>
@@ -161,7 +161,7 @@ function CrmDashboardInner() {
               <Briefcase className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
               Active Deals
             </CardDescription>
-            <CardTitle className="text-2xl">{activeDeals.length}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{activeDeals.length}</CardTitle>
           </CardHeader>
           <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
             <span>Open value: {formatCurrency(openPipelineValue)}</span>
@@ -177,7 +177,7 @@ function CrmDashboardInner() {
               <TrendingUp className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
               Lead Conversion
             </CardDescription>
-            <CardTitle className="text-2xl">{conversionRate}%</CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{conversionRate}%</CardTitle>
           </CardHeader>
           <CardContent className="pt-2 text-xs text-cl-text-secondary">
             {convertedLeads} of {leads.length} leads converted
