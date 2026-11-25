@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MailCheck, RefreshCw, LogOut } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
+import { useAuthMotion } from '@/components/auth/auth-motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -17,6 +18,9 @@ function VerifyEmailContent() {
   const router = useRouter();
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
+  const scopeRef = useRef<HTMLDivElement>(null);
+
+  useAuthMotion(scopeRef, null);
 
   useEffect(() => {
     if (user?.emailVerified) {
@@ -58,52 +62,60 @@ function VerifyEmailContent() {
   }
 
   return (
-    <Card padding="lg">
-      <CardHeader>
-        <div className="h-10 w-10 rounded-[var(--cl-radius-lg)] bg-cl-primary-10 flex items-center justify-center mb-3">
-          <MailCheck className="h-5 w-5 text-cl-primary-deep" aria-hidden="true" />
-        </div>
-        <CardTitle className="text-xl">Verify your email address</CardTitle>
-        <CardDescription>
-          We sent a verification link to{' '}
-          <span className="font-medium text-cl-text-primary">{user?.email}</span>.
-          Verify your email to continue setting up your workspace.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <Button
-          onClick={handleCheckStatus}
-          loading={checking}
-          icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-          className="w-full"
-        >
-          I have verified my email
-        </Button>
+    <div ref={scopeRef} data-auth-enter>
+      <Card padding="lg" className="cl-material-elevated shadow-cl-lg p-6 sm:p-7">
+        <CardHeader>
+          <div className="h-10 w-10 rounded-[var(--cl-radius-lg)] bg-cl-primary-10 flex items-center justify-center mb-3">
+            <MailCheck className="h-5 w-5 text-cl-primary-deep" aria-hidden="true" />
+          </div>
+          <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
+            Verify your email address
+          </CardTitle>
+          <CardDescription>
+            We sent a verification link to{' '}
+            <span className="font-medium text-cl-text-primary">{user?.email}</span>.
+            Verify your email to continue setting up your workspace
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div data-auth-stagger>
+            <Button
+              onClick={handleCheckStatus}
+              loading={checking}
+              icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              className="w-full"
+            >
+              I have verified my email
+            </Button>
+          </div>
 
-        <Button
-          variant="outline"
-          onClick={handleResend}
-          loading={resending}
-          className="w-full"
-        >
-          Resend verification email
-        </Button>
+          <div data-auth-stagger>
+            <Button
+              variant="outline"
+              onClick={handleResend}
+              loading={resending}
+              className="w-full"
+            >
+              Resend verification email
+            </Button>
+          </div>
 
-        <div className="pt-2 border-t border-cl-border flex items-center justify-between">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleSignOut}
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-          >
-            Sign out
-          </Button>
-          <span className="text-xs text-cl-text-secondary">
-            Check spam folder if not received
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+          <div className="pt-2 border-t border-cl-border flex items-center justify-between" data-auth-stagger>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
+            >
+              Sign out
+            </Button>
+            <span className="text-xs text-cl-text-secondary">
+              Check spam folder if not received
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

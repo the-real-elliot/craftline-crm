@@ -8,7 +8,8 @@ gsap.registerPlugin(useGSAP);
 
 /**
  * Shared composite-only entrance and error-shake motion for auth screens.
- * Uses transform + opacity only, never starts from scale(0), and honors prefers-reduced-motion.
+ * Uses transform + opacity only, never starts from scale(0), never leaves
+ * content stuck hidden under prefers-reduced-motion, and cleans up via useGSAP.
  */
 export function useAuthMotion(
   scopeRef: RefObject<HTMLElement | null>,
@@ -23,35 +24,30 @@ export function useAuthMotion(
         const cards = scopeRef.current?.querySelectorAll('[data-auth-enter]');
         const items = scopeRef.current?.querySelectorAll('[data-auth-stagger]');
 
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
         if (cards && cards.length > 0) {
-          gsap.fromTo(
-            cards,
-            { opacity: 0, y: 12, scale: 0.97 },
-            {
-              opacity: 1,
-              y: 0,
-              scale: 1,
-              duration: 0.28,
-              stagger: 0.06,
-              ease: 'power3.out',
-              clearProps: 'transform',
-            }
-          );
+          tl.from(cards, {
+            opacity: 0,
+            y: 10,
+            scale: 0.97,
+            duration: 0.28,
+            stagger: 0.05,
+            clearProps: 'opacity,transform',
+          });
         }
 
         if (items && items.length > 0) {
-          gsap.fromTo(
+          tl.from(
             items,
-            { opacity: 0, y: 8 },
             {
-              opacity: 1,
-              y: 0,
-              duration: 0.22,
-              stagger: 0.04,
-              delay: 0.06,
-              ease: 'power3.out',
-              clearProps: 'transform',
-            }
+              opacity: 0,
+              y: 6,
+              duration: 0.2,
+              stagger: 0.03,
+              clearProps: 'opacity,transform',
+            },
+            cards && cards.length > 0 ? '-=0.18' : 0
           );
         }
       });
@@ -67,7 +63,7 @@ export function useAuthMotion(
     const alertEl = scopeRef.current.querySelector('[data-auth-alert]');
     if (!alertEl) return;
 
-    gsap.fromTo(
+    const tween = gsap.fromTo(
       alertEl,
       { opacity: 0, y: -4, x: -5 },
       {
@@ -86,5 +82,9 @@ export function useAuthMotion(
         clearProps: 'transform',
       }
     );
+
+    return () => {
+      tween.kill();
+    };
   }, [errorTrigger, scopeRef]);
 }

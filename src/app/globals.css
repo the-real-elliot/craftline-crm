@@ -6,6 +6,8 @@
 
 /* Light theme (default) */
 :root {
+  color-scheme: light;
+
   --cl-primary: #65B9F2;
   --cl-primary-hover: #4DA9E8;
   --cl-primary-deep: #287FC1;
@@ -39,6 +41,8 @@
 
   /* Motion */
   --cl-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --cl-ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --cl-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --cl-duration-fast: 120ms;
   --cl-duration-normal: 200ms;
   --cl-duration-slow: 280ms;
@@ -51,14 +55,20 @@
   /* Translucent Materials */
   --cl-chrome-bg: rgba(255, 255, 255, 0.80);
   --cl-elevated-bg: rgba(255, 255, 255, 0.92);
-  --cl-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.60) 100%);
-  --cl-glass-border: rgba(255, 255, 255, 0.82);
+  --cl-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.66) 100%);
+  --cl-glass-border: rgba(255, 255, 255, 0.84);
   --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(23, 37, 54, 0.05), 0 8px 24px -6px rgba(23, 37, 54, 0.10);
   --cl-glass-filter: blur(22px) saturate(180%);
+
+  /* Architectural Backdrop */
+  --cl-grid-line: rgba(23, 37, 54, 0.055);
+  --cl-atmosphere-tint: rgba(101, 185, 242, 0.10);
 }
 
 /* Dark theme */
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --cl-primary: #75C4FA;
   --cl-primary-hover: #93D2FC;
   --cl-primary-deep: #4DA9E8;
@@ -83,15 +93,20 @@
   --cl-shadow-lg: 0 14px 36px -6px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
 
   --cl-chrome-bg: rgba(22, 33, 44, 0.82);
-  --cl-elevated-bg: rgba(26, 39, 52, 0.92);
-  --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.84) 0%, rgba(14, 21, 28, 0.72) 100%);
+  --cl-elevated-bg: rgba(26, 39, 52, 0.94);
+  --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.86) 0%, rgba(14, 21, 28, 0.74) 100%);
   --cl-glass-border: rgba(255, 255, 255, 0.14);
   --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.30), 0 8px 28px -6px rgba(0, 0, 0, 0.50);
   --cl-glass-filter: blur(22px) saturate(160%);
+
+  --cl-grid-line: rgba(148, 178, 206, 0.065);
+  --cl-atmosphere-tint: rgba(77, 169, 232, 0.11);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    color-scheme: dark;
+
     --cl-primary: #75C4FA;
     --cl-primary-hover: #93D2FC;
     --cl-primary-deep: #4DA9E8;
@@ -113,11 +128,13 @@
     --cl-shadow-md: 0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 1px 3px -1px rgba(0, 0, 0, 0.35);
     --cl-shadow-lg: 0 14px 36px -6px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
     --cl-chrome-bg: rgba(22, 33, 44, 0.82);
-    --cl-elevated-bg: rgba(26, 39, 52, 0.92);
-    --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.84) 0%, rgba(14, 21, 28, 0.72) 100%);
+    --cl-elevated-bg: rgba(26, 39, 52, 0.94);
+    --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.86) 0%, rgba(14, 21, 28, 0.74) 100%);
     --cl-glass-border: rgba(255, 255, 255, 0.14);
     --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.30), 0 8px 28px -6px rgba(0, 0, 0, 0.50);
     --cl-glass-filter: blur(22px) saturate(160%);
+    --cl-grid-line: rgba(148, 178, 206, 0.065);
+    --cl-atmosphere-tint: rgba(77, 169, 232, 0.11);
   }
 }
 
@@ -154,11 +171,14 @@
 }
 
 /* ===================================================================
-   Base Styles & Optical Typography
+   Base Styles, Optical Typography & Native Touch Ergonomics
    =================================================================== */
 
 html {
   height: 100%;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -174,6 +194,21 @@ body {
 
 h1, h2, h3 {
   text-wrap: balance;
+}
+
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+
+button, [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px;
+  }
 }
 
 *:focus-visible {
@@ -205,7 +240,7 @@ h1, h2, h3 {
 }
 
 /* ===================================================================
-   Apple Liquid Glass & Translucent Materials
+   Apple Liquid Glass & Architectural Surfaces
    =================================================================== */
 
 .cl-material-chrome {
@@ -228,6 +263,13 @@ h1, h2, h3 {
   box-shadow: var(--cl-glass-shadow);
 }
 
+.cl-arch-grid {
+  background-image:
+    linear-gradient(to right, var(--cl-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cl-grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
 /* Smooth CSS grid collapse (avoids JS height layout thrashing) */
 .cl-collapse-grid {
   display: grid;
@@ -248,6 +290,26 @@ h1, h2, h3 {
   min-height: 0;
 }
 
+/* ===================================================================
+   Interactive Motion — Pointer-Gated Hover & Reduced Motion
+   =================================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  .cl-hover-lift {
+    transition:
+      transform 160ms var(--cl-ease-ui),
+      box-shadow 160ms var(--cl-ease-ui),
+      border-color 160ms var(--cl-ease-ui);
+  }
+  .cl-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--cl-shadow-md);
+  }
+  .cl-hover-lift:active {
+    transform: translateY(0) scale(0.985);
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .cl-material-chrome,
   .cl-material-elevated,
@@ -261,7 +323,11 @@ h1, h2, h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cl-collapse-grid {
+  html {
+    scroll-behavior: auto;
+  }
+  .cl-collapse-grid,
+  .cl-hover-lift {
     transition: none;
   }
   *,

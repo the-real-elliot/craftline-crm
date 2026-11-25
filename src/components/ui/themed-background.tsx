@@ -1,41 +1,48 @@
-'use client';
-
-import { useTheme } from '@/lib/contexts/theme-context';
-
 interface ThemedBackgroundProps {
-  variant?: 'horizon' | 'blob';
+  variant?: 'horizon' | 'architectural' | 'blob';
   className?: string;
   opacityClass?: string;
 }
 
 /**
- * Renders Craftline's local SVG background assets with theme-aware selection
- * and pointer-events disabled so foreground UI remains crisp and accessible.
+ * Quiet architectural background atmosphere using Craftline's hairline
+ * drafting grid and subtle upper-zenith tonal wash instead of loud decorative blobs.
  */
 export function ThemedBackground({
-  variant = 'horizon',
+  variant = 'architectural',
   className = '',
-  opacityClass = 'opacity-30',
+  opacityClass = 'opacity-100',
 }: ThemedBackgroundProps) {
-  const { resolvedTheme } = useTheme();
-
-  const src =
-    variant === 'blob'
-      ? '/images/backgrounds/blob-sky-accent.svg'
-      : resolvedTheme === 'dark'
-        ? '/images/backgrounds/wave-dark-horizon.svg'
-        : '/images/backgrounds/wave-light-horizon.svg';
+  const showGrid = variant !== 'blob';
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`}
+      className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${opacityClass} ${className}`}
     >
+      {/* Subtle architectural coordinate grid faded smoothly at all edges */}
+      {showGrid && (
+        <div
+          className="absolute inset-0 cl-arch-grid"
+          style={{
+            maskImage: 'radial-gradient(ellipse 85% 75% at 50% 28%, #000 35%, transparent 100%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 85% 75% at 50% 28%, #000 35%, transparent 100%)',
+          }}
+        />
+      )}
+
+      {/* Controlled Craftline sky zenith wash — stays calm behind content */}
       <div
-        className={`absolute inset-0 bg-cover bg-center bg-no-repeat ${opacityClass}`}
-        style={{ backgroundImage: `url("${src}")` }}
+        className="absolute inset-x-0 top-0 h-[520px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 60% at 50% -10%, var(--cl-atmosphere-tint) 0%, transparent 72%)',
+        }}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-[var(--cl-bg)] via-[var(--cl-bg)]/60 to-transparent" />
+
+      {/* Bottom fade into page canvas */}
+      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[var(--cl-bg)] to-transparent" />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Building2, CheckCircle2, Eye, EyeOff, Lock, ShieldCheck, Users } from 'lucide-react';
+import { Building2, CheckCircle2, Eye, EyeOff, ShieldCheck, Users } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
 import { GoogleIcon } from '@/components/auth/google-icon';
 import { useAuthMotion } from '@/components/auth/auth-motion';
@@ -90,15 +90,12 @@ function LoginForm() {
       ref={scopeRef}
       className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
     >
-      {/* Left editorial & real-product-UI column */}
+      {/* Left editorial & workspace summary column */}
       <div className="hidden lg:flex lg:col-span-6 flex-col gap-6" data-auth-enter>
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-cl-border bg-cl-surface/80 text-xs font-medium text-cl-text-secondary mb-4 shadow-cl-sm">
-            <Lock className="h-3 w-3 text-cl-primary-deep" aria-hidden="true" />
-            Workspace Sign-In
-          </div>
-          <h1 className="text-3xl font-semibold tracking-[-0.025em] text-cl-text-primary leading-[1.15]">
-            Your workspace, waiting where you left it
+          <p className="font-mono text-xs text-cl-primary-deep mb-2.5">Workspace Sign-In</p>
+          <h1 className="text-3xl font-semibold tracking-[-0.025em] text-cl-text-primary leading-[1.12]">
+            Your workspace, ready where you left it
           </h1>
           <p className="mt-3 text-sm text-cl-text-secondary leading-relaxed max-w-md">
             Sign in to manage active modules, review CRM pipeline movement, and collaborate across
@@ -113,7 +110,7 @@ function LoginForm() {
               <li
                 key={item.title}
                 data-auth-stagger
-                className="flex items-start gap-3 p-3 rounded-[var(--cl-radius-lg)] border border-cl-border/80 bg-cl-surface/75 backdrop-blur-sm shadow-cl-sm"
+                className="flex items-start gap-3 p-3.5 rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface/85 shadow-cl-sm"
               >
                 <span className="h-8 w-8 rounded-[var(--cl-radius-md)] bg-cl-primary-10 flex items-center justify-center shrink-0">
                   <Icon className="h-4 w-4 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
@@ -129,20 +126,20 @@ function LoginForm() {
 
         <div
           data-auth-stagger
-          className="rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface/85 p-3.5 shadow-cl-sm flex items-center justify-between gap-4"
+          className="rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-surface p-3.5 shadow-cl-sm flex items-center justify-between gap-4"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="h-2 w-2 rounded-full bg-cl-success shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-xs font-medium text-cl-text-primary truncate">
-                acme-operations / main-workspace
+              <p className="text-xs font-mono font-medium text-cl-text-primary truncate">
+                org/acme/main-workspace
               </p>
-              <p className="text-[11px] text-cl-text-secondary">CRM active · Tenant isolated</p>
+              <p className="text-[11px] text-cl-text-secondary">CRM active · Sample workspace</p>
             </div>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-mono font-medium text-cl-primary-deep tabular-nums shrink-0">
             <CheckCircle2 className="h-3.5 w-3.5 text-cl-success" aria-hidden="true" />
-            $75,300
+            $118,400
           </span>
         </div>
       </div>
@@ -174,6 +171,7 @@ function LoginForm() {
                   type="email"
                   name="email"
                   autoComplete="email"
+                  spellCheck={false}
                   placeholder="you@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -184,33 +182,32 @@ function LoginForm() {
               </div>
 
               <div className="flex flex-col gap-1.5" data-auth-stagger>
-                <div className="relative">
-                  <Input
-                    label="Password"
-                    type={showPassword ? 'text' : 'password'}
-                    name="password"
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    error={passwordError}
-                    disabled={submitting}
-                    className="pr-10"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-[30px] h-7 w-7 inline-flex items-center justify-center rounded-[var(--cl-radius-sm)] text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60 active:scale-[0.95] transition-[color,background-color,transform] duration-100 ease-out cursor-pointer"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
+                <Input
+                  label="Password"
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  error={passwordError}
+                  disabled={submitting}
+                  required
+                  endAdornment={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="h-7 w-7 inline-flex items-center justify-center rounded-[var(--cl-radius-sm)] text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60 active:scale-[0.95] transition-[color,background-color,transform] duration-100 ease-out cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  }
+                />
                 <div className="flex justify-end">
                   <Link
                     href={ROUTES.FORGOT_PASSWORD}

@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
 import { GoogleIcon } from '@/components/auth/google-icon';
 import { useAuthMotion } from '@/components/auth/auth-motion';
@@ -23,6 +24,8 @@ function RegisterForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [errors, setErrors] = useState<{
     displayName?: string;
@@ -130,6 +133,7 @@ function RegisterForm() {
                 type="email"
                 name="email"
                 autoComplete="email"
+                spellCheck={false}
                 placeholder="you@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -142,7 +146,7 @@ function RegisterForm() {
             <div data-auth-stagger>
               <Input
                 label="Password"
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 name="password"
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
@@ -152,13 +156,27 @@ function RegisterForm() {
                 error={errors.password}
                 disabled={submitting}
                 required
+                endAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-[var(--cl-radius-sm)] text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60 active:scale-[0.95] transition-[color,background-color,transform] duration-100 ease-out cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                }
               />
             </div>
 
             <div data-auth-stagger>
               <Input
                 label="Confirm password"
-                type="password"
+                type={showConfirmPassword ? 'text' : 'password'}
                 name="confirmPassword"
                 autoComplete="new-password"
                 placeholder="Re-enter your password"
@@ -167,6 +185,20 @@ function RegisterForm() {
                 error={errors.confirmPassword}
                 disabled={submitting}
                 required
+                endAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-[var(--cl-radius-sm)] text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60 active:scale-[0.95] transition-[color,background-color,transform] duration-100 ease-out cursor-pointer"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                }
               />
             </div>
 
