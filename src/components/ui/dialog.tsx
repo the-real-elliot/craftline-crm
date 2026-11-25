@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -30,57 +30,89 @@ export function Dialog({
   children,
   maxWidth = 'md',
 }: DialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [rendered, setRendered] = useState(open);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
+    if (open) {
+      Promise.resolve().then(() => setRendered(true));
     }
   }, [open]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleClose = () => onClose();
-    dialog.addEventListener('close', handleClose);
-    return () => dialog.removeEventListener('close', handleClose);
-  }, [onClose]);
+    if (!rendered) return;
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [rendered, onClose]);
 
   useGSAP(
     () => {
-      if (!open || !contentRef.current) return;
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
+      if (!rendered || !contentRef.current || !backdropRef.current) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (open) {
+        if (reduced) {
+          gsap.set(backdropRef.current, { opacity: 1 });
+          gsap.set(contentRef.current, { opacity: 1, scale: 1, y: 0 });
+          return;
+        }
+        gsap.fromTo(
+          backdropRef.current,
+          { opacity: 0 },
+          { opacity: 1, duration: 0.16, ease: 'power2.out' }
+        );
         gsap.fromTo(
           contentRef.current,
-          { opacity: 0, scale: 0.97, y: 4 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.18, ease: 'power2.out', clearProps: 'transform' }
+          { opacity: 0, scale: 0.96, y: 6 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.2, ease: 'power2.out', clearProps: 'transform' }
         );
-      });
-      return () => mm.revert();
+      } else {
+        if (reduced) {
+          setRendered(false);
+          return;
+        }
+        gsap.to(backdropRef.current, { opacity: 0, duration: 0.14, ease: 'power2.in' });
+        gsap.to(contentRef.current, {
+          opacity: 0,
+          scale: 0.97,
+          y: 4,
+          duration: 0.14,
+          ease: 'power2.in',
+          onComplete: () => setRendered(false),
+        });
+      }
     },
-    { dependencies: [open], scope: dialogRef }
+    { dependencies: [open, rendered] }
   );
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={`${widthStyles[maxWidth]} w-full m-auto rounded-[var(--cl-radius-xl)] border border-cl-border bg-cl-surface p-0 shadow-cl-lg backdrop:bg-black/40 backdrop:backdrop-blur-xs`}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose();
-      }}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
-      <div ref={contentRef} className="p-5">
+      <div
+        ref={backdropRef}
+        className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        ref={contentRef}
+        className={`relative z-10 ${widthStyles[maxWidth]} w-full rounded-[var(--cl-radius-xl)] border border-cl-border cl-material-elevated p-5 shadow-cl-lg max-h-[90vh] overflow-y-auto`}
+      >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-base font-semibold text-cl-text-primary">{title}</h2>
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-cl-text-primary">
+              {title}
+            </h2>
             {description && (
               <p className="text-sm text-cl-text-secondary mt-0.5">{description}</p>
             )}
@@ -96,6 +128,6 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </dialog>
+    </div>
   );
 }

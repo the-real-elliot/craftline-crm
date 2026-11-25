@@ -34,14 +34,14 @@ const iconColors: Record<ToastType, string> = {
   success: 'text-cl-success',
   error: 'text-cl-error',
   warning: 'text-cl-warning',
-  info: 'text-cl-primary',
+  info: 'text-cl-primary-deep',
 };
 
 const borderColors: Record<ToastType, string> = {
-  success: 'border-cl-success/40',
-  error: 'border-cl-error/40',
-  warning: 'border-cl-warning/40',
-  info: 'border-cl-primary/40',
+  success: 'border-cl-success/35',
+  error: 'border-cl-error/35',
+  warning: 'border-cl-warning/35',
+  info: 'border-cl-primary/35',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -51,14 +51,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    setToasts(prev => [...prev, { id, type, message }]);
+    setToasts((prev) => [...prev, { id, type, message }]);
     setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
+      setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
   }, []);
 
   const removeToast = useCallback((id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   return (
@@ -68,12 +68,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
         aria-live="polite"
       >
-        {toasts.map(toast => {
+        {toasts.map((toast) => {
           const Icon = icons[toast.type];
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-[var(--cl-radius-md)] border bg-cl-surface px-3.5 py-2.5 shadow-cl-md ${borderColors[toast.type]}`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-[var(--cl-radius-lg)] border cl-material-elevated px-3.5 py-3 shadow-cl-md ${borderColors[toast.type]}`}
               role="alert"
             >
               <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${iconColors[toast.type]}`} aria-hidden="true" />

@@ -6,8 +6,8 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const paddingStyles = {
   none: '',
-  sm: 'p-3',
-  md: 'p-4',
+  sm: 'p-4',
+  md: 'p-5',
   lg: 'p-6',
 };
 
@@ -32,7 +32,10 @@ export function CardHeader({ className = '', children, ...props }: HTMLAttribute
 
 export function CardTitle({ className = '', children, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={`text-base font-semibold text-cl-text-primary ${className}`} {...props}>
+    <h3
+      className={`text-base font-semibold tracking-[-0.01em] text-cl-text-primary ${className}`}
+      {...props}
+    >
       {children}
     </h3>
   );
