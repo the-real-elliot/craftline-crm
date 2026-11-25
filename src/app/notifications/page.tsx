@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Bell, Check, CheckCheck } from 'lucide-react';
 import { PlatformShell } from '@/components/layout/platform-shell';
+import { PendingInvitationsPanel } from '@/components/workspace/pending-invitations-panel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +14,7 @@ import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
+import { ROUTES } from '@/lib/constants/routes';
 import {
   getUserNotifications,
   markAllNotificationsRead,
@@ -19,8 +22,15 @@ import {
 } from '@/lib/services/notification-service';
 import type { Notification } from '@/lib/types/notification';
 import { formatRelativeTime } from '@/lib/utils/format';
+import { readPendingInviteId, sanitizeInviteParam } from '@/lib/utils/invitations';
 
 function NotificationsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryInvite = sanitizeInviteParam(searchParams.get('invite'));
+  const inviteId = queryInvite ?? readPendingInviteId();
+  const [dismissedInvite, setDismissedInvite] = useState(false);
+
   const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const { addToast } = useToast();
@@ -134,6 +144,17 @@ function NotificationsContent() {
         </div>
       </div>
 
+      <PendingInvitationsPanel
+        highlightedInviteId={dismissedInvite ? null : inviteId}
+        showEmptyState
+        onClearHighlightedInvite={() => {
+          setDismissedInvite(true);
+          if (queryInvite) {
+            router.replace(ROUTES.NOTIFICATIONS);
+          }
+        }}
+      />
+
       <Card padding="lg">
         <CardHeader>
           <CardTitle>Notification History</CardTitle>
@@ -193,7 +214,9 @@ function NotificationsContent() {
 export default function NotificationsPage() {
   return (
     <PlatformShell>
-      <NotificationsContent />
+      <Suspense fallback={<LoadingScreen message="Loading notifications…" />}>
+        <NotificationsContent />
+      </Suspense>
     </PlatformShell>
   );
 }

@@ -13,6 +13,8 @@ export interface WorkspaceMember {
   userId: string;
   workspaceId: string;
   organizationId: string;
+  organizationName?: string;
+  invitationId?: string;
   role: Role;
   displayName: string;
   email: string;
@@ -21,9 +23,36 @@ export interface WorkspaceMember {
   updatedAt: Date;
 }
 
+export type WorkspaceInvitationStatus = 'pending' | 'accepted' | 'declined' | 'expired';
+
+export interface WorkspaceInvitation {
+  id: string;
+  email: string;
+  workspaceId: string;
+  organizationId: string;
+  workspaceName: string;
+  organizationName: string;
+  role: Role;
+  invitedBy: string;
+  invitedByName: string;
+  invitedByEmail: string;
+  status: WorkspaceInvitationStatus;
+  emailDeliveryMode: 'manual_link' | 'queued';
+  createdAt: Date;
+  expiresAt: Date;
+  acceptedAt?: Date | null;
+  acceptedBy?: string | null;
+  declinedAt?: Date | null;
+  declinedBy?: string | null;
+}
+
 export interface InviteMemberInput {
   email: string;
   role: Role;
   workspaceId: string;
   organizationId: string;
+  workspaceName: string;
+  organizationName: string;
+  invitedByName: string;
+  invitedByEmail?: string;
 }

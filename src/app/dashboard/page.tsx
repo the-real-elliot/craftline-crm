@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PlatformShell } from '@/components/layout/platform-shell';
+import { PendingInvitationsPanel } from '@/components/workspace/pending-invitations-panel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,9 +27,19 @@ import { ROUTES } from '@/lib/constants/routes';
 import { getModuleById } from '@/lib/constants/modules';
 import { getWorkspaceActivity, type ActivityLog } from '@/lib/services/activity-service';
 import { formatRelativeTime } from '@/lib/utils/format';
+import {
+  readPendingInviteId,
+  sanitizeInviteParam,
+  savePendingInviteId,
+} from '@/lib/utils/invitations';
 
 function DashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryInvite = sanitizeInviteParam(searchParams.get('invite'));
+  const inviteId = queryInvite ?? readPendingInviteId();
+  const [dismissedInvite, setDismissedInvite] = useState(false);
+
   const { user, profile } = useAuth();
   const {
     currentOrganization,
@@ -41,6 +52,12 @@ function DashboardContent() {
 
   const [activities, setActivities] = useState<ActivityLog[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
+
+  useEffect(() => {
+    if (queryInvite) {
+      savePendingInviteId(queryInvite);
+    }
+  }, [queryInvite]);
 
   const activeModules = useMemo(
     () =>
@@ -110,6 +127,16 @@ function DashboardContent() {
           )}
         </div>
       </div>
+
+      <PendingInvitationsPanel
+        highlightedInviteId={dismissedInvite ? null : inviteId}
+        onClearHighlightedInvite={() => {
+          setDismissedInvite(true);
+          if (queryInvite) {
+            router.replace(ROUTES.DASHBOARD);
+          }
+        }}
+      />
 
       {/* Unified Summary Strip */}
       <Card padding="none" className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-cl-border">
@@ -285,7 +312,9 @@ function DashboardContent() {
 export default function DashboardPage() {
   return (
     <PlatformShell>
-      <DashboardContent />
+      <Suspense fallback={<LoadingScreen message="Loading workspace…" />}>
+        <DashboardContent />
+      </Suspense>
     </PlatformShell>
   );
 }

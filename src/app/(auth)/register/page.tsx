@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, EyeOff, Mail } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
 import { GoogleIcon } from '@/components/auth/google-icon';
 import { useAuthMotion } from '@/components/auth/auth-motion';
@@ -13,10 +13,13 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/feedback/toast';
 import { ROUTES } from '@/lib/constants/routes';
 import { loginWithGoogle, registerWithEmail } from '@/lib/services/auth-service';
+import { appendInviteParam, sanitizeInviteParam, savePendingInviteId } from '@/lib/utils/invitations';
 import { validateDisplayName, validateEmail, validatePassword } from '@/lib/utils/validation';
 
 function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteId = sanitizeInviteParam(searchParams.get('invite'));
   const { addToast } = useToast();
   const scopeRef = useRef<HTMLDivElement>(null);
 
@@ -36,6 +39,12 @@ function RegisterForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (inviteId) {
+      savePendingInviteId(inviteId);
+    }
+  }, [inviteId]);
 
   useAuthMotion(scopeRef, formError);
 
@@ -82,7 +91,7 @@ function RegisterForm() {
       } else {
         addToast('info', 'Account created. You can request a verification email below.');
       }
-      router.replace(ROUTES.VERIFY_EMAIL);
+      router.replace(appendInviteParam(ROUTES.VERIFY_EMAIL, inviteId));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to create account.';
       setFormError(msg);
@@ -98,9 +107,25 @@ function RegisterForm() {
           <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
             Create your Craftline account
           </CardTitle>
-          <CardDescription>Get started with your unified business workspace</CardDescription>
+          <CardDescription>
+            {inviteId
+              ? 'Register with your invited work email to review your workspace invitation'
+              : 'Get started with your unified business workspace'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          {inviteId && (
+            <div
+              className="mb-4 rounded-[var(--cl-radius-md)] border border-cl-primary/35 bg-cl-primary-10/60 px-3 py-2.5 text-xs text-cl-text-primary flex items-start gap-2"
+              role="status"
+            >
+              <Mail className="h-4 w-4 text-cl-primary-deep shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                Use the same email address that received the workspace invitation, then verify your email to join.
+              </span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             {formError && (
               <div
@@ -230,7 +255,10 @@ function RegisterForm() {
 
           <p className="mt-5 text-center text-sm text-cl-text-secondary" data-auth-stagger>
             Already have an account?{' '}
-            <Link href={ROUTES.LOGIN} className="font-medium text-cl-primary-deep hover:underline">
+            <Link
+              href={appendInviteParam(ROUTES.LOGIN, inviteId)}
+              className="font-medium text-cl-primary-deep hover:underline"
+            >
               Sign in
             </Link>
           </p>
@@ -243,7 +271,9 @@ function RegisterForm() {
 export default function RegisterPage() {
   return (
     <GuestGuard>
-      <RegisterForm />
+      <Suspense fallback={null}>
+        <RegisterForm />
+      </Suspense>
     </GuestGuard>
   );
 }

@@ -19,6 +19,7 @@ import { isFirebaseConfigured } from '@/lib/firebase/config';
 import { mapFirebaseUser, type AuthUser, type UserProfile } from '@/lib/types/auth';
 import { ensureUserProfile, getUserProfile, updateUserProfile } from '@/lib/services/user-service';
 import { logoutUser } from '@/lib/services/auth-service';
+import { clearPendingInviteId } from '@/lib/utils/invitations';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -114,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncUserProfile]);
 
   const logout = useCallback(async () => {
+    clearPendingInviteId();
     await logoutUser();
     setUser(null);
     setProfile(null);

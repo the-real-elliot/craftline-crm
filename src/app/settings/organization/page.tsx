@@ -36,7 +36,9 @@ export default function OrganizationSettingsPage() {
   const [newOrgDesc, setNewOrgDesc] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const canEdit = can('org:update');
+  const canEdit = Boolean(
+    currentOrganization && user?.uid && currentOrganization.ownerId === user.uid && can('org:update')
+  );
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -89,6 +91,8 @@ export default function OrganizationSettingsPage() {
         },
         {
           organizationId: org.id,
+          organizationName: org.name,
+          organizationBusinessType: org.businessType,
           name: 'Default Workspace',
           description: '',
         }

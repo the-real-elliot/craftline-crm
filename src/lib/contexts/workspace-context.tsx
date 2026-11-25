@@ -72,10 +72,35 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const wsIds = userMemberships.map((m) => m.workspaceId);
       const orgIds = userMemberships.map((m) => m.organizationId);
 
-      const [loadedWorkspaces, loadedOrgs] = await Promise.all([
+      const [loadedWorkspaces, fetchedOrgs] = await Promise.all([
         getWorkspacesByIds(wsIds),
         getOrganizationsByIds(orgIds),
       ]);
+
+      // Ensure non-owner workspace members still resolve organization display metadata
+      // from their workspace/membership snapshots without weakening org owner rules.
+      const orgMap = new Map<string, Organization>(fetchedOrgs.map((o) => [o.id, o]));
+      for (const ws of loadedWorkspaces) {
+        if (!orgMap.has(ws.organizationId)) {
+          const matchingMember = userMemberships.find(
+            (m) => m.workspaceId === ws.id && m.organizationName
+          );
+          const fallbackName = ws.organizationName || matchingMember?.organizationName || 'Organization';
+          orgMap.set(ws.organizationId, {
+            id: ws.organizationId,
+            name: fallbackName,
+            slug: '',
+            description: '',
+            ownerId: ws.ownerId,
+            businessType: ws.organizationBusinessType || 'Workspace Organization',
+            logoURL: null,
+            memberCount: 1,
+            createdAt: ws.createdAt,
+            updatedAt: ws.updatedAt,
+          });
+        }
+      }
+      const loadedOrgs = Array.from(orgMap.values());
 
       setWorkspaces(loadedWorkspaces);
       setOrganizations(loadedOrgs);

@@ -66,13 +66,49 @@ service cloud.firestore {
       allow delete: if isWorkspaceOwner(workspaceId);
     }
 
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function matchesTokenEmail(email) {
+      return hasVerifiedEmail()
+        && email is string
+        && email == request.auth.token.email.lower();
+    }
+
+    function isValidMemberRole(role) {
+      return role in ['admin', 'manager', 'member', 'viewer'];
+    }
+
+    function canInviteRole(workspaceId, targetRole) {
+      return (isWorkspaceOwner(workspaceId) && isValidMemberRole(targetRole))
+        || (hasWorkspaceRole(workspaceId, ['admin']) && targetRole in ['manager', 'member', 'viewer'])
+        || (hasWorkspaceRole(workspaceId, ['manager']) && targetRole in ['member', 'viewer']);
+    }
+
+    function inviteMetadataUnchanged() {
+      return request.resource.data.email == resource.data.email
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.invitedBy == resource.data.invitedBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && request.resource.data.get('workspaceName', '') == resource.data.get('workspaceName', '')
+        && request.resource.data.get('organizationName', '') == resource.data.get('organizationName', '')
+        && request.resource.data.get('invitedByName', '') == resource.data.get('invitedByName', '')
+        && request.resource.data.get('invitedByEmail', '') == resource.data.get('invitedByEmail', '');
+    }
+
     // 5. Workspace Members (central RBAC document; deterministic ID {workspaceId}_{userId})
     match /workspaceMembers/{memberId} {
       allow read: if isAuthenticated()
         && (resource.data.userId == request.auth.uid || isWorkspaceMember(resource.data.workspaceId));
 
       allow create: if isAuthenticated() && (
-        // Initial workspace creator bootstrapping owner membership in atomic batch
+        // Branch 1: Initial workspace creator bootstrapping owner membership in atomic batch
         (
           memberId == request.resource.data.workspaceId + '_' + request.auth.uid
           && request.resource.data.userId == request.auth.uid
@@ -80,10 +116,35 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/workspaces/$(request.resource.data.workspaceId)).data.ownerId == request.auth.uid
         )
         ||
-        // Admin/Owner adding non-owner members
+        // Branch 2: Workspace Admin/Owner directly adding a lower-hierarchy member
         (
           isWorkspaceAdminOrOwner(request.resource.data.workspaceId)
-          && request.resource.data.role in ['admin', 'manager', 'member', 'viewer']
+          && memberId == request.resource.data.workspaceId + '_' + request.resource.data.userId
+          && isValidMemberRole(request.resource.data.role)
+          && (request.resource.data.role != 'admin' || isWorkspaceOwner(request.resource.data.workspaceId))
+        )
+        ||
+        // Branch 3: Invited user atomically accepting a pending, unexpired invitation for their verified email
+        (
+          memberId == request.resource.data.workspaceId + '_' + request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && !exists(/databases/$(database)/documents/workspaceMembers/$(memberId))
+          && request.resource.data.invitationId is string
+          && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
+          && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == 'pending'
+          && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.expiresAt > request.time
+          && matchesTokenEmail(get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.email)
+          && getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == 'accepted'
+          && getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.acceptedBy == request.auth.uid
+          && request.resource.data.workspaceId == get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.workspaceId
+          && request.resource.data.organizationId == get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.organizationId
+          && request.resource.data.role == get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role
+          && isValidMemberRole(request.resource.data.role)
+          && exists(/databases/$(database)/documents/workspaces/$(request.resource.data.workspaceId))
+          && get(/databases/$(database)/documents/workspaces/$(request.resource.data.workspaceId)).data.organizationId == request.resource.data.organizationId
+          && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId))
+          && request.resource.data.joinedAt == request.time
+          && request.resource.data.updatedAt == request.time
         )
       );
 
@@ -92,7 +153,7 @@ service cloud.firestore {
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
-        && request.resource.data.role in ['admin', 'manager', 'member', 'viewer']
+        && isValidMemberRole(request.resource.data.role)
         && (request.resource.data.role != 'admin' || isWorkspaceOwner(resource.data.workspaceId));
 
       allow delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId)
@@ -100,15 +161,60 @@ service cloud.firestore {
         && resource.data.role != 'owner';
     }
 
-    // 6. Invitations
+    // 6. Invitations (multi-tenant, verified-email scoped, atomic batched acceptance/decline)
     match /invitations/{invitationId} {
       allow read: if isAuthenticated()
         && (isWorkspaceMember(resource.data.workspaceId)
-          || resource.data.email == request.auth.token.email);
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+          || matchesTokenEmail(resource.data.email));
+
+      allow create: if canInviteRole(request.resource.data.workspaceId, request.resource.data.role)
         && request.resource.data.invitedBy == request.auth.uid
-        && request.resource.data.role in ['admin', 'manager', 'member', 'viewer'];
-      allow update, delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId);
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 3
+        && request.resource.data.email.size() <= 320
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.organizationId is string
+        && exists(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId))
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.resource.data.workspaceName is string
+        && request.resource.data.workspaceName.size() >= 1
+        && request.resource.data.organizationName is string
+        && request.resource.data.organizationName.size() >= 1
+        && request.resource.data.invitedByName is string;
+
+      allow update: if matchesTokenEmail(resource.data.email)
+        && resource.data.status == 'pending'
+        && inviteMetadataUnchanged()
+        && (
+          (
+            request.resource.data.status == 'accepted'
+            && resource.data.expiresAt > request.time
+            && !exists(memberPath(resource.data.workspaceId))
+            && existsAfter(memberPath(resource.data.workspaceId))
+            && getAfter(memberPath(resource.data.workspaceId)).data.userId == request.auth.uid
+            && getAfter(memberPath(resource.data.workspaceId)).data.workspaceId == resource.data.workspaceId
+            && getAfter(memberPath(resource.data.workspaceId)).data.organizationId == resource.data.organizationId
+            && getAfter(memberPath(resource.data.workspaceId)).data.role == resource.data.role
+            && getAfter(memberPath(resource.data.workspaceId)).data.invitationId == invitationId
+            && request.resource.data.acceptedBy == request.auth.uid
+            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt', 'acceptedBy'])
+          )
+          ||
+          (
+            request.resource.data.status == 'declined'
+            && request.resource.data.declinedBy == request.auth.uid
+            && request.resource.data.declinedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'declinedAt', 'declinedBy'])
+          )
+        );
+
+      allow delete: if isWorkspaceAdminOrOwner(resource.data.workspaceId);
     }
 
     // 7. Workspace Modules (deterministic ID {workspaceId}_{moduleId})

@@ -195,6 +195,8 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
         },
         {
           organizationId: currentOrganization.id,
+          organizationName: currentOrganization.name,
+          organizationBusinessType: currentOrganization.businessType,
           name: newWsName,
           description: newWsDesc,
         }

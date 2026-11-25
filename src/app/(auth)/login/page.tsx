@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Building2, CheckCircle2, Eye, EyeOff, ShieldCheck, Users } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Building2, CheckCircle2, Eye, EyeOff, Mail, ShieldCheck, Users } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
 import { GoogleIcon } from '@/components/auth/google-icon';
 import { useAuthMotion } from '@/components/auth/auth-motion';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/feedback/toast';
 import { ROUTES } from '@/lib/constants/routes';
 import { loginWithEmail, loginWithGoogle } from '@/lib/services/auth-service';
+import { appendInviteParam, sanitizeInviteParam, savePendingInviteId } from '@/lib/utils/invitations';
 import { validateEmail } from '@/lib/utils/validation';
 
 const WORKSPACE_HIGHLIGHTS = [
@@ -35,6 +37,8 @@ const WORKSPACE_HIGHLIGHTS = [
 function LoginForm() {
   const { addToast } = useToast();
   const scopeRef = useRef<HTMLDivElement>(null);
+  const searchParams = useSearchParams();
+  const inviteId = sanitizeInviteParam(searchParams.get('invite'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +48,12 @@ function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (inviteId) {
+      savePendingInviteId(inviteId);
+    }
+  }, [inviteId]);
 
   useAuthMotion(scopeRef, formError);
 
@@ -151,9 +161,25 @@ function LoginForm() {
             <CardTitle className="text-xl tracking-[-0.015em] leading-[1.2]">
               Sign in to Craftline
             </CardTitle>
-            <CardDescription>Enter your credentials to access your workspace</CardDescription>
+            <CardDescription>
+              {inviteId
+                ? 'Sign in with your invited email address to review and join the workspace'
+                : 'Enter your credentials to access your workspace'}
+            </CardDescription>
           </CardHeader>
           <CardContent>
+            {inviteId && (
+              <div
+                className="mb-4 rounded-[var(--cl-radius-md)] border border-cl-primary/35 bg-cl-primary-10/60 px-3 py-2.5 text-xs text-cl-text-primary flex items-start gap-2"
+                role="status"
+              >
+                <Mail className="h-4 w-4 text-cl-primary-deep shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Workspace invitation detected. Sign in or create an account matching the invited email to review it.
+                </span>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {formError && (
                 <div
@@ -246,7 +272,10 @@ function LoginForm() {
 
             <p className="mt-5 text-center text-sm text-cl-text-secondary" data-auth-stagger>
               New to Craftline?{' '}
-              <Link href={ROUTES.REGISTER} className="font-medium text-cl-primary-deep hover:underline">
+              <Link
+                href={appendInviteParam(ROUTES.REGISTER, inviteId)}
+                className="font-medium text-cl-primary-deep hover:underline"
+              >
                 Create an account
               </Link>
             </p>
@@ -260,7 +289,9 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <GuestGuard>
-      <LoginForm />
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
     </GuestGuard>
   );
 }

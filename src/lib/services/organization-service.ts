@@ -85,7 +85,16 @@ export async function getOrganizationsByIds(orgIds: string[]): Promise<Organizat
   const uniqueIds = Array.from(new Set(orgIds.filter(Boolean)));
   if (uniqueIds.length === 0) return [];
 
-  const results = await Promise.all(uniqueIds.map((id) => getOrganizationById(id)));
+  const results = await Promise.all(
+    uniqueIds.map(async (id) => {
+      try {
+        return await getOrganizationById(id);
+      } catch {
+        // Non-owner workspace members rely on workspace-level organization metadata snapshots
+        return null;
+      }
+    })
+  );
   return results.filter((org): org is Organization => org !== null);
 }
 

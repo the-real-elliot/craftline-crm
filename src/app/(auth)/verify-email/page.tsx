@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { MailCheck, RefreshCw, LogOut } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { useAuthMotion } from '@/components/auth/auth-motion';
@@ -11,26 +11,43 @@ import { useAuth } from '@/lib/hooks/use-auth';
 import { useToast } from '@/components/feedback/toast';
 import { ROUTES } from '@/lib/constants/routes';
 import { resendVerificationEmail } from '@/lib/services/auth-service';
+import {
+  appendInviteParam,
+  clearPendingInviteId,
+  readPendingInviteId,
+  sanitizeInviteParam,
+  savePendingInviteId,
+} from '@/lib/utils/invitations';
 
 function VerifyEmailContent() {
   const { user, profile, refreshUserAndProfile, logout } = useAuth();
   const { addToast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryInvite = sanitizeInviteParam(searchParams.get('invite'));
+  const inviteId = queryInvite ?? readPendingInviteId();
+
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
   const scopeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (queryInvite) {
+      savePendingInviteId(queryInvite);
+    }
+  }, [queryInvite]);
 
   useAuthMotion(scopeRef, null);
 
   useEffect(() => {
     if (user?.emailVerified) {
       if (profile && !profile.onboardingComplete) {
-        router.replace(ROUTES.ONBOARDING);
+        router.replace(appendInviteParam(ROUTES.ONBOARDING, inviteId));
       } else {
-        router.replace(ROUTES.DASHBOARD);
+        router.replace(appendInviteParam(ROUTES.DASHBOARD, inviteId));
       }
     }
-  }, [user?.emailVerified, profile, router]);
+  }, [user?.emailVerified, profile, router, inviteId]);
 
   async function handleCheckStatus() {
     setChecking(true);
@@ -57,6 +74,7 @@ function VerifyEmailContent() {
   }
 
   async function handleSignOut() {
+    clearPendingInviteId();
     await logout();
     router.replace(ROUTES.LOGIN);
   }
@@ -73,8 +91,10 @@ function VerifyEmailContent() {
           </CardTitle>
           <CardDescription>
             We sent a verification link to{' '}
-            <span className="font-medium text-cl-text-primary">{user?.email}</span>.
-            Verify your email to continue setting up your workspace
+            <span className="font-medium text-cl-text-primary">{user?.email}</span>.{' '}
+            {inviteId
+              ? 'Verify your email so we can load and let you accept your workspace invitation.'
+              : 'Verify your email to continue setting up your workspace'}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -122,7 +142,9 @@ function VerifyEmailContent() {
 export default function VerifyEmailPage() {
   return (
     <AuthGuard>
-      <VerifyEmailContent />
+      <Suspense fallback={null}>
+        <VerifyEmailContent />
+      </Suspense>
     </AuthGuard>
   );
 }

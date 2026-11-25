@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,6 +13,8 @@ import {
   Users,
 } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
+import { PendingInvitationsPanel } from '@/components/workspace/pending-invitations-panel';
+import { LoadingScreen } from '@/components/feedback/loading-screen';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -35,6 +37,12 @@ import { updateUserPreferences, updateUserProfile } from '@/lib/services/user-se
 import { logActivity } from '@/lib/services/activity-service';
 import { ThemedBackground } from '@/components/ui/themed-background';
 import {
+  appendInviteParam,
+  readPendingInviteId,
+  sanitizeInviteParam,
+  savePendingInviteId,
+} from '@/lib/utils/invitations';
+import {
   validateDisplayName,
   validateOrganizationName,
   validateWorkspaceName,
@@ -56,6 +64,10 @@ function OnboardingWizard() {
   const { theme, setTheme } = useTheme();
   const { addToast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryInvite = sanitizeInviteParam(searchParams.get('invite'));
+  const inviteId = queryInvite ?? readPendingInviteId();
+  const [dismissedInvite, setDismissedInvite] = useState(false);
 
   const [step, setStep] = useState<number>(() => {
     const saved = profile?.onboardingStep ?? 1;
@@ -81,10 +93,16 @@ function OnboardingWizard() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (profile?.onboardingComplete) {
-      router.replace(ROUTES.DASHBOARD);
+    if (queryInvite) {
+      savePendingInviteId(queryInvite);
     }
-  }, [profile?.onboardingComplete, router]);
+  }, [queryInvite]);
+
+  useEffect(() => {
+    if (profile?.onboardingComplete) {
+      router.replace(appendInviteParam(ROUTES.DASHBOARD, dismissedInvite ? null : inviteId));
+    }
+  }, [profile?.onboardingComplete, router, inviteId, dismissedInvite]);
 
   async function persistStep(nextStep: number) {
     setStep(nextStep);
@@ -175,6 +193,8 @@ function OnboardingWizard() {
         },
         {
           organizationId: org.id,
+          organizationName: org.name,
+          organizationBusinessType: org.businessType,
           name: workspaceName,
           description: workspaceDescription,
         }
@@ -241,6 +261,19 @@ function OnboardingWizard() {
       <main className="relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden">
         <ThemedBackground variant="horizon" opacityClass="opacity-25" />
         <div className="relative z-10 w-full max-w-xl flex flex-col gap-5">
+          <PendingInvitationsPanel
+            highlightedInviteId={dismissedInvite ? null : inviteId}
+            onClearHighlightedInvite={() => {
+              setDismissedInvite(true);
+              if (queryInvite) {
+                router.replace(ROUTES.ONBOARDING);
+              }
+            }}
+            onAccepted={async () => {
+              router.replace(ROUTES.DASHBOARD);
+            }}
+          />
+
           {/* Progress indicator */}
           <nav aria-label="Onboarding progress" className="grid grid-cols-5 gap-2">
             {STEP_LABELS.map((label, idx) => {
@@ -506,7 +539,9 @@ function OnboardingWizard() {
 export default function OnboardingPage() {
   return (
     <AuthGuard requireVerified>
-      <OnboardingWizard />
+      <Suspense fallback={<LoadingScreen message="Loading onboarding…" />}>
+        <OnboardingWizard />
+      </Suspense>
     </AuthGuard>
   );
 }

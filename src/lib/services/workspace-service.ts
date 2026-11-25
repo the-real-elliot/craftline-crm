@@ -26,6 +26,9 @@ function mapWorkspace(id: string, data: Record<string, unknown>): Workspace {
   return {
     id,
     organizationId: String(data.organizationId ?? ''),
+    organizationName: typeof data.organizationName === 'string' ? data.organizationName : undefined,
+    organizationBusinessType:
+      typeof data.organizationBusinessType === 'string' ? data.organizationBusinessType : undefined,
     name: String(data.name ?? ''),
     slug: String(data.slug ?? ''),
     description: String(data.description ?? ''),
@@ -52,6 +55,8 @@ export async function createWorkspace(
 
   batch.set(wsRef, {
     organizationId: input.organizationId,
+    ...(input.organizationName ? { organizationName: input.organizationName.trim() } : {}),
+    ...(input.organizationBusinessType ? { organizationBusinessType: input.organizationBusinessType } : {}),
     name: input.name.trim(),
     slug,
     description: input.description.trim(),
@@ -68,6 +73,7 @@ export async function createWorkspace(
     userId: owner.uid,
     workspaceId: wsRef.id,
     organizationId: input.organizationId,
+    ...(input.organizationName ? { organizationName: input.organizationName.trim() } : {}),
     role: ownerRole,
     displayName: owner.displayName,
     email: owner.email,
