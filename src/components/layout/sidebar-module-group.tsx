@@ -67,6 +67,44 @@ export function SidebarModuleGroup({
   pathname,
   onNavigate,
 }: SidebarModuleGroupProps) {
+  const Icon = ICON_MAP[module.icon] ?? Blocks;
+  const isModuleRoute = module.baseHref ? pathname.startsWith(module.baseHref) : false;
+  const showDropdown = module.id !== 'crm' && Boolean(module.navItems && module.navItems.length > 1);
+
+  if (!showDropdown) {
+    return (
+      <Link
+        href={module.baseHref ?? ROUTES.MODULES}
+        onClick={onNavigate}
+        aria-current={isModuleRoute ? 'page' : undefined}
+        className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors w-full ${
+          isModuleRoute
+            ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
+            : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
+        }`}
+      >
+        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="truncate">{module.name}</span>
+      </Link>
+    );
+  }
+
+  return (
+    <ExpandableModuleGroup
+      module={module}
+      workspaceId={workspaceId}
+      pathname={pathname}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
+function ExpandableModuleGroup({
+  module,
+  workspaceId,
+  pathname,
+  onNavigate,
+}: SidebarModuleGroupProps) {
   const panelId = useId();
 
   const navItems = module.navItems ?? [
@@ -78,14 +116,14 @@ export function SidebarModuleGroup({
   const [expanded, setExpanded] = useState<boolean>(() => {
     const stored = readStoredExpanded(storageKey);
     if (stored !== null) return stored;
-    return hasActiveChild || module.id === 'crm';
+    return hasActiveChild;
   });
 
   useEffect(() => {
     const stored = readStoredExpanded(storageKey);
-    const next = stored !== null ? stored : hasActiveChild || module.id === 'crm';
+    const next = stored !== null ? stored : hasActiveChild;
     Promise.resolve().then(() => setExpanded(next));
-  }, [storageKey, hasActiveChild, module.id]);
+  }, [storageKey, hasActiveChild]);
 
   useEffect(() => {
     if (hasActiveChild) {
