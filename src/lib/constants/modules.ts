@@ -51,12 +51,15 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'website-studio',
     name: 'Website Studio',
-    description: 'Visual website builder with templates and custom domains.',
+    description:
+      'Visual website builder with freeform & responsive canvas, sections, templates, components, and multi-page HTML/CSS export.',
     icon: 'Layout',
-    status: 'coming_soon',
+    status: 'available',
     category: 'Marketing',
     dependencies: [],
     requiredRole: 'admin',
+    baseHref: ROUTES.WEBSTUDIO.ROOT,
+    navItems: [{ label: 'WebStudio Editor', href: ROUTES.WEBSTUDIO.ROOT }],
   },
   {
     id: 'web-analytics',

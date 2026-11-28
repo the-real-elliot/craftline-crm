@@ -30,6 +30,10 @@ rules_version = '2';
 //     - crmPipelines/{workspaceId}: Admin-configured pipeline stages (2..12 stages).
 //     - crmSettings/{workspaceId}: Admin-configured currency, SLA hours, custom catalogs.
 // 11. organizationMembers/{organizationId}_{userId}: Org-level RBAC directory records.
+// 12. WebStudio Module Collections (workspace-isolated, org-verified, website-studio module-gated):
+//     - webstudioProjects/{projectId}: Website project metadata & serialized JSON snapshot.
+//     - webstudioVersions/{versionId}: Immutable version snapshots for a WebStudio project.
+//     - webstudioAssets/{assetId}: Media/font/SVG asset metadata & inline/URL/IDB payload.
 // ===============================================================
 
 service cloud.firestore {
@@ -1048,6 +1052,143 @@ service cloud.firestore {
 
       allow delete: if isOrgOwner(resource.data.organizationId)
         && resource.data.userId != request.auth.uid;
+    }
+
+    // 12. WebStudio Module Collections (workspace-isolated, org-verified, website-studio module-gated)
+    function isWebStudioActive(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_website-studio'))
+        && get(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_website-studio')).data.isActive == true;
+    }
+
+    function canReadWebStudio(workspaceId) {
+      return isWorkspaceMember(workspaceId) && isWebStudioActive(workspaceId);
+    }
+
+    function canWriteWebStudio(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWebStudioActive(workspaceId);
+    }
+
+    function canDeleteWebStudio(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWebStudioActive(workspaceId);
+    }
+
+    function immutableWebStudioAuditFields() {
+      return request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function isValidWebStudioProject(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'name', 'description', 'templateId',
+          'pageCount', 'snapshotJson', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'name', 'description', 'templateId',
+          'pageCount', 'snapshotJson', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.name, 2, 120)
+        && isBoundedString(data.description, 2000)
+        && isNullableBoundedString(data.templateId, 120)
+        && data.pageCount is int
+        && data.pageCount >= 1
+        && data.pageCount <= 50
+        && isNonEmptyString(data.snapshotJson, 2, 900000)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebStudioVersion(data) {
+      return data.keys().hasAll([
+          'projectId', 'workspaceId', 'organizationId', 'label',
+          'summary', 'snapshotJson', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'workspaceId', 'organizationId', 'label',
+          'summary', 'snapshotJson', 'createdBy', 'createdAt'
+        ])
+        && isNonEmptyString(data.projectId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.label, 1, 120)
+        && isBoundedString(data.summary, 300)
+        && isNonEmptyString(data.snapshotJson, 2, 900000)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWebStudioAsset(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'projectId', 'name', 'kind',
+          'mimeType', 'urlOrData', 'width', 'height', 'sizeBytes',
+          'altText', 'tags', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'projectId', 'name', 'kind',
+          'mimeType', 'urlOrData', 'width', 'height', 'sizeBytes',
+          'altText', 'tags', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNullableBoundedString(data.projectId, 128)
+        && isNonEmptyString(data.name, 1, 140)
+        && data.kind in ['image', 'svg', 'video', 'font']
+        && isNonEmptyString(data.mimeType, 1, 120)
+        && isNonEmptyString(data.urlOrData, 1, 480000)
+        && isNullableNonNegativeNumber(data.width)
+        && isNullableNonNegativeNumber(data.height)
+        && isNonNegativeNumber(data.sizeBytes)
+        && isBoundedString(data.altText, 300)
+        && isValidCompactStringList(data.tags, 10, 1, 64)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /webstudioProjects/{projectId} {
+      allow read: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canWriteWebStudio(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioProject(request.resource.data);
+      allow update: if canWriteWebStudio(resource.data.workspaceId)
+        && immutableWebStudioAuditFields()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioProject(request.resource.data);
+      allow delete: if canDeleteWebStudio(resource.data.workspaceId);
+    }
+
+    match /webstudioVersions/{versionId} {
+      allow read: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canWriteWebStudio(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidWebStudioVersion(request.resource.data);
+      allow update: if false;
+      allow delete: if canDeleteWebStudio(resource.data.workspaceId);
+    }
+
+    match /webstudioAssets/{assetId} {
+      allow read: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canWriteWebStudio(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidWebStudioAsset(request.resource.data);
+      allow update: if canWriteWebStudio(resource.data.workspaceId)
+        && immutableWebStudioAuditFields()
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.mimeType == resource.data.mimeType
+        && isValidWebStudioAsset(request.resource.data);
+      allow delete: if canDeleteWebStudio(resource.data.workspaceId)
+        || (canWriteWebStudio(resource.data.workspaceId) && resource.data.createdBy == request.auth.uid);
     }
 
     // Deny everything else by default

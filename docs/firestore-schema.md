@@ -33,6 +33,14 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 | `crmActivities` | `{activityId}` | Append-only timeline event feed (`organizationId`, `workspaceId`, `activityType`, `entityType`, `entityId`, `entityName`, `subject`, `details`, `actorId`, `actorName`, `occurredAt`, `createdAt`). |
 | `crmSettings` | `{workspaceId}` | Workspace CRM customization (`currency`, `fiscalYearStartMonth`, `defaultDealCloseDays`, `autoScoreLeads`, `slaHours`, `customLeadSources[]`, `customIndustries[]`, `customTicketCategories[]`, `customTags[]`, `updatedBy`, `updatedAt`). |
 
+## WebStudio Collections (Phase 1 — Visual Website Builder, Isolated in `/webstudio`)
+
+| Collection | Document ID | Key Fields & Relationships |
+| :--- | :--- | :--- |
+| `webstudioProjects` | `{projectId}` | `organizationId`, `workspaceId`, `name`, `description`, `templateId`, `pageCount` (1..50), `snapshotJson` (multi-page nodes, reusable components, designSystem, globalSettings up to 900 KB), `createdBy`, `updatedBy`, `createdAt`, `updatedAt`. |
+| `webstudioVersions` | `{versionId}` | Immutable milestone snapshots (`projectId`, `workspaceId`, `organizationId`, `label`, `summary`, `snapshotJson`, `createdBy`, `createdAt`). |
+| `webstudioAssets` | `{assetId}` | `organizationId`, `workspaceId`, `projectId` (nullable), `name`, `kind` (`image`/`svg`/`video`/`font`), `mimeType`, `urlOrData` (inline compressed Data URL, sanitized SVG URL, external URL, or `idb://<blobId>` local blob ref), `width`, `height`, `sizeBytes`, `altText`, `tags[]`, `createdBy`, `createdAt`, `updatedAt`. |
+
 ## Composite Indexes (`firestore.indexes.json`)
 
 1. `notifications`: `(userId ASC, workspaceId ASC, createdAt DESC)` and `(userId ASC, type ASC, createdAt DESC)`
@@ -47,3 +55,6 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 10. `crmTickets`: `(workspaceId ASC, updatedAt DESC)`
 11. `crmInteractions`: `(workspaceId ASC, occurredAt DESC)` and `(workspaceId ASC, entityType ASC, entityId ASC, occurredAt DESC)`
 12. `crmActivities`: `(workspaceId ASC, occurredAt DESC)`
+13. `webstudioProjects`: `(workspaceId ASC, updatedAt DESC)`
+14. `webstudioVersions`: `(workspaceId ASC, projectId ASC, createdAt DESC)`
+15. `webstudioAssets`: `(workspaceId ASC, updatedAt DESC)`

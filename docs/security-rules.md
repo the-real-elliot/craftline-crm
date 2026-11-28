@@ -19,6 +19,10 @@ Craftline enforces database-level multi-tenant isolation, RBAC permissions, modu
    - `crmInteractions` & `crmActivities`: Append-only timeline records (`allow update: if false;`).
    - `crmTickets`: Immutable `ticketNumber` after creation.
 8. **Payload Bounds**: Allowlists exact keys (`keys().hasAll` / `keys().hasOnly`), caps string sizes (`maxLen`), array lengths (`tags <= 20`, `attendees <= 30`, `stages <= 12`), and validates URLs (`https?://`), dates (`YYYY-MM-DD`), and SLA ranges.
+9. **WebStudio Module Gating & Spark Storage Safety**:
+   - All `webstudioProjects`, `webstudioVersions`, and `webstudioAssets` reads/writes require `workspaceModules/{workspaceId}_website-studio` with `isActive == true`.
+   - Write access grants `owner`, `admin`, `manager`, and `member` edit capabilities (`canWriteWebStudio`), while project/version deletion is restricted to `owner`, `admin`, and `manager` (`canDeleteWebStudio`); creators can also delete their own assets.
+   - `webstudioVersions` snapshots are strictly immutable after creation (`allow update: if false;`), and all `snapshotJson` payloads are bounded to `900,000` characters (`urlOrData` to `480,000` chars) to remain strictly compatible with Firebase Spark Plan Firestore limits.
 
 ## Validating & Deploying Rules
 

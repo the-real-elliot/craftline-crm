@@ -69,13 +69,15 @@ describe('Input Validation Utilities', () => {
 });
 
 describe('Module Registry', () => {
-  it('contains all 8 initial modules with CRM available', () => {
+  it('contains all 8 initial modules with CRM and Website Studio available', () => {
     assert.equal(MODULE_REGISTRY.length, 8);
     const crm = getModuleById('crm');
+    const studio = getModuleById('website-studio');
     assert.ok(crm);
+    assert.ok(studio);
     assert.equal(crm.status, 'available');
-    const available = getAvailableModules();
-    assert.equal(available.length, 1);
-    assert.equal(available[0].id, 'crm');
+    assert.equal(studio.status, 'available');
+    const available = getAvailableModules().map((m) => m.id).sort();
+    assert.deepEqual(available, ['crm', 'website-studio']);
   });
 });

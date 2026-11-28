@@ -40,6 +40,8 @@ export function ModuleEcosystem() {
   const [filter, setFilter] = useState<EcosystemFilter>('all');
 
   const crmModule = MODULE_REGISTRY.find((m) => m.id === 'crm');
+  const availableCount = MODULE_REGISTRY.filter((m) => m.status === 'available').length;
+  const plannedCount = MODULE_REGISTRY.length - availableCount;
   const filteredModules = useMemo(() => {
     if (filter === 'all') return MODULE_REGISTRY;
     return MODULE_REGISTRY.filter((m) => m.status === filter);
@@ -167,9 +169,9 @@ export function ModuleEcosystem() {
             >
               {(
                 [
-                  { id: 'all', label: 'All (8)' },
-                  { id: 'available', label: 'Available (1)' },
-                  { id: 'coming_soon', label: 'Planned (7)' },
+                  { id: 'all', label: `All (${MODULE_REGISTRY.length})` },
+                  { id: 'available', label: `Available (${availableCount})` },
+                  { id: 'coming_soon', label: `Planned (${plannedCount})` },
                 ] as const
               ).map((seg) => (
                 <button

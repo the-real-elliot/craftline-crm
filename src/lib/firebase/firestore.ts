@@ -28,6 +28,9 @@ export const COLLECTIONS = {
   CRM_TICKETS: 'crmTickets',
   CRM_PIPELINES: 'crmPipelines',
   CRM_SETTINGS: 'crmSettings',
+  WEBSTUDIO_PROJECTS: 'webstudioProjects',
+  WEBSTUDIO_VERSIONS: 'webstudioVersions',
+  WEBSTUDIO_ASSETS: 'webstudioAssets',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

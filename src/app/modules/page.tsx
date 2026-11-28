@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  ArrowRight,
   BarChart3,
   Blocks,
   CheckCircle2,
@@ -336,15 +338,32 @@ function ModulesContent() {
                       Coming soon
                     </Button>
                   ) : isActive ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!can('modules:deactivate') || isBusy}
-                      loading={isBusy}
-                      onClick={() => setConfirmDeactivate(mod)}
-                    >
-                      Deactivate
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      {mod.baseHref && (
+                        <Link
+                          href={mod.baseHref}
+                          target={mod.id === 'crm' ? '_blank' : undefined}
+                          rel={mod.id === 'crm' ? 'noopener noreferrer' : undefined}
+                        >
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            icon={<ArrowRight className="h-3.5 w-3.5" />}
+                          >
+                            Open
+                          </Button>
+                        </Link>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!can('modules:deactivate') || isBusy}
+                        loading={isBusy}
+                        onClick={() => setConfirmDeactivate(mod)}
+                      >
+                        Deactivate
+                      </Button>
+                    </div>
                   ) : (
                     <Button
                       variant="primary"

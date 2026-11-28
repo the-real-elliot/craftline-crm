@@ -8,6 +8,9 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   MODULES: '/modules',
   NOTIFICATIONS: '/notifications',
+  WEBSTUDIO: {
+    ROOT: '/webstudio',
+  },
   CRM: {
     ROOT: '/crm',
     CONTACTS: '/crm/contacts',

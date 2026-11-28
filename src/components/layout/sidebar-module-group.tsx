@@ -69,7 +69,10 @@ export function SidebarModuleGroup({
 }: SidebarModuleGroupProps) {
   const Icon = ICON_MAP[module.icon] ?? Blocks;
   const isModuleRoute = module.baseHref ? pathname.startsWith(module.baseHref) : false;
-  const showDropdown = module.id !== 'crm' && Boolean(module.navItems && module.navItems.length > 1);
+  const showDropdown =
+    module.id !== 'crm' &&
+    module.id !== 'website-studio' &&
+    Boolean(module.navItems && module.navItems.length > 1);
 
   if (!showDropdown) {
     return (
