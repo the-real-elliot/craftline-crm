@@ -9,6 +9,7 @@ import {
   Globe,
   Layout,
   Package,
+  ReceiptText,
   Search,
   Server,
   Users,
@@ -40,6 +41,7 @@ gsap.registerPlugin(useGSAP);
 const ICON_MAP: Record<string, typeof Users> = {
   Users,
   Package,
+  ReceiptText,
   Globe,
   Layout,
   BarChart3,

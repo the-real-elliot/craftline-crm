@@ -10,6 +10,7 @@ import {
   Globe,
   Layout,
   Package,
+  ReceiptText,
   Server,
   Users,
   Webhook,
@@ -20,6 +21,7 @@ import { ROUTES } from '@/lib/constants/routes';
 const ICON_MAP: Record<string, typeof Users> = {
   Users,
   Package,
+  ReceiptText,
   Globe,
   Layout,
   BarChart3,

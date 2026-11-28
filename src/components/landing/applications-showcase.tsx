@@ -37,18 +37,35 @@ const APP_TILE_CONFIG: Record<string, AppTileConfig> = {
   },
   erp: {
     variant: 'light',
-    competitors: ['SAP', 'NetSuite'],
+    competitors: ['QuickBooks', 'Xero'],
     icon: (
       <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" aria-hidden="true">
-        <path d="M24 8L30.5 11.7V19.2L24 23L17.5 19.2V11.7L24 8Z" fill="#2563EB" />
-        <path d="M24 8L30.5 11.7L24 15.5L17.5 11.7L24 8Z" fill="#60A5FA" />
-        <path d="M24 15.5L30.5 11.7V19.2L24 23V15.5Z" fill="#1D4ED8" />
-        <path d="M16 22.5L22.5 26.2V33.7L16 37.5L9.5 33.7V26.2L16 22.5Z" fill="#2563EB" />
-        <path d="M16 22.5L22.5 26.2L16 30L9.5 26.2L16 22.5Z" fill="#60A5FA" />
-        <path d="M16 30L22.5 26.2V33.7L16 37.5V30Z" fill="#1D4ED8" />
-        <path d="M32 22.5L38.5 26.2V33.7L32 37.5L25.5 33.7V26.2L32 22.5Z" fill="#2563EB" />
-        <path d="M32 22.5L38.5 26.2L32 30L25.5 26.2L32 22.5Z" fill="#60A5FA" />
-        <path d="M32 30L38.5 26.2V33.7L32 37.5V30Z" fill="#1D4ED8" />
+        <path
+          d="M20.8 37.5H14.5C12.291 37.5 10.5 35.709 10.5 33.5V13.5C10.5 11.291 12.291 9.5 14.5 9.5H27.5C29.709 9.5 31.5 11.291 31.5 13.5V19.6"
+          stroke="#2563EB"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M15.8 15.8H22.2M15.8 21.3H25.5M15.8 26.8H20.5"
+          stroke="#2563EB"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <ellipse cx="31" cy="26" rx="6.5" ry="2.2" fill="#2563EB" />
+        <path
+          d="M24.5 27.3C24.5 28.5 27.4 29.5 31 29.5C34.6 29.5 37.5 28.5 37.5 27.3V29.2C37.5 30.4 34.6 31.4 31 31.4C27.4 31.4 24.5 30.4 24.5 29.2Z"
+          fill="#1D4ED8"
+        />
+        <path
+          d="M24.5 30.5C24.5 31.7 27.4 32.7 31 32.7C34.6 32.7 37.5 31.7 37.5 30.5V32.4C37.5 33.6 34.6 34.6 31 34.6C27.4 34.6 24.5 33.6 24.5 32.4Z"
+          fill="#1D4ED8"
+        />
+        <path
+          d="M24.5 33.7C24.5 34.9 27.4 35.9 31 35.9C34.6 35.9 37.5 34.9 37.5 33.7V35.6C37.5 36.8 34.6 37.8 31 37.8C27.4 37.8 24.5 36.8 24.5 35.6Z"
+          fill="#1D4ED8"
+        />
       </svg>
     ),
   },
@@ -383,10 +400,10 @@ export function ApplicationsShowcase() {
           </div>
 
           <div
-            className="cl-annotation-label cl-handwritten absolute left-[300px] top-[6px] text-[22px] font-semibold -rotate-1"
+            className="cl-annotation-label cl-handwritten absolute left-[295px] top-[6px] text-[22px] font-semibold -rotate-1"
             style={{ '--label-delay': '140ms' } as React.CSSProperties}
           >
-            SAP, NetSuite
+            QuickBooks, Xero
           </div>
 
           <div
@@ -483,7 +500,11 @@ export function ApplicationsShowcase() {
                       </div>
                     </div>
 
-                    <span className="mt-4 text-sm sm:text-[15px] font-semibold tracking-[-0.01em] text-[#050315] whitespace-nowrap group-hover:text-[#1d63ff] transition-colors">
+                    <span
+                      className={`mt-4 text-sm sm:text-[15px] font-semibold tracking-[-0.01em] text-[#050315] group-hover:text-[#1d63ff] transition-colors ${
+                        mod.id === 'erp' ? 'max-w-[132px] leading-[1.25]' : 'whitespace-nowrap'
+                      }`}
+                    >
                       {mod.name}
                     </span>
                   </Link>

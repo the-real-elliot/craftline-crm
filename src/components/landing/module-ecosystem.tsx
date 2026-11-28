@@ -9,6 +9,7 @@ import {
   Globe,
   Layout,
   Package,
+  ReceiptText,
   Server,
   Users,
   Webhook,
@@ -25,6 +26,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const ICON_MAP: Record<string, typeof Users> = {
   Users,
   Package,
+  ReceiptText,
   Globe,
   Layout,
   BarChart3,
