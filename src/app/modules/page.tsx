@@ -18,6 +18,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { PlatformShell } from '@/components/layout/platform-shell';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
+import { TiltCard } from '@/components/ui/tilt-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -215,23 +216,22 @@ function ModulesContent() {
           <div
             role="group"
             aria-label="Filter modules by status"
-            className="inline-flex items-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/70 p-0.5"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#e3e8ee] shadow-[0_1px_1px_rgba(14,17,22,0.04),0_12px_24px_-16px_rgba(14,17,22,0.14)] max-w-full overflow-x-auto shrink-0"
           >
             {(
               [
                 { id: 'all', label: 'All' },
                 { id: 'active', label: 'Active' },
-                { id: 'available', label: 'Available' },
               ] as const
             ).map((seg) => (
               <button
                 key={seg.id}
                 type="button"
                 onClick={() => setStatusFilter(seg.id)}
-                className={`h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                className={`inline-flex items-center justify-center h-7 px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(137,207,240,0.45)] cursor-pointer ${
                   statusFilter === seg.id
-                    ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm'
-                    : 'text-cl-text-secondary hover:text-cl-text-primary'
+                    ? 'bg-[#89CFF0] text-[#050315] shadow-[0_1px_1px_rgba(14,17,22,0.05),0_6px_14px_-6px_rgba(137,207,240,0.75)]'
+                    : 'text-[#5b6472] hover:text-[#050315]'
                 }`}
               >
                 {seg.label}
@@ -278,12 +278,12 @@ function ModulesContent() {
             const isBusy = busyModuleId === mod.id;
 
             return (
-              <Card
-                key={mod.id}
-                padding="md"
-                data-module-card
-                data-module-id={mod.id}
-                className={`h-full flex flex-col justify-between gap-5 transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-cl-md ${
+              <TiltCard key={mod.id} max={8} className="h-full">
+                <Card
+                  padding="md"
+                  data-module-card
+                  data-module-id={mod.id}
+                  className={`h-full flex flex-col justify-between gap-5 transition-[box-shadow,border-color] duration-150 ease-out hover:shadow-cl-md ${
                   isActive ? 'border-cl-primary/50' : ''
                 }`}
               >
@@ -358,6 +358,7 @@ function ModulesContent() {
                   )}
                 </div>
               </Card>
+              </TiltCard>
             );
           })}
         </div>

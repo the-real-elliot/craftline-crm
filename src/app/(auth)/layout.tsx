@@ -8,7 +8,6 @@ import { useGSAP } from '@gsap/react';
 import { ROUTES } from '@/lib/constants/routes';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { ThemedBackground } from '@/components/ui/themed-background';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 gsap.registerPlugin(useGSAP);
 
@@ -53,11 +52,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     >
       <ThemedBackground variant="architectural" />
 
-      <div className="sticky top-3 z-20 px-4 sm:px-6 w-full" data-auth-layout="header">
-        <header className="max-w-6xl mx-auto h-14 rounded-2xl cl-liquid-glass px-3.5 sm:px-5 flex items-center justify-between gap-3">
+      <div className="sticky top-4 z-20 px-4 sm:px-6 w-full" data-auth-layout="header">
+        <header className="max-w-5xl mx-auto h-14 rounded-full bg-gradient-to-b from-white/55 to-[#dedcff]/25 backdrop-blur-md backdrop-saturate-[180%] border border-[#2f27ce]/12 shadow-[inset_2px_2px_5px_-2px_rgba(255,255,255,0.7),inset_-2px_-2px_5px_2px_rgba(255,255,255,0.5),inset_0_-2px_0_rgba(255,255,255,0.3),0_10px_30px_rgba(0,0,0,0.06)] px-4 sm:px-5 flex items-center justify-between gap-3">
           <Link
             href={ROUTES.HOME}
-            className="flex items-center gap-2.5 font-semibold text-cl-text-primary shrink-0 rounded-lg py-1"
+            className="flex items-center gap-2.5 font-semibold text-[#050315] shrink-0 rounded-full py-1 px-1.5"
           >
             <BrandLogo className="h-7 w-7" />
             <span className="tracking-[-0.015em] text-sm sm:text-base">Craftline</span>
@@ -66,11 +65,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
               href={ROUTES.HOME}
-              className="text-xs sm:text-sm font-medium text-cl-text-secondary hover:text-cl-text-primary transition-colors px-2 py-1 rounded-lg whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium text-[#050315]/75 hover:text-[#2f27ce] hover:bg-white/45 hover:shadow-[inset_2px_2px_5px_-2px_rgba(255,255,255,0.6),inset_-2px_-1px_5px_0_rgba(255,255,255,0.5)] active:scale-[0.98] transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] whitespace-nowrap"
             >
               Overview
             </Link>
-            <ThemeToggle />
           </div>
         </header>
       </div>

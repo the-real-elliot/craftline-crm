@@ -75,6 +75,8 @@ export function SidebarModuleGroup({
     return (
       <Link
         href={module.baseHref ?? ROUTES.MODULES}
+        target={module.id === 'crm' ? '_blank' : undefined}
+        rel={module.id === 'crm' ? 'noopener noreferrer' : undefined}
         onClick={onNavigate}
         aria-current={isModuleRoute ? 'page' : undefined}
         className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors w-full ${

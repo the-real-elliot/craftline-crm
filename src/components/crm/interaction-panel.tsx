@@ -7,12 +7,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { WordLoader } from '@/components/ui/word-loader';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
 import type { CrmEntityType, CrmInteraction, CrmInteractionType } from '@/lib/types/crm';
 import { deleteInteraction, recordInteraction } from '@/lib/services/crm-interactions-service';
+import { recordCrmActivity } from '@/lib/services/crm-activities-service';
 import { validateInteractionInput } from '@/lib/utils/crm-validation';
 import { formatDateTime, formatRelativeTime } from '@/lib/utils/format';
 
@@ -109,6 +111,21 @@ export function InteractionPanel({
         createdBy: user.uid,
       });
       onRecorded(created);
+      void recordCrmActivity({
+        organizationId: currentOrganization.id,
+        workspaceId: currentWorkspace.id,
+        activityType:
+          type === 'call' || type === 'email' || type === 'meeting' ? type : 'note',
+        entityType,
+        entityId,
+        entityName,
+        subject: summary.trim(),
+        details: details.trim(),
+        actorId: user.uid,
+        actorName: memberLookup?.[user.uid] ?? user.displayName ?? user.email ?? 'Member',
+      }).catch(() => {
+        // Non-fatal CRM activity mirror
+      });
       setSummary('');
       setDetails('');
       addToast('success', 'Interaction logged.');
@@ -196,7 +213,9 @@ export function InteractionPanel({
       )}
 
       {loading && scopedInteractions.length === 0 ? (
-        <p className="text-xs text-cl-text-secondary py-2">Loading timeline…</p>
+        <div className="py-4 flex justify-center">
+          <WordLoader size="sm" />
+        </div>
       ) : entityInteractions.length === 0 ? (
         <p className="text-xs text-cl-text-secondary py-2">
           {scopedInteractions.length === 0

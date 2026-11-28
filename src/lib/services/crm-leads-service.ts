@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   orderBy,
   query,
   serverTimestamp,
@@ -17,6 +18,7 @@ import {
   deriveDealStatus,
   type CrmLead,
   type CrmLeadHistoryEntry,
+  type CrmLeadRating,
   type CrmLeadStatus,
   type CrmSource,
   type DealStage,
@@ -42,9 +44,16 @@ function mapLead(id: string, data: Record<string, unknown>): CrmLead {
     jobTitle: String(data.jobTitle ?? ''),
     source: (data.source as CrmSource) || 'other',
     status: (data.status as CrmLeadStatus) || 'new',
+    rating:
+      data.rating === 'hot' || data.rating === 'warm' || data.rating === 'cold'
+        ? data.rating
+        : undefined,
+    estimatedValue: typeof data.estimatedValue === 'number' ? data.estimatedValue : undefined,
     assignedTo: typeof data.assignedTo === 'string' ? data.assignedTo : null,
     notes: String(data.notes ?? ''),
     convertedContactId: typeof data.convertedContactId === 'string' ? data.convertedContactId : null,
+    convertedAccountId: typeof data.convertedAccountId === 'string' ? data.convertedAccountId : null,
+    convertedDealId: typeof data.convertedDealId === 'string' ? data.convertedDealId : null,
     convertedAt: data.convertedAt ? toDate(data.convertedAt) : null,
     history: Array.isArray(data.history) ? (data.history as CrmLeadHistoryEntry[]) : [],
     createdBy: String(data.createdBy ?? ''),
@@ -75,12 +84,16 @@ async function assertNoDuplicateLeadEmail(
   }
 }
 
-export async function getWorkspaceLeads(workspaceId: string): Promise<CrmLead[]> {
+export async function getWorkspaceLeads(
+  workspaceId: string,
+  maxItems: number = 250
+): Promise<CrmLead[]> {
   const db = requireFirebaseDb();
   const q = query(
     collection(db, COLLECTIONS.CRM_LEADS),
     where('workspaceId', '==', workspaceId),
-    orderBy('updatedAt', 'desc')
+    orderBy('updatedAt', 'desc'),
+    limit(maxItems)
   );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => mapLead(d.id, d.data()));
@@ -97,6 +110,8 @@ export async function createLead(params: {
   jobTitle?: string;
   source?: CrmSource;
   status?: CrmLeadStatus;
+  rating?: CrmLeadRating;
+  estimatedValue?: number;
   assignedTo?: string | null;
   notes?: string;
 }): Promise<CrmLead> {
@@ -120,9 +135,13 @@ export async function createLead(params: {
     jobTitle: (params.jobTitle ?? '').trim(),
     source: params.source ?? 'inbound',
     status: params.status ?? 'new',
+    rating: params.rating ?? 'warm',
+    estimatedValue: typeof params.estimatedValue === 'number' ? params.estimatedValue : 0,
     assignedTo: params.assignedTo ?? null,
     notes: (params.notes ?? '').trim(),
     convertedContactId: null,
+    convertedAccountId: null,
+    convertedDealId: null,
     convertedAt: null,
     history: initialHistory,
     createdBy: params.createdBy,
@@ -141,9 +160,13 @@ export async function createLead(params: {
     jobTitle: (params.jobTitle ?? '').trim(),
     source: params.source ?? 'inbound',
     status: params.status ?? 'new',
+    rating: params.rating ?? 'warm',
+    estimatedValue: typeof params.estimatedValue === 'number' ? params.estimatedValue : 0,
     assignedTo: params.assignedTo ?? null,
     notes: (params.notes ?? '').trim(),
     convertedContactId: null,
+    convertedAccountId: null,
+    convertedDealId: null,
     convertedAt: null,
     history: initialHistory,
     createdBy: params.createdBy,
@@ -158,7 +181,17 @@ export async function updateLead(
   updates: Partial<
     Pick<
       CrmLead,
-      'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'source' | 'status' | 'assignedTo' | 'notes'
+      | 'fullName'
+      | 'email'
+      | 'phone'
+      | 'company'
+      | 'jobTitle'
+      | 'source'
+      | 'status'
+      | 'rating'
+      | 'estimatedValue'
+      | 'assignedTo'
+      | 'notes'
     >
   >
 ): Promise<CrmLeadHistoryEntry[]> {
@@ -205,21 +238,51 @@ export async function updateLead(
   return nextHistory;
 }
 
+export async function bulkUpdateLeadStatus(
+  leads: CrmLead[],
+  actorId: string,
+  nextStatus: Exclude<CrmLeadStatus, 'converted'>
+): Promise<void> {
+  const eligible = leads.filter((l) => l.status !== 'converted' && l.status !== nextStatus);
+  if (eligible.length === 0) return;
+
+  const db = requireFirebaseDb();
+  const batch = writeBatch(db);
+  const nowIso = new Date().toISOString();
+
+  for (const lead of eligible) {
+    batch.update(doc(db, COLLECTIONS.CRM_LEADS, lead.id), {
+      status: nextStatus,
+      history: [
+        ...lead.history,
+        { action: `Bulk status update: ${lead.status} to ${nextStatus}`, by: actorId, at: nowIso },
+      ],
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
+}
+
 export interface ConvertLeadResult {
   contactId: string;
+  accountId?: string;
+  accountName?: string;
   dealId?: string;
   reusedExistingContact: boolean;
+  reusedExistingAccount: boolean;
   history: CrmLeadHistoryEntry[];
 }
 
 /**
- * Converts a qualified lead into a CRM contact (and optional opening deal)
- * inside a single atomic Firestore batch without creating duplicate contacts.
+ * Converts a qualified lead into a CRM contact (plus optional Account & opening Deal)
+ * inside a single atomic Firestore batch without creating duplicate contacts or accounts.
  */
 export async function convertLeadToContact(
   lead: CrmLead,
   actorId: string,
   options?: {
+    createAccount?: boolean;
+    accountName?: string;
     deal?: {
       title: string;
       value: number;
@@ -246,6 +309,58 @@ export async function convertLeadToContact(
     )
   );
 
+  let accountId: string | undefined;
+  let accountName: string | undefined;
+  let reusedExistingAccount = false;
+
+  const candidateAccountName = (options?.accountName ?? lead.company ?? '').trim();
+  const shouldLinkAccount = options?.createAccount !== false && candidateAccountName.length >= 2;
+
+  if (shouldLinkAccount) {
+    const existingAccountsSnap = await getDocs(
+      query(
+        collection(db, COLLECTIONS.CRM_ACCOUNTS),
+        where('workspaceId', '==', lead.workspaceId),
+        limit(250)
+      )
+    );
+    const matchedAccount = existingAccountsSnap.docs.find(
+      (d) =>
+        String(d.data().name ?? '').trim().toLowerCase() === candidateAccountName.toLowerCase()
+    );
+    if (matchedAccount) {
+      accountId = matchedAccount.id;
+      accountName = String(matchedAccount.data().name ?? candidateAccountName);
+      reusedExistingAccount = true;
+    } else {
+      const accountRef = doc(collection(db, COLLECTIONS.CRM_ACCOUNTS));
+      accountId = accountRef.id;
+      accountName = candidateAccountName;
+      batch.set(accountRef, {
+        organizationId: lead.organizationId,
+        workspaceId: lead.workspaceId,
+        name: candidateAccountName,
+        industry: '',
+        website: '',
+        phone: lead.phone,
+        email: '',
+        billingAddress: '',
+        city: '',
+        country: '',
+        employeeCount: null,
+        annualRevenue: null,
+        accountTier: 'smb',
+        status: options?.deal ? 'prospect' : 'customer',
+        assignedTo: lead.assignedTo ?? actorId,
+        tags: ['converted-lead'],
+        description: `Account created from qualified lead ${lead.fullName}.`,
+        createdBy: actorId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
   let contactId: string;
   let reusedExistingContact = false;
 
@@ -254,14 +369,12 @@ export async function convertLeadToContact(
     contactId = existingDoc.id;
     reusedExistingContact = true;
     const existingData = existingDoc.data();
-    // Ensure reused contact becomes active and preserves traceability to this lead
-    if (existingData.status !== 'active' || !existingData.originLeadId) {
-      batch.update(existingDoc.ref, {
-        status: 'active',
-        originLeadId: existingData.originLeadId || lead.id,
-        updatedAt: serverTimestamp(),
-      });
-    }
+    batch.update(existingDoc.ref, {
+      status: 'active',
+      originLeadId: existingData.originLeadId || lead.id,
+      ...(accountId && !existingData.accountId ? { accountId, accountName: accountName ?? '' } : {}),
+      updatedAt: serverTimestamp(),
+    });
   } else {
     const contactRef = doc(collection(db, COLLECTIONS.CRM_CONTACTS));
     contactId = contactRef.id;
@@ -271,7 +384,11 @@ export async function convertLeadToContact(
       fullName: lead.fullName,
       email: normalizedEmail,
       phone: lead.phone,
-      company: lead.company,
+      company: accountName ?? lead.company,
+      accountId: accountId ?? null,
+      accountName: accountName ?? '',
+      department: '',
+      linkedinUrl: '',
       jobTitle: lead.jobTitle,
       source: lead.source,
       tags: ['converted-lead'],
@@ -297,7 +414,12 @@ export async function convertLeadToContact(
       value: options.deal.value,
       stage: initialStage,
       status: deriveDealStatus(initialStage),
+      dealType: 'new_business',
+      nextStep: 'Schedule discovery / proposal review',
+      leadSource: lead.source,
       expectedCloseDate: options.deal.expectedCloseDate ?? '',
+      accountId: accountId ?? null,
+      accountName: accountName ?? '',
       contactId,
       contactName: lead.fullName,
       assignedTo: lead.assignedTo ?? actorId,
@@ -321,9 +443,13 @@ export async function convertLeadToContact(
   const nextHistory: CrmLeadHistoryEntry[] = [
     ...lead.history,
     {
-      action: dealId
-        ? `Converted to contact (${contactId}) and deal (${dealId})`
-        : `Converted to contact (${contactId})`,
+      action: [
+        `Converted to contact (${contactId})`,
+        accountId ? `account (${accountId})` : null,
+        dealId ? `deal (${dealId})` : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
       by: actorId,
       at: new Date().toISOString(),
     },
@@ -332,13 +458,23 @@ export async function convertLeadToContact(
   batch.update(doc(db, COLLECTIONS.CRM_LEADS, lead.id), {
     status: 'converted',
     convertedContactId: contactId,
+    convertedAccountId: accountId ?? null,
+    convertedDealId: dealId ?? null,
     convertedAt: serverTimestamp(),
     history: nextHistory,
     updatedAt: serverTimestamp(),
   });
 
   await batch.commit();
-  return { contactId, dealId, reusedExistingContact, history: nextHistory };
+  return {
+    contactId,
+    accountId,
+    accountName,
+    dealId,
+    reusedExistingContact,
+    reusedExistingAccount,
+    history: nextHistory,
+  };
 }
 
 export async function deleteLead(leadId: string): Promise<void> {

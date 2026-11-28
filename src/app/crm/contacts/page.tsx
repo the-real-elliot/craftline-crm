@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Briefcase, CheckSquare, Download, Edit2, Eye, Plus, Trash2, Users } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Briefcase, Building2, CheckSquare, Edit2, Eye, LifeBuoy, Plus, Trash2, Users } from 'lucide-react';
 import { CrmModuleGuard } from '@/components/crm/crm-module-guard';
 import { CrmSubnav } from '@/components/crm/crm-subnav';
+import { useCrmData } from '@/components/crm/crm-data-context';
+import { CrmColumnPicker, useColumnVisibility } from '@/components/crm/crm-column-picker';
 import { InteractionPanel } from '@/components/crm/interaction-panel';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { DocumentsButton } from '@/components/ui/documents-button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Sheet } from '@/components/ui/sheet';
@@ -21,29 +25,26 @@ import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
+import { ROUTES } from '@/lib/constants/routes';
 import {
   CRM_SOURCES,
+  formatCrmCurrency,
   getTodayYmd,
   isTaskOverdue,
   type CrmContact,
   type CrmContactStatus,
-  type CrmDeal,
   type CrmInteraction,
   type CrmSource,
-  type CrmTask,
   type CrmTaskPriority,
 } from '@/lib/types/crm';
-import type { WorkspaceMember } from '@/lib/types/member';
 import {
   bulkUpdateContactStatus,
   createContact,
   deleteContact,
-  getWorkspaceContacts,
   updateContact,
 } from '@/lib/services/crm-contacts-service';
-import { createDeal, getWorkspaceDeals } from '@/lib/services/crm-deals-service';
-import { createTask, getWorkspaceTasks } from '@/lib/services/crm-tasks-service';
-import { getWorkspaceMembers } from '@/lib/services/member-service';
+import { createDeal } from '@/lib/services/crm-deals-service';
+import { createTask } from '@/lib/services/crm-tasks-service';
 import { getEntityInteractions } from '@/lib/services/crm-interactions-service';
 import { logActivity } from '@/lib/services/activity-service';
 import {
@@ -56,40 +57,53 @@ import { formatDate } from '@/lib/utils/format';
 
 const PAGE_SIZE = 10;
 
-function formatCurrency(val: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(val);
-}
+const CONTACT_COLUMNS = [
+  { id: 'name', label: 'Name', alwaysVisible: true },
+  { id: 'company', label: 'Account / Company' },
+  { id: 'contact', label: 'Email & Phone' },
+  { id: 'source', label: 'Source & Tags' },
+  { id: 'status', label: 'Status' },
+  { id: 'owner', label: 'Owner' },
+];
 
 function ContactsInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { currentWorkspace, currentOrganization } = useWorkspace();
   const { can } = usePermissions();
   const { addToast } = useToast();
+  const {
+    accounts,
+    contacts,
+    deals,
+    tasks,
+    tickets,
+    members,
+    crmSettings,
+    loading,
+    error,
+    refreshCrmData,
+    setContacts,
+    setDeals,
+    setTasks,
+  } = useCrmData();
 
-  const [contacts, setContacts] = useState<CrmContact[]>([]);
-  const [deals, setDeals] = useState<CrmDeal[]>([]);
-  const [tasks, setTasks] = useState<CrmTask[]>([]);
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const fmtCurrency = (v: number) => formatCrmCurrency(v, crmSettings.currency);
+  const { visibleColumns, toggleColumn, isVisible } = useColumnVisibility(
+    'craftline-crm-contacts-cols-v1',
+    CONTACT_COLUMNS,
+    ['name', 'company', 'contact', 'status']
+  );
+
   const [interactionFetch, setInteractionFetch] = useState<{
     targetId: string | null;
     items: CrmInteraction[];
   }>({ targetId: null, items: [] });
-  const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{ key: string | null; error: string | null }>({
-    key: null,
-    error: null,
-  });
-
-  const expectedKey = currentWorkspace?.id ? `${currentWorkspace.id}:${reloadKey}` : null;
-  const loading = Boolean(expectedKey) && fetchState.key !== expectedKey;
-  const loadError = fetchState.key === expectedKey ? fetchState.error : null;
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [accountFilter, setAccountFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'updatedAt' | 'fullName' | 'company'>('updatedAt');
   const [page, setPage] = useState(1);
 
@@ -98,15 +112,19 @@ function ContactsInner() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CrmContact | null>(null);
-  const [detailContactId, setDetailContactId] = useState<string | null>(null);
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [dismissedQpId, setDismissedQpId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CrmContact | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [company, setCompany] = useState('');
+  const [department, setDepartment] = useState('');
   const [jobTitle, setJobTitle] = useState('');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
   const [source, setSource] = useState<CrmSource>('website');
   const [tagsInput, setTagsInput] = useState('');
   const [status, setStatus] = useState<CrmContactStatus>('active');
@@ -114,7 +132,7 @@ function ContactsInner() {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Quick Deal & Task modals from Contact 360 drawer
+  // Quick Deal & Task modals from Contact 360° drawer
   const [quickDealFor, setQuickDealFor] = useState<CrmContact | null>(null);
   const [quickDealTitle, setQuickDealTitle] = useState('');
   const [quickDealValue, setQuickDealValue] = useState('0');
@@ -127,48 +145,34 @@ function ContactsInner() {
   const [quickTaskPriority, setQuickTaskPriority] = useState<CrmTaskPriority>('medium');
   const [savingQuickTask, setSavingQuickTask] = useState(false);
 
+  const qpId = searchParams.get('id');
+  const qpNew = searchParams.get('new');
+
+  const detailContactId = useMemo(
+    () =>
+      selectedContactId ??
+      (qpId && dismissedQpId !== qpId && contacts.some((c) => c.id === qpId) ? qpId : null),
+    [selectedContactId, qpId, dismissedQpId, contacts]
+  );
+
+  function setDetailContactId(id: string | null) {
+    setSelectedContactId(id);
+    if (id === null && qpId) {
+      setDismissedQpId(qpId);
+    }
+  }
+
   useEffect(() => {
-    if (!currentWorkspace?.id || !expectedKey) return;
-    let mounted = true;
-    const wsId = currentWorkspace.id;
-    const key = expectedKey;
-
-    Promise.all([
-      getWorkspaceContacts(wsId),
-      getWorkspaceDeals(wsId).catch(() => []),
-      getWorkspaceTasks(wsId).catch(() => []),
-      getWorkspaceMembers(wsId).catch(() => []),
-    ])
-      .then(([c, d, t, m]) => {
-        if (!mounted) return;
-        setContacts(c);
-        setDeals(d);
-        setTasks(t);
-        setMembers(m);
-        setDetailContactId(null);
-        setDeleteTarget(null);
-        setSelectedIds([]);
-        setPage(1);
-        setFetchState({ key, error: null });
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setFetchState({
-          key,
-          error: err instanceof Error ? err.message : 'Unable to load workspace contacts.',
-        });
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [currentWorkspace?.id, expectedKey]);
+    if (qpNew === '1' && can('records:create')) {
+      openCreate();
+      router.replace(ROUTES.CRM.CONTACTS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qpNew]);
 
   const memberLookup = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const m of members) {
-      map[m.userId] = m.displayName || m.email;
-    }
+    for (const m of members) map[m.userId] = m.displayName || m.email;
     return map;
   }, [members]);
 
@@ -209,20 +213,24 @@ function ContactsInner() {
     return contacts
       .filter((c) => {
         const matchStatus = statusFilter === 'all' || c.status === statusFilter;
+        const matchAccount =
+          accountFilter === 'all' ||
+          (accountFilter === 'none' ? !c.accountId : c.accountId === accountFilter);
         const matchQuery =
           !q ||
           c.fullName.toLowerCase().includes(q) ||
           c.email.toLowerCase().includes(q) ||
           c.company.toLowerCase().includes(q) ||
+          (c.accountName ?? '').toLowerCase().includes(q) ||
           c.tags.some((t) => t.toLowerCase().includes(q));
-        return matchStatus && matchQuery;
+        return matchStatus && matchAccount && matchQuery;
       })
       .sort((a, b) => {
         if (sortBy === 'fullName') return a.fullName.localeCompare(b.fullName);
-        if (sortBy === 'company') return a.company.localeCompare(b.company);
+        if (sortBy === 'company') return (a.accountName || a.company).localeCompare(b.accountName || b.company);
         return b.updatedAt.getTime() - a.updatedAt.getTime();
       });
-  }, [contacts, search, statusFilter, sortBy]);
+  }, [contacts, search, statusFilter, accountFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -241,31 +249,24 @@ function ContactsInner() {
     [tasks, detailContact]
   );
 
+  const linkedTickets = useMemo(
+    () => (detailContact ? tickets.filter((t) => t.contactId === detailContact.id) : []),
+    [tickets, detailContact]
+  );
+
   const allPageSelected =
     paginated.length > 0 && paginated.every((c) => selectedIds.includes(c.id));
-
-  function togglePageSelection() {
-    if (allPageSelected) {
-      const pageSet = new Set(paginated.map((c) => c.id));
-      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...paginated.map((c) => c.id)])));
-    }
-  }
-
-  function toggleOneSelection(contactId: string) {
-    setSelectedIds((prev) =>
-      prev.includes(contactId) ? prev.filter((id) => id !== contactId) : [...prev, contactId]
-    );
-  }
 
   function openCreate() {
     setEditing(null);
     setFullName('');
     setEmail('');
     setPhone('');
+    setAccountId('');
     setCompany('');
+    setDepartment('');
     setJobTitle('');
+    setLinkedinUrl('');
     setSource('website');
     setTagsInput('');
     setStatus('active');
@@ -279,8 +280,11 @@ function ContactsInner() {
     setFullName(c.fullName);
     setEmail(c.email);
     setPhone(c.phone);
+    setAccountId(c.accountId ?? '');
     setCompany(c.company);
+    setDepartment(c.department ?? '');
     setJobTitle(c.jobTitle);
+    setLinkedinUrl(c.linkedinUrl ?? '');
     setSource(c.source);
     setTagsInput(c.tags.join(', '));
     setStatus(c.status);
@@ -293,7 +297,7 @@ function ContactsInner() {
     e.preventDefault();
     if (!user || !currentWorkspace || !currentOrganization) return;
 
-    const check = validateContactInput({ fullName, email, phone });
+    const check = validateContactInput({ fullName, email, phone, linkedinUrl });
     if (!check.valid) {
       addToast('error', check.error ?? 'Invalid contact details.');
       return;
@@ -303,6 +307,10 @@ function ContactsInner() {
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
+
+    const linkedAcc = accounts.find((a) => a.id === accountId);
+    const resolvedAccountName = linkedAcc?.name ?? '';
+    const resolvedCompany = resolvedAccountName || company.trim();
 
     setSaving(true);
     try {
@@ -314,7 +322,11 @@ function ContactsInner() {
             fullName: trimmedName,
             email,
             phone: phone.trim(),
-            company: company.trim(),
+            company: resolvedCompany,
+            accountId: accountId || null,
+            accountName: resolvedAccountName,
+            department: department.trim(),
+            linkedinUrl: linkedinUrl.trim(),
             jobTitle: jobTitle.trim(),
             source,
             tags,
@@ -335,7 +347,7 @@ function ContactsInner() {
           entityType: 'crmContact',
           entityId: editing.id,
           metadata: { fullName: trimmedName },
-        });
+        }).catch(() => {});
         setContacts((prev) =>
           prev.map((c) =>
             c.id === editing.id
@@ -344,7 +356,11 @@ function ContactsInner() {
                   fullName: trimmedName,
                   email: email.trim().toLowerCase(),
                   phone: phone.trim(),
-                  company: company.trim(),
+                  company: resolvedCompany,
+                  accountId: accountId || null,
+                  accountName: resolvedAccountName,
+                  department: department.trim(),
+                  linkedinUrl: linkedinUrl.trim(),
                   jobTitle: jobTitle.trim(),
                   source,
                   tags,
@@ -370,7 +386,11 @@ function ContactsInner() {
           fullName,
           email,
           phone,
-          company,
+          company: resolvedCompany,
+          accountId: accountId || null,
+          accountName: resolvedAccountName,
+          department,
+          linkedinUrl,
           jobTitle,
           source,
           tags,
@@ -386,7 +406,7 @@ function ContactsInner() {
           entityType: 'crmContact',
           entityId: created.id,
           metadata: { fullName: created.fullName },
-        });
+        }).catch(() => {});
         setContacts((prev) => [created, ...prev]);
         addToast('success', 'Contact created.');
       }
@@ -415,7 +435,7 @@ function ContactsInner() {
         entityType: 'crmContact',
         entityId: selectedIds[0],
         metadata: { count: selectedIds.length, status: nextStatus },
-      });
+      }).catch(() => {});
       addToast('success', `Updated ${selectedIds.length} contacts to ${nextStatus}.`);
       setSelectedIds([]);
     } catch (err) {
@@ -438,7 +458,7 @@ function ContactsInner() {
         entityType: 'crmContact',
         entityId: deleteTarget.id,
         metadata: { fullName: deleteTarget.fullName },
-      });
+      }).catch(() => {});
       const deletedId = deleteTarget.id;
       setContacts((prev) => prev.filter((c) => c.id !== deletedId));
       setDeals((prev) =>
@@ -483,19 +503,12 @@ function ContactsInner() {
         value: numericValue,
         stage: 'qualified',
         expectedCloseDate: quickDealCloseDate,
+        accountId: quickDealFor.accountId ?? null,
+        accountName: quickDealFor.accountName || quickDealFor.company,
         contactId: quickDealFor.id,
         contactName: quickDealFor.fullName,
         assignedTo: quickDealFor.assignedTo,
         notes: '',
-      });
-      await logActivity({
-        userId: user.uid,
-        workspaceId: currentWorkspace.id,
-        organizationId: currentOrganization.id,
-        action: 'crm.deal.created',
-        entityType: 'crmDeal',
-        entityId: created.id,
-        metadata: { title: created.title, contactId: quickDealFor.id },
       });
       setDeals((prev) => [created, ...prev]);
       setQuickDealFor(null);
@@ -527,16 +540,8 @@ function ContactsInner() {
         priority: quickTaskPriority,
         dueDate: quickTaskDueDate,
         assignedTo: quickTaskFor.assignedTo,
+        accountId: quickTaskFor.accountId ?? null,
         contactId: quickTaskFor.id,
-      });
-      await logActivity({
-        userId: user.uid,
-        workspaceId: currentWorkspace.id,
-        organizationId: currentOrganization.id,
-        action: 'crm.task.created',
-        entityType: 'crmTask',
-        entityId: created.id,
-        metadata: { title: created.title, contactId: quickTaskFor.id },
       });
       setTasks((prev) => [...prev, created].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
       setQuickTaskFor(null);
@@ -551,12 +556,13 @@ function ContactsInner() {
   function handleExportCsv() {
     downloadCsvFile(
       'craftline-contacts.csv',
-      ['Full Name', 'Email', 'Phone', 'Company', 'Job Title', 'Source', 'Status', 'Tags', 'Assignee'],
+      ['Full Name', 'Email', 'Phone', 'Account / Company', 'Department', 'Job Title', 'Source', 'Status', 'Tags', 'Assignee'],
       filtered.map((c) => [
         c.fullName,
         c.email,
         c.phone,
-        c.company,
+        c.accountName || c.company,
+        c.department ?? '',
         c.jobTitle,
         c.source,
         c.status,
@@ -570,14 +576,14 @@ function ContactsInner() {
     return <LoadingScreen message="Loading contacts…" />;
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <div className="flex flex-col gap-6">
         <CrmSubnav />
         <ErrorState
           title="Unable to load contacts"
-          message={loadError}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          message={error}
+          onRetry={() => void refreshCrmData(true)}
         />
       </div>
     );
@@ -592,16 +598,14 @@ function ContactsInner() {
             Customer and stakeholder directory ({contacts.length} total).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <CrmColumnPicker
+            options={CONTACT_COLUMNS}
+            visibleColumns={visibleColumns}
+            onToggle={toggleColumn}
+          />
           {filtered.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Download className="h-4 w-4" />}
-              onClick={handleExportCsv}
-            >
-              Export CSV
-            </Button>
+            <DocumentsButton onClick={handleExportCsv}>Export CSV</DocumentsButton>
           )}
           {can('records:create') && (
             <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
@@ -613,11 +617,10 @@ function ContactsInner() {
 
       <CrmSubnav />
 
-      {/* Search & Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
         <div className="sm:col-span-2">
           <Input
-            placeholder="Search name, email, company, tag…"
+            placeholder="Search name, email, account, tag…"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -639,44 +642,41 @@ function ContactsInner() {
           ]}
         />
         <Select
+          value={accountFilter}
+          onChange={(e) => {
+            setAccountFilter(e.target.value);
+            setPage(1);
+          }}
+          options={[
+            { value: 'all', label: 'All accounts' },
+            { value: 'none', label: 'No linked account' },
+            ...accounts.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
+        <Select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'updatedAt' | 'fullName' | 'company')}
           options={[
             { value: 'updatedAt', label: 'Sort: Recently updated' },
             { value: 'fullName', label: 'Sort: Name (A–Z)' },
-            { value: 'company', label: 'Sort: Company' },
+            { value: 'company', label: 'Sort: Account' },
           ]}
         />
       </div>
 
       {selectedIds.length > 0 && can('records:update') && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[var(--cl-radius-md)] border border-cl-primary/40 bg-cl-primary-soft/60 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[var(--cl-radius-md)] border border-cl-primary/40 bg-cl-primary-10 text-sm">
           <span className="font-medium text-cl-text-primary">
             {selectedIds.length} contact{selectedIds.length === 1 ? '' : 's'} selected
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              loading={bulkSaving}
-              onClick={() => handleBulkStatus('active')}
-            >
+            <Button variant="outline" size="sm" loading={bulkSaving} onClick={() => void handleBulkStatus('active')}>
               Mark Active
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              loading={bulkSaving}
-              onClick={() => handleBulkStatus('inactive')}
-            >
+            <Button variant="outline" size="sm" loading={bulkSaving} onClick={() => void handleBulkStatus('inactive')}>
               Mark Inactive
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              loading={bulkSaving}
-              onClick={() => handleBulkStatus('archived')}
-            >
+            <Button variant="outline" size="sm" loading={bulkSaving} onClick={() => void handleBulkStatus('archived')}>
               Archive
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
@@ -699,23 +699,34 @@ function ContactsInner() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface/95 backdrop-blur-xs">
+                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface">
                   <tr>
                     {can('records:update') && (
                       <th className="pl-4 pr-2 py-3 w-8">
                         <input
                           type="checkbox"
                           checked={allPageSelected}
-                          onChange={togglePageSelection}
+                          onChange={() => {
+                            if (allPageSelected) {
+                              const s = new Set(paginated.map((c) => c.id));
+                              setSelectedIds((prev) => prev.filter((id) => !s.has(id)));
+                            } else {
+                              setSelectedIds((prev) =>
+                                Array.from(new Set([...prev, ...paginated.map((c) => c.id)]))
+                              );
+                            }
+                          }}
                           aria-label="Select all contacts on page"
                           className="h-4 w-4 rounded border-cl-border accent-cl-primary"
                         />
                       </th>
                     )}
                     <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Company</th>
-                    <th className="px-4 py-3 font-medium">Email / Phone</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
+                    {isVisible('company') && <th className="px-4 py-3 font-medium">Account / Company</th>}
+                    {isVisible('contact') && <th className="px-4 py-3 font-medium">Email / Phone</th>}
+                    {isVisible('source') && <th className="px-4 py-3 font-medium">Source & Tags</th>}
+                    {isVisible('status') && <th className="px-4 py-3 font-medium">Status</th>}
+                    {isVisible('owner') && <th className="px-4 py-3 font-medium">Owner</th>}
                     <th className="px-4 py-3 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
@@ -729,38 +740,85 @@ function ContactsInner() {
                             <input
                               type="checkbox"
                               checked={selectedIds.includes(c.id)}
-                              onChange={() => toggleOneSelection(c.id)}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                                )
+                              }
                               aria-label={`Select ${c.fullName}`}
                               className="h-4 w-4 rounded border-cl-border accent-cl-primary"
                             />
                           </td>
                         )}
                         <td className="px-4 py-3">
-                          <p className="font-medium text-cl-text-primary">{c.fullName}</p>
+                          <button
+                            type="button"
+                            onClick={() => setDetailContactId(c.id)}
+                            className="text-left group cursor-pointer"
+                          >
+                            <p className="font-medium text-cl-text-primary group-hover:text-cl-primary-deep">
+                              {c.fullName}
+                            </p>
+                          </button>
                           <p className="text-xs text-cl-text-secondary">
                             {c.jobTitle || '—'}
                             {assigneeName ? ` · ${assigneeName}` : ''}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-cl-text-primary">{c.company || '—'}</td>
-                        <td className="px-4 py-3">
-                          <p className="text-cl-text-primary">{c.email || '—'}</p>
-                          <p className="text-xs text-cl-text-secondary">{c.phone || '—'}</p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge
-                            variant={
-                              c.status === 'active'
-                                ? 'success'
-                                : c.status === 'inactive'
-                                  ? 'warning'
-                                  : 'default'
-                            }
-                            className="capitalize"
-                          >
-                            {c.status}
-                          </Badge>
-                        </td>
+                        {isVisible('company') && (
+                          <td className="px-4 py-3">
+                            {c.accountId ? (
+                              <Link
+                                href={`${ROUTES.CRM.ACCOUNTS}?id=${c.accountId}`}
+                                className="inline-flex items-center gap-1 text-cl-primary-deep hover:underline font-medium"
+                              >
+                                <Building2 className="h-3.5 w-3.5" />
+                                {c.accountName || c.company}
+                              </Link>
+                            ) : (
+                              <span className="text-cl-text-primary">{c.company || '—'}</span>
+                            )}
+                          </td>
+                        )}
+                        {isVisible('contact') && (
+                          <td className="px-4 py-3">
+                            <p className="text-cl-text-primary">{c.email || '—'}</p>
+                            <p className="text-xs text-cl-text-secondary">{c.phone || '—'}</p>
+                          </td>
+                        )}
+                        {isVisible('source') && (
+                          <td className="px-4 py-3">
+                            <p className="text-xs text-cl-text-secondary capitalize">{c.source}</p>
+                            {c.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {c.tags.slice(0, 2).map((t) => (
+                                  <Badge key={t} variant="default">{t}</Badge>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        )}
+                        {isVisible('status') && (
+                          <td className="px-4 py-3">
+                            <Badge
+                              variant={
+                                c.status === 'active'
+                                  ? 'success'
+                                  : c.status === 'inactive'
+                                    ? 'warning'
+                                    : 'default'
+                              }
+                              className="capitalize"
+                            >
+                              {c.status}
+                            </Badge>
+                          </td>
+                        )}
+                        {isVisible('owner') && (
+                          <td className="px-4 py-3 text-xs text-cl-text-secondary">
+                            {assigneeName ?? 'Unassigned'}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1">
                             <Button
@@ -829,10 +887,10 @@ function ContactsInner() {
         </div>
       )}
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Contact Dialog */}
       <Dialog
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => !saving && setFormOpen(false)}
         title={editing ? 'Edit contact' : 'New contact'}
         maxWidth="lg"
       >
@@ -841,8 +899,24 @@ function ContactsInner() {
             <Input label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
             <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Input label="Company" value={company} onChange={(e) => setCompany(e.target.value)} />
+            <Select
+              label="Linked account"
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              placeholder="No linked account"
+              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            />
+            {!accountId && (
+              <Input label="Company (free text)" value={company} onChange={(e) => setCompany(e.target.value)} />
+            )}
             <Input label="Job title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+            <Input label="Department" value={department} onChange={(e) => setDepartment(e.target.value)} />
+            <Input
+              label="LinkedIn URL"
+              placeholder="https://linkedin.com/in/..."
+              value={linkedinUrl}
+              onChange={(e) => setLinkedinUrl(e.target.value)}
+            />
             <Select
               label="Source"
               value={source}
@@ -859,20 +933,20 @@ function ContactsInner() {
                 { value: 'archived', label: 'Archived' },
               ]}
             />
-            <Select
-              label="Assigned member"
-              value={assignedTo}
-              onChange={(e) => setAssignedTo(e.target.value)}
-              placeholder="Unassigned"
-              options={members.map((m) => ({
-                value: m.userId,
-                label: m.displayName || m.email,
-              }))}
-            />
           </div>
+          <Select
+            label="Assigned owner"
+            value={assignedTo}
+            onChange={(e) => setAssignedTo(e.target.value)}
+            placeholder="Unassigned"
+            options={members.map((m) => ({
+              value: m.userId,
+              label: m.displayName || m.email,
+            }))}
+          />
           <Input
-            label="Tags (comma-separated)"
-            placeholder="enterprise, q4, vip"
+            label="Tags (comma separated)"
+            placeholder="VIP, Decision Maker"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
           />
@@ -888,96 +962,114 @@ function ContactsInner() {
         </form>
       </Dialog>
 
-      {/* Contact 360 Details + Linked Deals/Tasks + Interaction History */}
+      {/* Contact 360° Sheet */}
       <Sheet
         open={Boolean(detailContact)}
         onClose={() => setDetailContactId(null)}
-        title={detailContact?.fullName ?? 'Contact'}
+        title={detailContact?.fullName ?? 'Contact 360°'}
         description={
           detailContact
-            ? `${detailContact.jobTitle || 'Role N/A'} at ${detailContact.company || 'Company N/A'}`
+            ? [detailContact.jobTitle, detailContact.accountName || detailContact.company]
+                .filter(Boolean)
+                .join(' · ') || 'Contact details'
             : undefined
         }
       >
         {detailContact && (
           <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                variant={
-                  detailContact.status === 'active'
-                    ? 'success'
-                    : detailContact.status === 'inactive'
-                      ? 'warning'
-                      : 'default'
-                }
-                className="capitalize"
-              >
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={detailContact.status === 'active' ? 'success' : 'default'} className="capitalize">
                 {detailContact.status}
               </Badge>
               <Badge variant="default" className="capitalize">
                 {detailContact.source}
               </Badge>
-              {detailContact.originLeadId && (
-                <Badge variant="primary">Converted from Lead</Badge>
-              )}
-              {detailContact.tags.map((tag) => (
-                <Badge key={tag} variant="default">
-                  #{tag}
-                </Badge>
+              {detailContact.originLeadId && <Badge variant="primary">Converted Lead</Badge>}
+              {detailContact.tags.map((t) => (
+                <Badge key={t} variant="outline">{t}</Badge>
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs border-b border-cl-border pb-3">
+            <dl className="grid grid-cols-2 gap-2.5 text-xs border-b border-cl-border pb-4">
               <div>
-                <span className="text-cl-text-secondary">Email: </span>
-                <span className="text-cl-text-primary">{detailContact.email || '—'}</span>
+                <dt className="text-cl-text-secondary">Email</dt>
+                <dd className="text-cl-text-primary mt-0.5 truncate">{detailContact.email || '—'}</dd>
               </div>
               <div>
-                <span className="text-cl-text-secondary">Phone: </span>
-                <span className="text-cl-text-primary">{detailContact.phone || '—'}</span>
+                <dt className="text-cl-text-secondary">Phone</dt>
+                <dd className="text-cl-text-primary mt-0.5">{detailContact.phone || '—'}</dd>
               </div>
               <div>
-                <span className="text-cl-text-secondary">Assigned: </span>
-                <span className="text-cl-text-primary">
+                <dt className="text-cl-text-secondary">Account</dt>
+                <dd className="mt-0.5">
+                  {detailContact.accountId ? (
+                    <Link
+                      href={`${ROUTES.CRM.ACCOUNTS}?id=${detailContact.accountId}`}
+                      className="text-cl-primary-deep hover:underline font-medium"
+                    >
+                      {detailContact.accountName || detailContact.company}
+                    </Link>
+                  ) : (
+                    <span className="text-cl-text-primary">{detailContact.company || '—'}</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-cl-text-secondary">Owner</dt>
+                <dd className="text-cl-text-primary mt-0.5">
                   {detailContact.assignedTo
                     ? memberLookup[detailContact.assignedTo] ?? 'Member'
                     : 'Unassigned'}
-                </span>
+                </dd>
               </div>
               <div>
-                <span className="text-cl-text-secondary">Updated: </span>
-                <span className="text-cl-text-primary">{formatDate(detailContact.updatedAt)}</span>
+                <dt className="text-cl-text-secondary">Added</dt>
+                <dd className="text-cl-text-primary mt-0.5">{formatDate(detailContact.createdAt)}</dd>
               </div>
-            </div>
+            </dl>
 
-            {detailContact.notes && (
-              <p className="text-sm text-cl-text-secondary whitespace-pre-wrap">{detailContact.notes}</p>
+            {can('records:create') && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<Briefcase className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setQuickDealFor(detailContact);
+                    setQuickDealTitle(`${detailContact.accountName || detailContact.company || detailContact.fullName} — Deal`);
+                    setQuickDealValue('0');
+                    setQuickDealCloseDate('');
+                  }}
+                >
+                  New Deal
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon={<CheckSquare className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setQuickTaskFor(detailContact);
+                    setQuickTaskTitle(`Follow up with ${detailContact.fullName}`);
+                    setQuickTaskDueDate(getTodayYmd());
+                    setQuickTaskPriority('medium');
+                  }}
+                >
+                  New Task
+                </Button>
+                <Link href={`${ROUTES.CRM.SUPPORT}?new=1&contactId=${detailContact.id}`}>
+                  <Button size="sm" variant="outline" icon={<LifeBuoy className="h-3.5 w-3.5" />}>
+                    Open Case
+                  </Button>
+                </Link>
+              </div>
             )}
 
-            {/* Linked Deals */}
             <div className="border-t border-cl-border pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
-                  <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                  Linked Deals ({linkedDeals.length})
-                </p>
-                {can('records:create') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setQuickDealFor(detailContact);
-                      setQuickDealTitle(`${detailContact.company || detailContact.fullName} — Deal`);
-                      setQuickDealValue('0');
-                      setQuickDealCloseDate('');
-                    }}
-                  >
-                    + New deal
-                  </Button>
-                )}
-              </div>
+              <p className="text-xs font-medium text-cl-text-secondary mb-2">
+                Linked Deals ({linkedDeals.length})
+              </p>
               {linkedDeals.length === 0 ? (
-                <p className="text-xs text-cl-text-muted">No deals linked to this contact.</p>
+                <p className="text-xs text-cl-text-secondary">No deals linked to this contact.</p>
               ) : (
                 <ul className="space-y-1.5">
                   {linkedDeals.map((d) => (
@@ -985,16 +1077,17 @@ function ContactsInner() {
                       key={d.id}
                       className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
                     >
-                      <Link href="/crm/deals" className="font-medium text-cl-text-primary hover:underline truncate">
+                      <Link
+                        href={`${ROUTES.CRM.DEALS}?id=${d.id}`}
+                        className="font-medium text-cl-text-primary hover:text-cl-primary-deep truncate"
+                      >
                         {d.title}
                       </Link>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="tabular-nums text-cl-primary-deep font-semibold">
-                          {formatCurrency(d.value)}
-                        </span>
-                        <Badge variant="default" className="capitalize">
+                        <Badge variant={d.status === 'won' ? 'success' : d.status === 'lost' ? 'error' : 'primary'}>
                           {d.stage}
                         </Badge>
+                        <span className="font-medium tabular-nums">{fmtCurrency(d.value)}</span>
                       </div>
                     </li>
                   ))}
@@ -1002,71 +1095,65 @@ function ContactsInner() {
               )}
             </div>
 
-            {/* Linked Tasks */}
-            <div className="border-t border-cl-border pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
-                  <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                  Follow-up Tasks ({linkedTasks.length})
+            {linkedTickets.length > 0 && (
+              <div className="border-t border-cl-border pt-3">
+                <p className="text-xs font-medium text-cl-text-secondary mb-2">
+                  Support Cases ({linkedTickets.length})
                 </p>
-                {can('records:create') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setQuickTaskFor(detailContact);
-                      setQuickTaskTitle(`Follow up with ${detailContact.fullName}`);
-                      setQuickTaskDueDate(getTodayYmd());
-                      setQuickTaskPriority('medium');
-                    }}
-                  >
-                    + Add task
-                  </Button>
-                )}
+                <ul className="space-y-1.5">
+                  {linkedTickets.map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
+                    >
+                      <Link
+                        href={`${ROUTES.CRM.SUPPORT}?id=${t.id}`}
+                        className="font-medium text-cl-text-primary hover:text-cl-primary-deep truncate"
+                      >
+                        {t.ticketNumber}: {t.subject}
+                      </Link>
+                      <Badge variant="default" className="capitalize">{t.status.replace('_', ' ')}</Badge>
+                    </li>
+                  ))}
+                </ul>
               </div>
+            )}
+
+            <div className="border-t border-cl-border pt-3">
+              <p className="text-xs font-medium text-cl-text-secondary mb-2">
+                Follow-up Tasks ({linkedTasks.length})
+              </p>
               {linkedTasks.length === 0 ? (
-                <p className="text-xs text-cl-text-muted">No follow-up tasks scheduled.</p>
+                <p className="text-xs text-cl-text-secondary">No tasks linked to this contact.</p>
               ) : (
                 <ul className="space-y-1.5">
-                  {linkedTasks.map((t) => {
-                    const overdue = isTaskOverdue(t);
-                    return (
-                      <li
-                        key={t.id}
-                        className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
-                      >
-                        <Link
-                          href="/crm/tasks"
-                          className={`font-medium truncate hover:underline ${
-                            t.completed ? 'line-through text-cl-text-muted' : 'text-cl-text-primary'
-                          }`}
-                        >
-                          {t.title}
-                        </Link>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-cl-text-secondary">{t.dueDate}</span>
-                          {overdue && <Badge variant="error">Overdue</Badge>}
-                          {t.completed && <Badge variant="success">Done</Badge>}
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {linkedTasks.map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
+                    >
+                      <span className={t.completed ? 'line-through text-cl-text-secondary truncate' : 'text-cl-text-primary truncate'}>
+                        {t.title}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-cl-text-secondary">{t.dueDate}</span>
+                        {isTaskOverdue(t) && <Badge variant="error">Overdue</Badge>}
+                      </div>
+                    </li>
+                  ))}
                 </ul>
               )}
             </div>
 
-            {/* Unified Interaction Timeline */}
             <div className="border-t border-cl-border pt-3">
-              <p className="text-xs font-medium text-cl-text-secondary mb-2">
-                Unified Activity Timeline
-              </p>
+              <p className="text-xs font-medium text-cl-text-secondary mb-2">Interactions Timeline</p>
               <InteractionPanel
                 entityType="contact"
                 entityId={detailContact.id}
                 entityName={detailContact.fullName}
                 originEntity={
                   detailContact.originLeadId
-                    ? { entityType: 'lead', entityId: detailContact.originLeadId, label: 'From Lead' }
+                    ? { entityType: 'lead', entityId: detailContact.originLeadId, label: 'Pre-Conversion Lead' }
                     : undefined
                 }
                 interactions={detailInteractions}
@@ -1091,43 +1178,32 @@ function ContactsInner() {
         )}
       </Sheet>
 
-      {/* Quick Create Deal for Contact */}
+      {/* Quick Deal Modal */}
       <Dialog
         open={Boolean(quickDealFor)}
         onClose={() => !savingQuickDeal && setQuickDealFor(null)}
         title={quickDealFor ? `New deal for ${quickDealFor.fullName}` : 'New deal'}
       >
         <form onSubmit={handleQuickDealSubmit} className="flex flex-col gap-3">
-          <Input
-            label="Deal title"
-            value={quickDealTitle}
-            onChange={(e) => setQuickDealTitle(e.target.value)}
-            required
-          />
+          <Input label="Deal title" value={quickDealTitle} onChange={(e) => setQuickDealTitle(e.target.value)} required />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Value (USD)"
+              label={`Value (${crmSettings.currency})`}
               type="number"
               min="0"
-              step="1"
               value={quickDealValue}
               onChange={(e) => setQuickDealValue(e.target.value)}
               required
             />
             <Input
-              label="Expected closing date"
+              label="Expected close date"
               type="date"
               value={quickDealCloseDate}
               onChange={(e) => setQuickDealCloseDate(e.target.value)}
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setQuickDealFor(null)}
-              disabled={savingQuickDeal}
-            >
+            <Button type="button" variant="outline" onClick={() => setQuickDealFor(null)} disabled={savingQuickDeal}>
               Cancel
             </Button>
             <Button type="submit" loading={savingQuickDeal}>
@@ -1137,27 +1213,16 @@ function ContactsInner() {
         </form>
       </Dialog>
 
-      {/* Quick Create Task for Contact */}
+      {/* Quick Task Modal */}
       <Dialog
         open={Boolean(quickTaskFor)}
         onClose={() => !savingQuickTask && setQuickTaskFor(null)}
-        title={quickTaskFor ? `New follow-up for ${quickTaskFor.fullName}` : 'New task'}
+        title={quickTaskFor ? `New task for ${quickTaskFor.fullName}` : 'New task'}
       >
         <form onSubmit={handleQuickTaskSubmit} className="flex flex-col gap-3">
-          <Input
-            label="Task title"
-            value={quickTaskTitle}
-            onChange={(e) => setQuickTaskTitle(e.target.value)}
-            required
-          />
+          <Input label="Task title" value={quickTaskTitle} onChange={(e) => setQuickTaskTitle(e.target.value)} required />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Due date"
-              type="date"
-              value={quickTaskDueDate}
-              onChange={(e) => setQuickTaskDueDate(e.target.value)}
-              required
-            />
+            <Input label="Due date" type="date" value={quickTaskDueDate} onChange={(e) => setQuickTaskDueDate(e.target.value)} required />
             <Select
               label="Priority"
               value={quickTaskPriority}
@@ -1171,12 +1236,7 @@ function ContactsInner() {
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setQuickTaskFor(null)}
-              disabled={savingQuickTask}
-            >
+            <Button type="button" variant="outline" onClick={() => setQuickTaskFor(null)} disabled={savingQuickTask}>
               Cancel
             </Button>
             <Button type="submit" loading={savingQuickTask}>
@@ -1186,18 +1246,22 @@ function ContactsInner() {
         </form>
       </Dialog>
 
-      {/* Delete Confirmation */}
+      {/* Delete Contact Confirmation */}
       <Dialog
         open={Boolean(deleteTarget)}
         onClose={() => !deleting && setDeleteTarget(null)}
         title="Delete contact?"
-        description={`Permanently remove ${deleteTarget?.fullName ?? 'this contact'} from the workspace? Linked deals, tasks, and converted leads will be unlinked cleanly.`}
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.fullName}"? Linked deals, tasks, and support cases will be cleanly unlinked.`
+            : undefined
+        }
       >
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={handleDelete} loading={deleting}>
+          <Button variant="danger" loading={deleting} onClick={() => void handleDelete()}>
             Delete contact
           </Button>
         </div>
@@ -1209,7 +1273,9 @@ function ContactsInner() {
 export default function CrmContactsPage() {
   return (
     <CrmModuleGuard>
-      <ContactsInner />
+      <Suspense fallback={<LoadingScreen message="Loading contacts…" />}>
+        <ContactsInner />
+      </Suspense>
     </CrmModuleGuard>
   );
 }

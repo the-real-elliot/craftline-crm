@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   orderBy,
   query,
   serverTimestamp,
@@ -31,6 +32,10 @@ function mapContact(id: string, data: Record<string, unknown>): CrmContact {
     email: String(data.email ?? ''),
     phone: String(data.phone ?? ''),
     company: String(data.company ?? ''),
+    accountId: typeof data.accountId === 'string' ? data.accountId : null,
+    accountName: String(data.accountName ?? ''),
+    department: String(data.department ?? ''),
+    linkedinUrl: String(data.linkedinUrl ?? ''),
     jobTitle: String(data.jobTitle ?? ''),
     source: (data.source as CrmSource) || 'other',
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
@@ -44,12 +49,16 @@ function mapContact(id: string, data: Record<string, unknown>): CrmContact {
   };
 }
 
-export async function getWorkspaceContacts(workspaceId: string): Promise<CrmContact[]> {
+export async function getWorkspaceContacts(
+  workspaceId: string,
+  maxItems: number = 250
+): Promise<CrmContact[]> {
   const db = requireFirebaseDb();
   const q = query(
     collection(db, COLLECTIONS.CRM_CONTACTS),
     where('workspaceId', '==', workspaceId),
-    orderBy('updatedAt', 'desc')
+    orderBy('updatedAt', 'desc'),
+    limit(maxItems)
   );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => mapContact(d.id, d.data()));
@@ -86,6 +95,10 @@ export async function createContact(params: {
   email: string;
   phone?: string;
   company?: string;
+  accountId?: string | null;
+  accountName?: string;
+  department?: string;
+  linkedinUrl?: string;
   jobTitle?: string;
   source?: CrmSource;
   tags?: string[];
@@ -100,13 +113,18 @@ export async function createContact(params: {
   await assertNoDuplicateContactEmail(params.workspaceId, normalizedEmail);
 
   const ref = doc(collection(db, COLLECTIONS.CRM_CONTACTS));
+  const resolvedCompany = (params.accountName ?? params.company ?? '').trim();
   const payload = {
     organizationId: params.organizationId,
     workspaceId: params.workspaceId,
     fullName: params.fullName.trim(),
     email: normalizedEmail,
     phone: (params.phone ?? '').trim(),
-    company: (params.company ?? '').trim(),
+    company: resolvedCompany,
+    accountId: params.accountId ?? null,
+    accountName: (params.accountName ?? '').trim(),
+    department: (params.department ?? '').trim(),
+    linkedinUrl: (params.linkedinUrl ?? '').trim(),
     jobTitle: (params.jobTitle ?? '').trim(),
     source: params.source ?? 'other',
     tags: params.tags ?? [],
@@ -134,7 +152,20 @@ export async function updateContact(
   updates: Partial<
     Pick<
       CrmContact,
-      'fullName' | 'email' | 'phone' | 'company' | 'jobTitle' | 'source' | 'tags' | 'status' | 'assignedTo' | 'notes'
+      | 'fullName'
+      | 'email'
+      | 'phone'
+      | 'company'
+      | 'accountId'
+      | 'accountName'
+      | 'department'
+      | 'linkedinUrl'
+      | 'jobTitle'
+      | 'source'
+      | 'tags'
+      | 'status'
+      | 'assignedTo'
+      | 'notes'
     >
   >,
   options?: { workspaceId?: string; previousFullName?: string }
@@ -167,21 +198,39 @@ export async function updateContact(
     ...updates,
     ...(updates.fullName !== undefined ? { fullName: updates.fullName.trim() } : {}),
     ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
+    ...(updates.accountName !== undefined ? { accountName: updates.accountName.trim() } : {}),
+    ...(updates.department !== undefined ? { department: updates.department.trim() } : {}),
+    ...(updates.linkedinUrl !== undefined ? { linkedinUrl: updates.linkedinUrl.trim() } : {}),
     updatedAt: serverTimestamp(),
   });
 
-  // Sync denormalized contactName on linked deals when fullName changes
+  // Sync denormalized contactName on linked deals and tickets when fullName changes
   const nextFullName = updates.fullName?.trim();
   if (nextFullName && nextFullName !== previousFullName && workspaceId) {
-    const linkedDealsSnap = await getDocs(
-      query(
-        collection(db, COLLECTIONS.CRM_DEALS),
-        where('workspaceId', '==', workspaceId),
-        where('contactId', '==', contactId)
-      )
-    );
+    const [linkedDealsSnap, linkedTicketsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_DEALS),
+          where('workspaceId', '==', workspaceId),
+          where('contactId', '==', contactId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_TICKETS),
+          where('workspaceId', '==', workspaceId),
+          where('contactId', '==', contactId)
+        )
+      ),
+    ]);
     for (const dealDoc of linkedDealsSnap.docs) {
       batch.update(dealDoc.ref, {
+        contactName: nextFullName,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    for (const ticketDoc of linkedTicketsSnap.docs) {
+      batch.update(ticketDoc.ref, {
         contactName: nextFullName,
         updatedAt: serverTimestamp(),
       });
@@ -208,7 +257,7 @@ export async function bulkUpdateContactStatus(
 }
 
 /**
- * Deletes a contact and cleanly unlinks references from workspace deals, tasks, and converted leads.
+ * Deletes a contact and cleanly unlinks references from workspace deals, tasks, tickets, meetings, and converted leads.
  */
 export async function deleteContact(contactId: string, workspaceId?: string): Promise<void> {
   const db = requireFirebaseDb();
@@ -222,7 +271,7 @@ export async function deleteContact(contactId: string, workspaceId?: string): Pr
 
   const batch = writeBatch(db);
   if (wsId) {
-    const [dealsSnap, tasksSnap, leadsSnap] = await Promise.all([
+    const [dealsSnap, tasksSnap, leadsSnap, ticketsSnap, meetingsSnap] = await Promise.all([
       getDocs(
         query(
           collection(db, COLLECTIONS.CRM_DEALS),
@@ -244,6 +293,20 @@ export async function deleteContact(contactId: string, workspaceId?: string): Pr
           where('convertedContactId', '==', contactId)
         )
       ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_TICKETS),
+          where('workspaceId', '==', wsId),
+          where('contactId', '==', contactId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_MEETINGS),
+          where('workspaceId', '==', wsId),
+          where('contactId', '==', contactId)
+        )
+      ),
     ]);
 
     for (const d of dealsSnap.docs) {
@@ -254,6 +317,12 @@ export async function deleteContact(contactId: string, workspaceId?: string): Pr
     }
     for (const l of leadsSnap.docs) {
       batch.update(l.ref, { convertedContactId: null, updatedAt: serverTimestamp() });
+    }
+    for (const tk of ticketsSnap.docs) {
+      batch.update(tk.ref, { contactId: null, contactName: '', updatedAt: serverTimestamp() });
+    }
+    for (const mt of meetingsSnap.docs) {
+      batch.update(mt.ref, { contactId: null, contactName: '', updatedAt: serverTimestamp() });
     }
   }
 

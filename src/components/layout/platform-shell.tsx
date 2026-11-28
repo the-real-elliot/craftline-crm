@@ -12,11 +12,9 @@ import {
   Home,
   LogOut,
   Menu,
-  Moon,
   Plus,
   Search,
   Settings,
-  Sun,
   X,
 } from 'lucide-react';
 import gsap from 'gsap';
@@ -34,7 +32,6 @@ import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
-import { useTheme } from '@/lib/contexts/theme-context';
 import { ROUTES } from '@/lib/constants/routes';
 import { getModuleById } from '@/lib/constants/modules';
 import { createWorkspace } from '@/lib/services/workspace-service';
@@ -75,7 +72,6 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
     refreshWorkspaceData,
   } = useWorkspace();
   const { can } = usePermissions();
-  const { resolvedTheme, setTheme } = useTheme();
   const { addToast } = useToast();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -451,9 +447,9 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Floating Liquid Glass Topbar */}
-        <div className="sticky top-3 z-30 px-4 sm:px-6 pt-3">
-          <header className="h-14 rounded-2xl cl-liquid-glass px-4 sm:px-5 flex items-center justify-between gap-4">
+        {/* Floating Glassmorphism Pill Topbar */}
+        <div className="sticky top-4 z-30 px-4 sm:px-6 pt-3">
+          <header className="h-14 rounded-full bg-gradient-to-b from-white/55 to-[#dedcff]/25 backdrop-blur-md backdrop-saturate-[180%] border border-[#2f27ce]/12 shadow-[inset_2px_2px_5px_-2px_rgba(255,255,255,0.7),inset_-2px_-2px_5px_2px_rgba(255,255,255,0.5),inset_0_-2px_0_rgba(255,255,255,0.3),0_10px_30px_rgba(47,39,206,0.08)] px-4 sm:px-5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -517,18 +513,17 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
                 )}
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface active:scale-[0.95] transition-[background-color,color,transform] duration-100 ease-out cursor-pointer"
-                aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              <Link
+                href={ROUTES.SETTINGS.PROFILE}
+                aria-label="Open profile settings"
+                className="ml-0.5 rounded-full ring-1 ring-inset ring-cl-border/70 dark:ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_2px_6px_-1px_rgba(15,23,42,0.12)] hover:ring-cl-primary/50 active:scale-[0.95] transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
               >
-                {resolvedTheme === 'dark' ? (
-                  <Sun className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <Moon className="h-4 w-4" strokeWidth={1.75} />
-                )}
-              </button>
+                <Avatar
+                  src={profile?.photoURL ?? user?.photoURL}
+                  name={profile?.displayName ?? user?.displayName ?? user?.email ?? 'User'}
+                  size="sm"
+                />
+              </Link>
             </div>
           </header>
         </div>

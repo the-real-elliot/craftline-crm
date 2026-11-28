@@ -17,6 +17,7 @@ import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
 import type {
   InvitationEmailStatus,
   InviteMemberInput,
+  OrganizationMember,
   Role,
   WorkspaceInvitation,
   WorkspaceMember,
@@ -161,6 +162,71 @@ export async function updateMemberRole(memberId: string, role: Role): Promise<vo
 export async function removeWorkspaceMember(memberId: string): Promise<void> {
   const db = requireFirebaseDb();
   await deleteDoc(doc(db, COLLECTIONS.WORKSPACE_MEMBERS, memberId));
+}
+
+export async function getOrganizationMembers(organizationId: string): Promise<OrganizationMember[]> {
+  const db = requireFirebaseDb();
+  const q = query(
+    collection(db, COLLECTIONS.ORGANIZATION_MEMBERS),
+    where('organizationId', '==', organizationId)
+  );
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      userId: String(data.userId ?? ''),
+      organizationId: String(data.organizationId ?? ''),
+      organizationName:
+        typeof data.organizationName === 'string' ? data.organizationName : undefined,
+      role: (data.role as Role) || 'viewer',
+      displayName: String(data.displayName ?? ''),
+      email: String(data.email ?? ''),
+      photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
+      joinedAt: toDate(data.joinedAt),
+      updatedAt: toDate(data.updatedAt),
+    };
+  });
+}
+
+export async function upsertOrganizationMember(params: {
+  organizationId: string;
+  organizationName?: string;
+  workspaceId?: string;
+  userId: string;
+  role: Role;
+  displayName: string;
+  email: string;
+  photoURL?: string | null;
+}): Promise<void> {
+  const db = requireFirebaseDb();
+  const memberId = `${params.organizationId}_${params.userId}`;
+  const ref = doc(db, COLLECTIONS.ORGANIZATION_MEMBERS, memberId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await updateDoc(ref, {
+      role: params.role,
+      displayName: params.displayName,
+      email: params.email,
+      photoURL: params.photoURL ?? null,
+      ...(params.organizationName ? { organizationName: params.organizationName } : {}),
+      ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await setDoc(ref, {
+      organizationId: params.organizationId,
+      ...(params.organizationName ? { organizationName: params.organizationName } : {}),
+      ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
+      userId: params.userId,
+      role: params.role,
+      displayName: params.displayName,
+      email: params.email,
+      photoURL: params.photoURL ?? null,
+      joinedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
 }
 
 function generateInvitationToken(): string {
@@ -375,6 +441,19 @@ export async function acceptInvitation(params: {
   }
 
   const now = new Date();
+  await upsertOrganizationMember({
+    organizationId: invitation.organizationId,
+    organizationName: invitation.organizationName,
+    workspaceId: invitation.workspaceId,
+    userId: user.uid,
+    role: invitation.role,
+    displayName,
+    email: normalizedUserEmail,
+    photoURL: user.photoURL ?? null,
+  }).catch(() => {
+    // Non-fatal org member sync
+  });
+
   return {
     id: memberId,
     userId: user.uid,

@@ -1,23 +1,36 @@
-# Craftline — Firestore Security Rules & RBAC
+# Craftline Security Rules Architecture (`firestore.rules`)
 
-Craftline enforces all tenant isolation and role-based permissions at the database layer using `firestore.rules`. Frontend visibility checks (`usePermissions`) only improve UX and are never treated as a security boundary.
+Craftline enforces database-level multi-tenant isolation, RBAC permissions, module gating, and schema validation directly in `firestore.rules` without Cloud Functions or Blaze dependencies.
 
----
+## Core Security Invariants
 
-## Roles & Hierarchy
+1. **Zero Public Access & Explicit Default Deny**: Root fallback `match /{document=**} { allow read, write: if false; }`. Never uses `allow read, write: if true;`.
+2. **Multi-Tenant Workspace & Organization Isolation**: Every CRM read/write validates `workspaceMembers/{workspaceId}_{request.auth.uid}` existence and checks `workspaces/{workspaceId}.organizationId == request.resource.data.organizationId` on create.
+3. **CRM Module Gating**: All CRM collection operations require `workspaceModules/{workspaceId}_crm` to exist with `isActive == true`.
+4. **Role-Based Access Control (RBAC)**:
+   - `owner` / `admin`: Full CRM CRUD, delete access (`canDeleteCrm`), pipeline stage customization (`crmPipelines`), and workspace CRM settings (`crmSettings`).
+   - `member`: Read/create/update CRM records (`canWriteCrm`), convert qualified leads, move pipeline stages, manage cases/tasks/meetings; cannot delete CRM records or change CRM settings/pipeline stages.
+   - `accountant` / `viewer`: Strictly read-only (`canReadCrm`); all creates, updates, and deletes are rejected at the Firestore layer.
+5. **Immutable Audit & Ownership Fields**: Updates to CRM documents enforce `immutableCrmAuditFields()` (`workspaceId`, `organizationId`, `createdBy`, `createdAt` cannot change).
+6. **Privilege Escalation Protection (`organizationMembers`)**: Creating or updating `organizationMembers/{organizationId}_{userId}` validates either organization ownership (`organizations/{orgId}.ownerId == request.auth.uid` for `'owner'`) or a matching role/org record in `workspaceMembers/{workspaceId}_{request.auth.uid}`.
+7. **State Machine & Append-Only Protection**:
+   - `crmLeads`: Enforces valid status progression; converted leads cannot be edited back to open states; `convertedContactId` unlinking on contact deletion is restricted to `canDeleteCrm`.
+   - `crmDeals`: Enforces allowed stage transitions via `isValidDealStageTransition` and stage/status synchronization (`won`/`lost`/`open`).
+   - `crmInteractions` & `crmActivities`: Append-only timeline records (`allow update: if false;`).
+   - `crmTickets`: Immutable `ticketNumber` after creation.
+8. **Payload Bounds**: Allowlists exact keys (`keys().hasAll` / `keys().hasOnly`), caps string sizes (`maxLen`), array lengths (`tags <= 20`, `attendees <= 30`, `stages <= 12`), and validates URLs (`https?://`), dates (`YYYY-MM-DD`), and SLA ranges.
 
-1. **Owner (`owner`)**: Full control over organization, workspaces, members, modules, and records.
-2. **Administrator (`admin`)**: Manage workspaces, invite/remove members (below Owner), activate/deactivate modules, manage records.
-3. **Manager (`manager`)**: Invite members, configure modules, manage records, view reports.
-4. **Member (`member`)**: Create and update records, view reports.
-5. **Viewer (`viewer`)**: Read-only access to records and reports.
+## Validating & Deploying Rules
 
----
+```bash
+# Dry-run compile syntax check (works offline)
+npx firebase-tools@latest deploy --only firestore:rules --dry-run
 
-## Security Guarantees in `firestore.rules`
+# Local Emulator Suite (requires Java 11+ installed)
+npx firebase-tools@latest emulators:start --only auth,firestore
 
-- **Default Deny:** Any collection not explicitly matched is denied (`allow read, write: if false`).
-- **Workspace Isolation:** Membership is verified via deterministic `workspaceMembers/{workspaceId}_{uid}` documents.
-- **No Self-Promotion:** `workspaceMembers` updates explicitly forbid `resource.data.userId == request.auth.uid` and prevent non-owners from assigning `admin` or `owner` roles.
-- **Atomic Owner Bootstrapping:** Creating a workspace's initial `owner` membership uses `getAfter()` to verify the caller is the `ownerId` of the workspace being created in the same batch.
-- **Immutable Audit Logs:** `activityLogs` allows member creation (`userId == request.auth.uid`) and member reads, while `update` and `delete` are unconditionally denied.
+# Deploy rules and composite indexes to craftline-64762
+npx firebase-tools@latest login
+npx firebase-tools@latest use craftline-64762
+npx firebase-tools@latest deploy --only firestore:rules,firestore:indexes
+```

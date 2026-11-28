@@ -4,34 +4,34 @@
    CRAFTLINE — Unified Design Token & Material System
    =================================================================== */
 
-/* Light theme (default) */
+/* Light theme (single unified theme) */
 :root {
   color-scheme: light;
 
-  --cl-primary: #65B9F2;
-  --cl-primary-hover: #4DA9E8;
-  --cl-primary-deep: #287FC1;
-  --cl-bg: #F7F9FC;
-  --cl-surface: #FFFFFF;
-  --cl-surface-elevated: #FFFFFF;
-  --cl-text-primary: #172536;
-  --cl-text-secondary: #5B6B7F;
-  --cl-border: #E2EAF2;
+  --cl-primary: #433bff;
+  --cl-primary-hover: #362ee6;
+  --cl-primary-deep: #2f27ce;
+  --cl-bg: #fbfbfe;
+  --cl-surface: #ffffff;
+  --cl-surface-elevated: #ffffff;
+  --cl-text-primary: #050315;
+  --cl-text-secondary: rgba(5, 3, 21, 0.65);
+  --cl-border: rgba(47, 39, 206, 0.12);
   --cl-success: #16A36A;
   --cl-warning: #D99A32;
   --cl-error: #DC5656;
 
   /* Derived tokens */
-  --cl-primary-10: rgba(101, 185, 242, 0.12);
-  --cl-primary-20: rgba(101, 185, 242, 0.24);
+  --cl-primary-10: rgba(222, 220, 255, 0.55);
+  --cl-primary-20: rgba(222, 220, 255, 0.85);
   --cl-success-10: rgba(22, 163, 106, 0.12);
   --cl-warning-10: rgba(217, 154, 50, 0.12);
   --cl-error-10: rgba(220, 86, 86, 0.12);
 
   /* Neutral elevation shadows */
-  --cl-shadow-sm: 0 1px 2px 0 rgba(23, 37, 54, 0.04);
-  --cl-shadow-md: 0 4px 12px -2px rgba(23, 37, 54, 0.07), 0 1px 3px -1px rgba(23, 37, 54, 0.05);
-  --cl-shadow-lg: 0 12px 32px -6px rgba(23, 37, 54, 0.12), 0 4px 10px -2px rgba(23, 37, 54, 0.05);
+  --cl-shadow-sm: 0 1px 2px 0 rgba(47, 39, 206, 0.05);
+  --cl-shadow-md: 0 6px 18px -4px rgba(47, 39, 206, 0.10), 0 2px 6px -1px rgba(47, 39, 206, 0.05);
+  --cl-shadow-lg: 0 16px 40px -8px rgba(47, 39, 206, 0.14), 0 4px 12px -2px rgba(47, 39, 206, 0.06);
 
   /* Nested Radii (4px grid) */
   --cl-radius-sm: 6px;
@@ -53,89 +53,16 @@
   --cl-topbar-height: 56px;
 
   /* Translucent Materials */
-  --cl-chrome-bg: rgba(255, 255, 255, 0.80);
+  --cl-chrome-bg: rgba(251, 251, 254, 0.80);
   --cl-elevated-bg: rgba(255, 255, 255, 0.92);
-  --cl-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.66) 100%);
-  --cl-glass-border: rgba(255, 255, 255, 0.84);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(23, 37, 54, 0.05), 0 8px 24px -6px rgba(23, 37, 54, 0.10);
-  --cl-glass-filter: blur(22px) saturate(180%);
+  --cl-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(222, 220, 255, 0.25) 100%);
+  --cl-glass-border: rgba(47, 39, 206, 0.12);
+  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(47, 39, 206, 0.05), 0 10px 30px -8px rgba(47, 39, 206, 0.12);
+  --cl-glass-filter: blur(18px) saturate(180%);
 
   /* Architectural Backdrop */
-  --cl-grid-line: rgba(23, 37, 54, 0.055);
-  --cl-atmosphere-tint: rgba(101, 185, 242, 0.10);
-}
-
-/* Dark theme */
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --cl-primary: #75C4FA;
-  --cl-primary-hover: #93D2FC;
-  --cl-primary-deep: #4DA9E8;
-  --cl-bg: #0E151C;
-  --cl-surface: #16212C;
-  --cl-surface-elevated: #1E2C3A;
-  --cl-text-primary: #F1F6FA;
-  --cl-text-secondary: #9FB0C0;
-  --cl-border: #2A3A4A;
-  --cl-success: #34D399;
-  --cl-warning: #FBBF24;
-  --cl-error: #F87171;
-
-  --cl-primary-10: rgba(117, 196, 250, 0.14);
-  --cl-primary-20: rgba(117, 196, 250, 0.24);
-  --cl-success-10: rgba(52, 211, 153, 0.14);
-  --cl-warning-10: rgba(251, 191, 36, 0.14);
-  --cl-error-10: rgba(248, 113, 113, 0.14);
-
-  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-  --cl-shadow-md: 0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 1px 3px -1px rgba(0, 0, 0, 0.35);
-  --cl-shadow-lg: 0 14px 36px -6px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
-
-  --cl-chrome-bg: rgba(22, 33, 44, 0.82);
-  --cl-elevated-bg: rgba(26, 39, 52, 0.94);
-  --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.86) 0%, rgba(14, 21, 28, 0.74) 100%);
-  --cl-glass-border: rgba(255, 255, 255, 0.14);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.30), 0 8px 28px -6px rgba(0, 0, 0, 0.50);
-  --cl-glass-filter: blur(22px) saturate(160%);
-
-  --cl-grid-line: rgba(148, 178, 206, 0.065);
-  --cl-atmosphere-tint: rgba(77, 169, 232, 0.11);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-
-    --cl-primary: #75C4FA;
-    --cl-primary-hover: #93D2FC;
-    --cl-primary-deep: #4DA9E8;
-    --cl-bg: #0E151C;
-    --cl-surface: #16212C;
-    --cl-surface-elevated: #1E2C3A;
-    --cl-text-primary: #F1F6FA;
-    --cl-text-secondary: #9FB0C0;
-    --cl-border: #2A3A4A;
-    --cl-success: #34D399;
-    --cl-warning: #FBBF24;
-    --cl-error: #F87171;
-    --cl-primary-10: rgba(117, 196, 250, 0.14);
-    --cl-primary-20: rgba(117, 196, 250, 0.24);
-    --cl-success-10: rgba(52, 211, 153, 0.14);
-    --cl-warning-10: rgba(251, 191, 36, 0.14);
-    --cl-error-10: rgba(248, 113, 113, 0.14);
-    --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-    --cl-shadow-md: 0 4px 14px -2px rgba(0, 0, 0, 0.45), 0 1px 3px -1px rgba(0, 0, 0, 0.35);
-    --cl-shadow-lg: 0 14px 36px -6px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
-    --cl-chrome-bg: rgba(22, 33, 44, 0.82);
-    --cl-elevated-bg: rgba(26, 39, 52, 0.94);
-    --cl-glass-bg: linear-gradient(180deg, rgba(22, 33, 44, 0.86) 0%, rgba(14, 21, 28, 0.74) 100%);
-    --cl-glass-border: rgba(255, 255, 255, 0.14);
-    --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.30), 0 8px 28px -6px rgba(0, 0, 0, 0.50);
-    --cl-glass-filter: blur(22px) saturate(160%);
-    --cl-grid-line: rgba(148, 178, 206, 0.065);
-    --cl-atmosphere-tint: rgba(77, 169, 232, 0.11);
-  }
+  --cl-grid-line: rgba(47, 39, 206, 0.055);
+  --cl-atmosphere-tint: rgba(222, 220, 255, 0.55);
 }
 
 @theme inline {
@@ -330,9 +257,658 @@ button, [role="button"] {
   .cl-hover-lift {
     transition: none;
   }
+  .cl-word-loader-word {
+    animation: none;
+  }
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+  }
+}
+
+/* ===================================================================
+   Rotating Word Loader
+   =================================================================== */
+
+.cl-word-loader-card {
+  background: transparent;
+  padding: 0;
+}
+
+.cl-word-loader {
+  color: var(--cl-text-secondary);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 18px;
+  line-height: 28px;
+  box-sizing: content-box;
+  height: 28px;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+}
+
+.cl-word-loader-card--sm .cl-word-loader {
+  font-size: 14px;
+  line-height: 22px;
+  height: 22px;
+  padding: 2px 4px;
+}
+
+.cl-word-loader-words {
+  overflow: hidden;
+  position: relative;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 22%,
+    #000 78%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 22%,
+    #000 78%,
+    transparent 100%
+  );
+}
+
+.cl-word-loader-word {
+  display: block;
+  height: 100%;
+  padding-left: 6px;
+  color: #956afa;
+  animation: cl_word_spin 4s infinite;
+}
+
+@keyframes cl_word_spin {
+  10% {
+    transform: translateY(-102%);
+  }
+  25% {
+    transform: translateY(-100%);
+  }
+  35% {
+    transform: translateY(-202%);
+  }
+  50% {
+    transform: translateY(-200%);
+  }
+  60% {
+    transform: translateY(-302%);
+  }
+  75% {
+    transform: translateY(-300%);
+  }
+  85% {
+    transform: translateY(-402%);
+  }
+  100% {
+    transform: translateY(-400%);
+  }
+}
+
+/* ===================================================================
+   From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/horrible-husky-70
+   MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+   =================================================================== */
+
+.cl-jelly-btn {
+  position: relative;
+  width: 136px;
+  height: 38px;
+  border-radius: 32px;
+  border: none;
+  background-color: #0000ff;
+  color: white;
+  box-shadow:
+    0px 8px 8px rgb(135, 135, 255) inset,
+    0px 5px 10px rgba(5, 5, 5, 0.212),
+    0px -8px 8px rgb(0, 0, 195) inset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cl-jelly-btn::before {
+  width: 70%;
+  height: 2px;
+  position: absolute;
+  background-color: rgba(250, 250, 250, 0.678);
+  content: "";
+  filter: blur(1px);
+  top: 5px;
+  border-radius: 50%;
+}
+
+.cl-jelly-btn::after {
+  width: 70%;
+  height: 2px;
+  position: absolute;
+  background-color: rgba(250, 250, 250, 0.137);
+  content: "";
+  filter: blur(1px);
+  bottom: 5px;
+  border-radius: 50%;
+}
+
+.cl-jelly-btn:hover {
+  animation: cl-jello-horizontal 0.9s both;
+}
+
+@keyframes cl-jello-horizontal {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  30% {
+    transform: scale3d(1.25, 0.75, 1);
+  }
+  40% {
+    transform: scale3d(0.75, 1.25, 1);
+  }
+  50% {
+    transform: scale3d(1.15, 0.85, 1);
+  }
+  65% {
+    transform: scale3d(0.95, 1.05, 1);
+  }
+  75% {
+    transform: scale3d(1.05, 0.95, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+/* ===================================================================
+   From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/evil-chicken-13
+   MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+   =================================================================== */
+
+.cl-documents-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  height: 32px;
+  border: none;
+  padding: 0px 12px;
+  border-radius: var(--cl-radius-md);
+  background-color: #89CFF0;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.3s, transform 0.3s;
+}
+
+.cl-documents-folder {
+  width: 22px;
+  height: fit-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cl-documents-file-back {
+  z-index: 1;
+  width: 80%;
+  height: auto;
+}
+
+.cl-documents-file-page {
+  width: 50%;
+  height: auto;
+  position: absolute;
+  z-index: 2;
+  transition: transform 0.3s ease-out;
+}
+
+.cl-documents-file-front {
+  width: 85%;
+  height: auto;
+  position: absolute;
+  z-index: 3;
+  opacity: 0.95;
+  transform-origin: bottom;
+  transition: transform 0.3s ease-out;
+}
+
+.cl-documents-text {
+  color: #050315;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .cl-documents-btn {
+    min-height: 32px;
+    height: 32px;
+    padding: 0px 10px;
+    gap: 6px;
+  }
+  .cl-documents-folder {
+    width: 20px;
+  }
+  .cl-documents-text {
+    font-size: 12px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cl-documents-btn:hover .cl-documents-file-page {
+    transform: translateY(-5px);
+  }
+  .cl-documents-btn:hover {
+    background-color: #76C3EB;
+  }
+  .cl-documents-btn:hover .cl-documents-file-front {
+    transform: rotateX(30deg);
+  }
+}
+
+.cl-documents-btn:active {
+  transform: scale(0.95);
+}
+
+/* ===================================================================
+   From Uiverse.io by MikeAndrewDesigner - https://uiverse.io/MikeAndrewDesigner/fuzzy-duck-40
+   MIT License, Copyright (c) MikeAndrewDesigner (Mike Andrew)
+   =================================================================== */
+
+.cl-fuzzy-duck-pattern {
+  width: 100%;
+  height: 100%;
+  --s: 60px;
+  --c1: #180a22;
+  --c2: #5b42f3;
+  background-color: var(--c1);
+  background-image:
+    radial-gradient(25% 25% at 25% 25%, var(--c1) 99%, rgba(0, 0, 0, 0) 101%),
+    radial-gradient(25% 25% at 25% 25%, var(--c1) 99%, rgba(0, 0, 0, 0) 101%),
+    radial-gradient(50% 50%, var(--c2) 98%, rgba(0, 0, 0, 0)),
+    repeating-conic-gradient(var(--c2) 0 50%, var(--c1) 0 100%);
+  background-position:
+    var(--s) var(--s),
+    0 0,
+    0 0,
+    calc(0.5 * var(--s)) 0;
+  background-size:
+    calc(2 * var(--s)) calc(2 * var(--s)),
+    calc(2 * var(--s)) calc(2 * var(--s)),
+    var(--s) var(--s),
+    calc(2 * var(--s)) var(--s);
+}
+
+/* ===================================================================
+   From Uiverse.io by kencode7 - https://uiverse.io/kencode7/perfect-puma-86
+   MIT License, Copyright (c) kencode7 (Kenneth Nwobi)
+   =================================================================== */
+
+.cl-perfect-puma-pattern {
+  width: 100%;
+  height: 100%;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #fff 0%,
+      #fff 40%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(to right, #0ed2da, #5f29c7);
+  position: relative;
+  overflow: hidden;
+}
+
+.cl-perfect-puma-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(90deg, #ccc 1px, transparent 1px);
+  background-size: 50px 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0) 70%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0) 70%
+  );
+}
+
+/* ===================================================================
+   From Uiverse.io by Smit-Prajapati - https://uiverse.io/Smit-Prajapati/smart-liger-5
+   MIT License, Copyright (c) Smit-Prajapati (Smit Prajapati)
+   =================================================================== */
+
+.cl-liger-parent {
+  width: 290px;
+  height: 300px;
+  perspective: 1000px;
+}
+
+.cl-liger-card {
+  position: relative;
+  height: 100%;
+  border-radius: 50px;
+  background: linear-gradient(135deg, rgb(0, 255, 214) 0%, rgb(8, 226, 96) 100%);
+  transition: all 0.5s ease-in-out;
+  transform-style: preserve-3d;
+  box-shadow:
+    rgba(5, 71, 17, 0) 40px 50px 25px -40px,
+    rgba(5, 71, 17, 0.2) 0px 25px 25px -5px;
+}
+
+.cl-liger-glass {
+  transform-style: preserve-3d;
+  position: absolute;
+  inset: 8px;
+  border-radius: 55px;
+  border-top-right-radius: 100%;
+  background: linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.349) 0%,
+    rgba(255, 255, 255, 0.815) 100%
+  );
+  transform: translate3d(0px, 0px, 25px);
+  border-left: 1px solid white;
+  border-bottom: 1px solid white;
+  transition: all 0.5s ease-in-out;
+}
+
+.cl-liger-content {
+  padding: 100px 60px 0px 30px;
+  transform: translate3d(0, 0, 26px);
+}
+
+.cl-liger-title {
+  display: block;
+  color: #00894d;
+  font-weight: 900;
+  font-size: 20px;
+}
+
+.cl-liger-text {
+  display: block;
+  color: rgba(0, 137, 78, 0.7647058824);
+  font-size: 15px;
+  margin-top: 20px;
+}
+
+.cl-liger-bottom {
+  padding: 10px 12px;
+  transform-style: preserve-3d;
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: translate3d(0, 0, 26px);
+}
+
+.cl-liger-view-more {
+  display: flex;
+  align-items: center;
+  width: 40%;
+  justify-content: flex-end;
+  transition: all 0.2s ease-in-out;
+}
+
+.cl-liger-view-more:hover {
+  transform: translate3d(0, 0, 10px);
+}
+
+.cl-liger-view-more-btn {
+  background: none;
+  border: none;
+  color: #00c37b;
+  font-weight: bolder;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cl-liger-view-more-svg {
+  fill: none;
+  stroke: #00c37b;
+  stroke-width: 3px;
+  max-height: 15px;
+}
+
+.cl-liger-social-container {
+  display: flex;
+  gap: 10px;
+  transform-style: preserve-3d;
+}
+
+.cl-liger-social-btn {
+  width: 30px;
+  aspect-ratio: 1;
+  padding: 5px;
+  background: rgb(255, 255, 255);
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-content: center;
+  box-shadow: rgba(5, 71, 17, 0.5) 0px 7px 5px -5px;
+  cursor: pointer;
+}
+
+.cl-liger-social-btn:first-child {
+  transition:
+    transform 0.2s ease-in-out 0.4s,
+    box-shadow 0.2s ease-in-out 0.4s;
+}
+
+.cl-liger-social-btn:nth-child(2) {
+  transition:
+    transform 0.2s ease-in-out 0.6s,
+    box-shadow 0.2s ease-in-out 0.6s;
+}
+
+.cl-liger-social-btn:nth-child(3) {
+  transition:
+    transform 0.2s ease-in-out 0.8s,
+    box-shadow 0.2s ease-in-out 0.8s;
+}
+
+.cl-liger-social-svg {
+  width: 15px;
+  fill: #00894d;
+}
+
+.cl-liger-social-btn:hover {
+  background: black;
+}
+
+.cl-liger-social-btn:hover .cl-liger-social-svg {
+  fill: white;
+}
+
+.cl-liger-social-btn:active {
+  background: rgb(255, 234, 0);
+}
+
+.cl-liger-social-btn:active .cl-liger-social-svg {
+  fill: black;
+}
+
+.cl-liger-logo {
+  position: absolute;
+  right: 0;
+  top: 0;
+  transform-style: preserve-3d;
+}
+
+.cl-liger-circle {
+  display: block;
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 0;
+  right: 0;
+  box-shadow: rgba(100, 100, 111, 0.2) -10px 10px 20px 0px;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  background: rgba(0, 249, 203, 0.2);
+  transition: all 0.5s ease-in-out;
+}
+
+.cl-liger-circle1 {
+  width: 170px;
+  transform: translate3d(0, 0, 20px);
+  top: 8px;
+  right: 8px;
+}
+
+.cl-liger-circle2 {
+  width: 140px;
+  transform: translate3d(0, 0, 40px);
+  top: 10px;
+  right: 10px;
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+  transition-delay: 0.4s;
+}
+
+.cl-liger-circle3 {
+  width: 110px;
+  transform: translate3d(0, 0, 60px);
+  top: 17px;
+  right: 17px;
+  transition-delay: 0.8s;
+}
+
+.cl-liger-circle4 {
+  width: 80px;
+  transform: translate3d(0, 0, 80px);
+  top: 23px;
+  right: 23px;
+  transition-delay: 1.2s;
+}
+
+.cl-liger-circle5 {
+  width: 50px;
+  transform: translate3d(0, 0, 100px);
+  top: 30px;
+  right: 30px;
+  display: grid;
+  place-content: center;
+  transition-delay: 1.6s;
+}
+
+.cl-liger-logo-svg {
+  width: 20px;
+  fill: white;
+}
+
+.cl-liger-parent:hover .cl-liger-card {
+  transform: rotate3d(1, 1, 0, 30deg);
+  box-shadow:
+    rgba(5, 71, 17, 0.3) 30px 50px 25px -40px,
+    rgba(5, 71, 17, 0.1) 0px 25px 30px 0px;
+}
+
+.cl-liger-parent:hover .cl-liger-social-btn {
+  transform: translate3d(0, 0, 50px);
+  box-shadow: rgba(5, 71, 17, 0.2) -5px 20px 10px 0px;
+}
+
+.cl-liger-parent:hover .cl-liger-circle2 {
+  transform: translate3d(0, 0, 60px);
+}
+
+.cl-liger-parent:hover .cl-liger-circle3 {
+  transform: translate3d(0, 0, 80px);
+}
+
+.cl-liger-parent:hover .cl-liger-circle4 {
+  transform: translate3d(0, 0, 100px);
+}
+
+.cl-liger-parent:hover .cl-liger-circle5 {
+  transform: translate3d(0, 0, 120px);
+}
+
+/* Light-blue SmartLigerCard wrapper for WorkspaceShowcase */
+.cl-liger-showcase-parent {
+  perspective: 1200px;
+}
+
+.cl-liger-showcase-card {
+  position: relative;
+  border-radius: 36px;
+  padding: 10px;
+  background: linear-gradient(135deg, #4db3ff 0%, #008cff 55%, #006fe6 100%);
+  transform-style: preserve-3d;
+  transition: transform 0.5s ease-in-out, box-shadow 0.5s ease-in-out;
+  box-shadow:
+    rgba(0, 140, 255, 0.16) 30px 40px 25px -32px,
+    rgba(0, 140, 255, 0.28) 0px 25px 30px -8px;
+}
+
+.cl-liger-showcase-glass {
+  position: relative;
+  border-radius: 28px;
+  border-top-right-radius: 72px;
+  background: linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.94) 100%
+  );
+  border-left: 1px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+  transform: translate3d(0px, 0px, 20px);
+  transition: transform 0.5s ease-in-out;
+}
+
+.cl-liger-showcase-circle {
+  display: block;
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: rgba(0, 140, 255, 0.22) -10px 10px 20px 0px;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  background: rgba(0, 140, 255, 0.24);
+  transition: transform 0.5s ease-in-out;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cl-liger-showcase-parent:hover .cl-liger-showcase-card {
+    transform: rotate3d(1, 0.55, 0, 7deg);
+    box-shadow:
+      rgba(0, 140, 255, 0.30) 24px 44px 28px -30px,
+      rgba(0, 140, 255, 0.24) 0px 28px 34px 0px;
+  }
+  .cl-liger-showcase-parent:hover .cl-liger-circle2 {
+    transform: translate3d(0, 0, 55px);
+  }
+  .cl-liger-showcase-parent:hover .cl-liger-circle3 {
+    transform: translate3d(0, 0, 75px);
+  }
+  .cl-liger-showcase-parent:hover .cl-liger-circle4 {
+    transform: translate3d(0, 0, 95px);
   }
 }

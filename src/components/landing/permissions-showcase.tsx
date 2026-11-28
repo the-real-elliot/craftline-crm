@@ -5,6 +5,7 @@ import { Check, Minus, Shield } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ContainerScroll } from '@/components/ui/container-scroll-animation';
 import { ROLE_DEFINITIONS } from '@/lib/constants/roles';
 import { hasPermission, type Permission } from '@/lib/types/permissions';
 import type { Role } from '@/lib/types/member';
@@ -93,7 +94,7 @@ export function PermissionsShowcase() {
           data-perm-reveal
         >
           <div className="max-w-xl">
-            <p className="font-mono text-xs text-cl-primary-deep mb-2.5">Five-Role RBAC Matrix</p>
+            <p className="font-mono text-xs font-medium text-[#433bff] mb-2.5">Five-Role RBAC Matrix</p>
             <h2
               id="permissions-heading"
               className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-cl-text-primary leading-[1.15]"
@@ -110,7 +111,7 @@ export function PermissionsShowcase() {
           <div
             role="tablist"
             aria-label="Inspect Craftline roles"
-            className="inline-flex items-center gap-1 p-1 rounded-[var(--cl-radius-lg)] border border-cl-border bg-cl-bg/80 overflow-x-auto max-w-full shrink-0"
+            className="inline-flex w-fit self-center xl:self-auto items-center gap-0.5 p-1 rounded-full bg-white border border-[#e3e8ee] shadow-[0_1px_1px_rgba(14,17,22,0.04),0_20px_40px_-24px_rgba(14,17,22,0.18)] overflow-x-auto max-w-full shrink-0"
           >
             {ROLE_DEFINITIONS.map((roleDef) => {
               const active = roleDef.id === selectedRole;
@@ -121,10 +122,10 @@ export function PermissionsShowcase() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedRole(roleDef.id)}
-                  className={`h-8 px-3 rounded-[var(--cl-radius-md)] text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
+                  className={`inline-flex items-center justify-center h-8 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-[background-color,color,box-shadow] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(46,125,239,0.32)] cursor-pointer ${
                     active
-                      ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm border border-cl-border/80'
-                      : 'text-cl-text-secondary hover:text-cl-text-primary'
+                      ? 'bg-[#0e1116] text-white shadow-[0_1px_1px_rgba(14,17,22,0.06),0_8px_18px_-10px_rgba(14,17,22,0.5)]'
+                      : 'text-[#5b6472] hover:text-[#0e1116]'
                   }`}
                 >
                   {roleDef.label}
@@ -135,11 +136,12 @@ export function PermissionsShowcase() {
         </div>
 
         {/* Role Summary + Live Capability Table */}
-        <div
-          ref={matrixRef}
-          className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-          data-perm-reveal
-        >
+        <ContainerScroll frameless compact>
+          <div
+            ref={matrixRef}
+            className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+            data-perm-reveal
+          >
           <div className="lg:col-span-4 rounded-[var(--cl-radius-xl)] border border-cl-border bg-cl-surface p-5 shadow-cl-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-cl-text-primary">
@@ -196,6 +198,7 @@ export function PermissionsShowcase() {
             </ul>
           </div>
         </div>
+        </ContainerScroll>
       </div>
     </section>
   );

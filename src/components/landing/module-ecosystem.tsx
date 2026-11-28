@@ -16,6 +16,7 @@ import {
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ContainerScroll } from '@/components/ui/container-scroll-animation';
 import { MODULE_REGISTRY } from '@/lib/constants/modules';
 import { DEFAULT_PIPELINE_STAGES } from '@/lib/types/crm';
 
@@ -75,7 +76,9 @@ export function ModuleEcosystem() {
       aria-labelledby="modules-heading"
       className="scroll-mt-24 border-b border-cl-border"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
+        <ContainerScroll frameless compact>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         {/* Left Featured CRM Spotlight */}
         <div
           data-mod-reveal
@@ -232,6 +235,8 @@ export function ModuleEcosystem() {
             })}
           </ul>
         </div>
+          </div>
+        </ContainerScroll>
       </div>
     </section>
   );

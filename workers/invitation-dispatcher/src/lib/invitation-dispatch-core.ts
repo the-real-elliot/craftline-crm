@@ -130,7 +130,7 @@ export function resolveAllowedOrigin(
   const normalizedRequestOrigin = requestOrigin.trim().replace(/\/+$/, '');
   const allowedList = (
     allowedOriginsCsv ||
-    'https://craftline.site,https://craftline-65861.web.app,https://craftline-65861.firebaseapp.com'
+    'https://craftline.site,https://craftline-64762.web.app,https://craftline-64762.firebaseapp.com'
   )
     .split(',')
     .map((entry) => entry.trim().replace(/\/+$/, ''))

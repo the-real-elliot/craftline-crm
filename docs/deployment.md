@@ -1,4 +1,4 @@
-# Craftline — Deployment Guide (Vercel Free/Hobby + Firebase Spark)
+# Craftline â€” Deployment Guide (Vercel Free/Hobby + Firebase Spark)
 
 Craftline is engineered for **zero-cost** deployment on **Vercel Free/Hobby** and **Firebase Spark**.
 
@@ -6,12 +6,12 @@ Craftline is engineered for **zero-cost** deployment on **Vercel Free/Hobby** an
 
 ## 1. Deploy Firestore Rules & Indexes
 
-Before deploying the frontend, publish `firestore.rules` and `firestore.indexes.json` to your Firebase project (`craftline-65861`):
+Before deploying the frontend, publish `firestore.rules` and `firestore.indexes.json` to your Firebase project (`craftline-64762`):
 
 1. Using Firebase CLI:
    ```bash
    npx -y firebase-tools@latest login
-   npx -y firebase-tools@latest use craftline-65861
+   npx -y firebase-tools@latest use craftline-64762
    npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes
    ```
 2. Or paste the contents of `firestore.rules` into **Firebase Console > Firestore Database > Rules** and click **Publish**.

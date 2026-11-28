@@ -1,205 +1,294 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
   Award,
   Briefcase,
+  Building2,
+  CalendarDays,
   CheckSquare,
-  MessageSquare,
+  LifeBuoy,
+  TrendingUp,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { CrmModuleGuard } from '@/components/crm/crm-module-guard';
 import { CrmSubnav } from '@/components/crm/crm-subnav';
+import { useCrmData } from '@/components/crm/crm-data-context';
+import {
+  DonutBreakdownChart,
+  MonthlyRevenueChart,
+  PipelineFunnelChart,
+} from '@/components/crm/crm-charts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
-import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { LoadingScreen } from '@/components/feedback/loading-screen';
+import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { ROUTES } from '@/lib/constants/routes';
 import {
-  DEFAULT_PIPELINE_STAGES,
   calculateWeightedDealValue,
+  formatCrmCurrency,
   getStageProbability,
   getTodayYmd,
   isTaskOverdue,
-  type CrmContact,
-  type CrmDeal,
-  type CrmInteraction,
-  type CrmLead,
-  type CrmTask,
+  isTicketSlaBreached,
   type DealStage,
 } from '@/lib/types/crm';
-import { getWorkspaceContacts } from '@/lib/services/crm-contacts-service';
-import { getWorkspaceLeads } from '@/lib/services/crm-leads-service';
-import { getPipelineStages, getWorkspaceDeals } from '@/lib/services/crm-deals-service';
-import { getWorkspaceTasks } from '@/lib/services/crm-tasks-service';
-import { getWorkspaceInteractions } from '@/lib/services/crm-interactions-service';
-import { getWorkspaceActivity, type ActivityLog } from '@/lib/services/activity-service';
-import { formatRelativeTime } from '@/lib/utils/format';
+import { formatDateTime, formatRelativeTime } from '@/lib/utils/format';
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-const STAGE_BAR_COLORS: Record<DealStage, string> = {
-  new: 'bg-cl-primary-light',
-  contacted: 'bg-cl-primary/75',
-  qualified: 'bg-cl-primary',
-  proposal: 'bg-cl-primary-deep/85',
-  negotiation: 'bg-cl-primary-deep',
-  won: 'bg-cl-success',
-  lost: 'bg-cl-error/65',
+const STAGE_COLORS: Record<DealStage, string> = {
+  new: '#818cf8',
+  contacted: '#6366f1',
+  qualified: '#4f46e5',
+  proposal: '#3b82f6',
+  negotiation: '#0ea5e9',
+  won: '#16a34a',
+  lost: '#ef4444',
 };
 
+const SOURCE_COLORS = [
+  '#433bff',
+  '#0ea5e9',
+  '#16a34a',
+  '#d97706',
+  '#8b5cf6',
+  '#ec4899',
+  '#64748b',
+];
+
 function CrmDashboardInner() {
+  const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
+  const {
+    accounts,
+    contacts,
+    leads,
+    deals,
+    tasks,
+    meetings,
+    tickets,
+    crmActivities,
+    stages,
+    crmSettings,
+    loading,
+    error,
+    refreshCrmData,
+  } = useCrmData();
 
-  const [contacts, setContacts] = useState<CrmContact[]>([]);
-  const [leads, setLeads] = useState<CrmLead[]>([]);
-  const [deals, setDeals] = useState<CrmDeal[]>([]);
-  const [tasks, setTasks] = useState<CrmTask[]>([]);
-  const [interactions, setInteractions] = useState<CrmInteraction[]>([]);
-  const [activities, setActivities] = useState<ActivityLog[]>([]);
-  const [stages, setStages] = useState(DEFAULT_PIPELINE_STAGES);
-  const [dateRange, setDateRange] = useState<'all' | '30d' | '90d'>('all');
-  const [referenceNowMs, setReferenceNowMs] = useState(0);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{ key: string | null; error: string | null }>({
-    key: null,
-    error: null,
-  });
+  const [dateRange, setDateRange] = useState<'all' | '30d' | '90d' | '365d'>('all');
+  const [ownerScope, setOwnerScope] = useState<'all' | 'mine'>('all');
+  const [nowRefMs, setNowRefMs] = useState<number>(() => Date.now());
 
-  const expectedKey = currentWorkspace?.id ? `${currentWorkspace.id}:${reloadKey}` : null;
-  const loading = Boolean(expectedKey) && fetchState.key !== expectedKey;
-  const loadError = fetchState.key === expectedKey ? fetchState.error : null;
-
-  useEffect(() => {
-    if (!currentWorkspace?.id || !expectedKey) return;
-    let mounted = true;
-    const wsId = currentWorkspace.id;
-    const key = expectedKey;
-
-    Promise.all([
-      getWorkspaceContacts(wsId),
-      getWorkspaceLeads(wsId),
-      getWorkspaceDeals(wsId),
-      getWorkspaceTasks(wsId),
-      getWorkspaceInteractions(wsId, 20).catch(() => []),
-      getWorkspaceActivity(wsId, 12).catch(() => []),
-      getPipelineStages(wsId).catch(() => DEFAULT_PIPELINE_STAGES),
-    ])
-      .then(([c, l, d, t, i, a, s]) => {
-        if (!mounted) return;
-        setContacts(c);
-        setLeads(l);
-        setDeals(d);
-        setTasks(t);
-        setInteractions(i);
-        setActivities(a.filter((log) => log.entityType.startsWith('crm') || log.action.startsWith('crm')));
-        setStages(s);
-        setReferenceNowMs(Date.now());
-        setFetchState({ key, error: null });
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setFetchState({
-          key,
-          error: err instanceof Error ? err.message : 'Unable to load CRM overview.',
-        });
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [currentWorkspace?.id, expectedKey]);
+  const currency = crmSettings.currency;
+  const fmtCurrency = (v: number) => formatCrmCurrency(v, currency);
+  const currentUid = user?.uid ?? null;
 
   const cutoffMs = useMemo(() => {
-    if (dateRange === 'all' || referenceNowMs === 0) return null;
-    const days = dateRange === '30d' ? 30 : 90;
-    return referenceNowMs - days * 24 * 60 * 60 * 1000;
-  }, [dateRange, referenceNowMs]);
+    if (dateRange === 'all') return null;
+    const days = dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : 365;
+    return nowRefMs - days * 24 * 60 * 60 * 1000;
+  }, [dateRange, nowRefMs]);
 
   const scopedContacts = useMemo(
-    () => (cutoffMs ? contacts.filter((c) => c.createdAt.getTime() >= cutoffMs) : contacts),
-    [contacts, cutoffMs]
+    () =>
+      contacts.filter((c) => {
+        if (cutoffMs && c.createdAt.getTime() < cutoffMs) return false;
+        if (ownerScope === 'mine' && currentUid && c.assignedTo !== currentUid && c.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [contacts, cutoffMs, ownerScope, currentUid]
+  );
+
+  const scopedAccounts = useMemo(
+    () =>
+      accounts.filter((a) => {
+        if (cutoffMs && a.createdAt.getTime() < cutoffMs) return false;
+        if (ownerScope === 'mine' && currentUid && a.assignedTo !== currentUid && a.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [accounts, cutoffMs, ownerScope, currentUid]
   );
 
   const scopedLeads = useMemo(
-    () => (cutoffMs ? leads.filter((l) => l.createdAt.getTime() >= cutoffMs) : leads),
-    [leads, cutoffMs]
+    () =>
+      leads.filter((l) => {
+        if (cutoffMs && l.createdAt.getTime() < cutoffMs) return false;
+        if (ownerScope === 'mine' && currentUid && l.assignedTo !== currentUid && l.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [leads, cutoffMs, ownerScope, currentUid]
   );
 
   const scopedDeals = useMemo(
-    () => (cutoffMs ? deals.filter((d) => d.createdAt.getTime() >= cutoffMs) : deals),
-    [deals, cutoffMs]
-  );
-
-  const scopedInteractions = useMemo(
     () =>
-      (cutoffMs
-        ? interactions.filter((i) => i.occurredAt.getTime() >= cutoffMs)
-        : interactions
-      ).slice(0, 8),
-    [interactions, cutoffMs]
+      deals.filter((d) => {
+        if (cutoffMs && d.createdAt.getTime() < cutoffMs) return false;
+        if (ownerScope === 'mine' && currentUid && d.assignedTo !== currentUid && d.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [deals, cutoffMs, ownerScope, currentUid]
   );
 
-  const activeDeals = useMemo(() => scopedDeals.filter((d) => d.status === 'open'), [scopedDeals]);
+  const scopedTickets = useMemo(
+    () =>
+      tickets.filter((t) => {
+        if (cutoffMs && t.createdAt.getTime() < cutoffMs) return false;
+        if (ownerScope === 'mine' && currentUid && t.assignedTo !== currentUid && t.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [tickets, cutoffMs, ownerScope, currentUid]
+  );
+
+  const openDeals = useMemo(() => scopedDeals.filter((d) => d.status === 'open'), [scopedDeals]);
   const wonDeals = useMemo(() => scopedDeals.filter((d) => d.status === 'won'), [scopedDeals]);
+  const lostDeals = useMemo(() => scopedDeals.filter((d) => d.status === 'lost'), [scopedDeals]);
 
   const openPipelineValue = useMemo(
-    () => activeDeals.reduce((sum, d) => sum + d.value, 0),
-    [activeDeals]
+    () => openDeals.reduce((sum, d) => sum + d.value, 0),
+    [openDeals]
   );
-
   const weightedPipelineValue = useMemo(
-    () => activeDeals.reduce((sum, d) => sum + calculateWeightedDealValue(d, stages), 0),
-    [activeDeals, stages]
+    () => openDeals.reduce((sum, d) => sum + calculateWeightedDealValue(d, stages), 0),
+    [openDeals, stages]
   );
-
-  const wonRevenue = useMemo(
-    () => wonDeals.reduce((sum, d) => sum + d.value, 0),
-    [wonDeals]
-  );
+  const wonRevenue = useMemo(() => wonDeals.reduce((sum, d) => sum + d.value, 0), [wonDeals]);
+  const closedCount = wonDeals.length + lostDeals.length;
+  const winRate = closedCount > 0 ? Math.round((wonDeals.length / closedCount) * 100) : 0;
 
   const convertedLeads = useMemo(
     () => scopedLeads.filter((l) => l.status === 'converted').length,
     [scopedLeads]
   );
+  const leadConversionRate =
+    scopedLeads.length > 0 ? Math.round((convertedLeads / scopedLeads.length) * 100) : 0;
 
-  const conversionRate = useMemo(() => {
-    if (scopedLeads.length === 0) return 0;
-    return Math.round((convertedLeads / scopedLeads.length) * 100);
-  }, [scopedLeads.length, convertedLeads]);
+  const openTickets = useMemo(
+    () => scopedTickets.filter((t) => t.status !== 'resolved' && t.status !== 'closed'),
+    [scopedTickets]
+  );
+  const breachedTicketsCount = useMemo(
+    () => openTickets.filter((t) => isTicketSlaBreached(t)).length,
+    [openTickets]
+  );
 
   const todayYmd = getTodayYmd();
-  const openTasks = useMemo(() => tasks.filter((t) => !t.completed), [tasks]);
-  const overdueCount = useMemo(
+  const openTasks = useMemo(
+    () =>
+      tasks.filter((t) => {
+        if (t.completed) return false;
+        if (ownerScope === 'mine' && currentUid && t.assignedTo !== currentUid && t.createdBy !== currentUid)
+          return false;
+        return true;
+      }),
+    [tasks, ownerScope, currentUid]
+  );
+  const overdueTasksCount = useMemo(
     () => openTasks.filter((t) => isTaskOverdue(t, todayYmd)).length,
     [openTasks, todayYmd]
   );
-  const upcomingTasks = useMemo(() => openTasks.slice(0, 6), [openTasks]);
+
+  const upcomingMeetings = useMemo(
+    () =>
+      meetings
+        .filter((m) => m.status === 'scheduled' && m.endAt.getTime() >= nowRefMs - 3600_000)
+        .slice(0, 5),
+    [meetings, nowRefMs]
+  );
+
+  const funnelData = useMemo(
+    () =>
+      stages.map((s) => {
+        const list = scopedDeals.filter((d) => d.stage === s.id);
+        return {
+          id: s.id,
+          label: s.label,
+          count: list.length,
+          value: list.reduce((sum, d) => sum + d.value, 0),
+          weightedValue: list.reduce((sum, d) => sum + calculateWeightedDealValue(d, stages), 0),
+          probability: getStageProbability(s.id, stages),
+          color: STAGE_COLORS[s.id] ?? '#433bff',
+        };
+      }),
+    [stages, scopedDeals]
+  );
+
+  const monthlyRevenueData = useMemo(() => {
+    const monthsMap = new Map<string, { label: string; wonValue: number; openValue: number; sortKey: string }>();
+    const base = new Date(nowRefMs);
+    for (let offset = -2; offset <= 3; offset++) {
+      const d = new Date(base.getFullYear(), base.getMonth() + offset, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+      monthsMap.set(key, { label, wonValue: 0, openValue: 0, sortKey: key });
+    }
+
+    for (const deal of scopedDeals) {
+      let ym = '';
+      if (deal.expectedCloseDate && /^\d{4}-\d{2}/.test(deal.expectedCloseDate)) {
+        ym = deal.expectedCloseDate.slice(0, 7);
+      } else {
+        const dt = deal.updatedAt;
+        ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      }
+      const bucket = monthsMap.get(ym);
+      if (!bucket) continue;
+      if (deal.status === 'won') bucket.wonValue += deal.value;
+      if (deal.status === 'open') bucket.openValue += deal.value;
+    }
+
+    return Array.from(monthsMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  }, [scopedDeals, nowRefMs]);
+
+  const leadSourceSlices = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const l of scopedLeads) {
+      counts.set(l.source, (counts.get(l.source) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([label, value], i) => ({
+      label,
+      value,
+      color: SOURCE_COLORS[i % SOURCE_COLORS.length],
+    }));
+  }, [scopedLeads]);
+
+  const topAccounts = useMemo(() => {
+    const pipelineByAcc = new Map<string, number>();
+    for (const d of openDeals) {
+      if (d.accountId) {
+        pipelineByAcc.set(d.accountId, (pipelineByAcc.get(d.accountId) ?? 0) + d.value);
+      }
+    }
+    return [...scopedAccounts]
+      .sort((a, b) => (pipelineByAcc.get(b.id) ?? 0) - (pipelineByAcc.get(a.id) ?? 0))
+      .slice(0, 5)
+      .map((acc) => ({
+        account: acc,
+        openValue: pipelineByAcc.get(acc.id) ?? 0,
+      }));
+  }, [scopedAccounts, openDeals]);
 
   if (loading) {
-    return <LoadingScreen message="Loading CRM overview…" />;
+    return <LoadingScreen message="Loading Sales & Service Console…" />;
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <div className="flex flex-col gap-6">
         <CrmSubnav />
         <ErrorState
-          title="Unable to load CRM overview"
-          message={loadError}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          title="Unable to load CRM console"
+          message={error}
+          onRetry={() => void refreshCrmData(true)}
         />
       </div>
     );
@@ -207,294 +296,379 @@ function CrmDashboardInner() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">CRM</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">
+            Sales & Service Console
+          </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
-            Customer relationships, leads, pipeline, and follow-ups for {currentWorkspace?.name}.
+            Live revenue pipeline, customer accounts, support cases, and team activity for{' '}
+            <span className="font-medium text-cl-text-primary">{currentWorkspace?.name}</span>.
           </p>
         </div>
-        <div className="w-full sm:w-44">
-          <Select
-            aria-label="Overview date range"
-            value={dateRange}
-            onChange={(e) => {
-              setDateRange(e.target.value as 'all' | '30d' | '90d');
-              setReferenceNowMs(Date.now());
-            }}
-            options={[
-              { value: 'all', label: 'All time' },
-              { value: '30d', label: 'Last 30 days' },
-              { value: '90d', label: 'Last 90 days' },
-            ]}
-          />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-40">
+            <Select
+              aria-label="Record scope"
+              value={ownerScope}
+              onChange={(e) => setOwnerScope(e.target.value as 'all' | 'mine')}
+              options={[
+                { value: 'all', label: 'All team records' },
+                { value: 'mine', label: 'My records' },
+              ]}
+            />
+          </div>
+          <div className="w-40">
+            <Select
+              aria-label="Date range"
+              value={dateRange}
+              onChange={(e) => {
+                setDateRange(e.target.value as 'all' | '30d' | '90d' | '365d');
+                setNowRefMs(Date.now());
+              }}
+              options={[
+                { value: 'all', label: 'All time' },
+                { value: '30d', label: 'Last 30 days' },
+                { value: '90d', label: 'Last 90 days' },
+                { value: '365d', label: 'Last 12 months' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
       <CrmSubnav />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Users className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Contacts
-            </CardDescription>
-            <CardTitle className="text-2xl tabular-nums">{scopedContacts.length}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
-            <span>{scopedContacts.filter((c) => c.status === 'active').length} active</span>
-            <Link href={ROUTES.CRM.CONTACTS} className="text-cl-primary-deep hover:underline">
-              Manage contacts
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <UserCheck className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Leads & Conversion
-            </CardDescription>
-            <CardTitle className="text-2xl tabular-nums">{scopedLeads.length}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
-            <span>
-              {convertedLeads} converted ({conversionRate}%)
-            </span>
-            <Link href={ROUTES.CRM.LEADS} className="text-cl-primary-deep hover:underline">
-              View leads
-            </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Briefcase className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Open Pipeline
-            </CardDescription>
-            <CardTitle className="text-2xl tabular-nums">{formatCurrency(openPipelineValue)}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
-            <span>Weighted: {formatCurrency(Math.round(weightedPipelineValue))}</span>
+      {/* Enterprise KPI Ribbon */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4">
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <Briefcase className="h-3.5 w-3.5 text-cl-primary-deep" />
+            Open Pipeline
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {fmtCurrency(openPipelineValue)}
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span>Weighted: {fmtCurrency(weightedPipelineValue)}</span>
             <Link href={ROUTES.CRM.PIPELINE} className="text-cl-primary-deep hover:underline">
-              Pipeline
+              Board
             </Link>
-          </CardContent>
+          </p>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Award className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Closed Won
-            </CardDescription>
-            <CardTitle className="text-2xl tabular-nums">{formatCurrency(wonRevenue)}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-2 flex items-center justify-between text-xs text-cl-text-secondary">
-            <span>{wonDeals.length} won deals</span>
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <Award className="h-3.5 w-3.5 text-cl-success" />
+            Closed Won
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {fmtCurrency(wonRevenue)}
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span>
+              {wonDeals.length} won · {winRate}% win rate
+            </span>
             <Link href={ROUTES.CRM.DEALS} className="text-cl-primary-deep hover:underline">
-              All deals
+              Deals
             </Link>
-          </CardContent>
+          </p>
+        </Card>
+
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <UserCheck className="h-3.5 w-3.5 text-cl-primary-deep" />
+            Leads
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {scopedLeads.length}
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span>{leadConversionRate}% converted</span>
+            <Link href={ROUTES.CRM.LEADS} className="text-cl-primary-deep hover:underline">
+              Queue
+            </Link>
+          </p>
+        </Card>
+
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <Building2 className="h-3.5 w-3.5 text-cl-primary-deep" />
+            Accounts & Contacts
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {scopedAccounts.length} <span className="text-sm font-normal text-cl-text-secondary">/ {scopedContacts.length}</span>
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span>{scopedAccounts.filter((a) => a.status === 'customer').length} customers</span>
+            <Link href={ROUTES.CRM.ACCOUNTS} className="text-cl-primary-deep hover:underline">
+              Accounts
+            </Link>
+          </p>
+        </Card>
+
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <LifeBuoy className="h-3.5 w-3.5 text-cl-warning" />
+            Support Cases
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {openTickets.length}
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span className={breachedTicketsCount > 0 ? 'text-cl-error font-medium' : undefined}>
+              {breachedTicketsCount > 0 ? `${breachedTicketsCount} SLA breach` : 'SLA healthy'}
+            </span>
+            <Link href={ROUTES.CRM.SUPPORT} className="text-cl-primary-deep hover:underline">
+              Cases
+            </Link>
+          </p>
+        </Card>
+
+        <Card padding="sm">
+          <p className="text-xs text-cl-text-secondary flex items-center gap-1.5">
+            <CheckSquare className="h-3.5 w-3.5 text-cl-primary-deep" />
+            Tasks & Meetings
+          </p>
+          <p className="text-xl font-semibold text-cl-text-primary mt-1 tabular-nums">
+            {openTasks.length} <span className="text-sm font-normal text-cl-text-secondary">/ {upcomingMeetings.length}</span>
+          </p>
+          <p className="text-[11px] text-cl-text-secondary mt-1 flex items-center justify-between">
+            <span className={overdueTasksCount > 0 ? 'text-cl-error font-medium' : undefined}>
+              {overdueTasksCount} overdue
+            </span>
+            <Link href={ROUTES.CRM.CALENDAR} className="text-cl-primary-deep hover:underline">
+              Calendar
+            </Link>
+          </p>
         </Card>
       </div>
 
-      {/* Pipeline Summary + Upcoming Follow-ups */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2" padding="lg">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Sales Pipeline</CardTitle>
-              <CardDescription>Deal distribution across configured pipeline stages.</CardDescription>
-            </div>
-            <Link href={ROUTES.CRM.PIPELINE} className="text-xs font-medium text-cl-primary-deep hover:underline">
-              Open board
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {scopedDeals.length === 0 ? (
-              <EmptyState
-                icon={Briefcase}
-                title="No deals in pipeline"
-                description="Create your first deal to start tracking pipeline stages and revenue."
-              />
-            ) : (
-              <div className="flex flex-col gap-4">
-                {(() => {
-                  const totalValue = scopedDeals.reduce((s, d) => s + d.value, 0);
-                  return (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between text-xs text-cl-text-secondary">
-                        <span>Total pipeline volume</span>
-                        <span className="font-semibold text-cl-text-primary tabular-nums">
-                          {formatCurrency(totalValue)}
-                        </span>
-                      </div>
-                      <div
-                        className="h-2.5 w-full rounded-full bg-cl-bg border border-cl-border/80 overflow-hidden flex"
-                        role="img"
-                        aria-label="Pipeline value distribution across stages"
-                      >
-                        {stages.map((stage) => {
-                          const stageValue = scopedDeals
-                            .filter((d) => d.stage === stage.id)
-                            .reduce((s, d) => s + d.value, 0);
-                          const pct = totalValue > 0 ? (stageValue / totalValue) * 100 : 0;
-                          if (pct <= 0) return null;
-                          return (
-                            <div
-                              key={stage.id}
-                              style={{ width: `${pct}%` }}
-                              title={`${stage.label}: ${formatCurrency(stageValue)}`}
-                              className={`${STAGE_BAR_COLORS[stage.id] ?? 'bg-cl-primary'} h-full transition-[width] duration-300 ease-out`}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {stages.map((stage) => {
-                    const stageDeals = scopedDeals.filter((d) => d.stage === stage.id);
-                    const stageValue = stageDeals.reduce((s, d) => s + d.value, 0);
-                    return (
-                      <Link
-                        key={stage.id}
-                        href={ROUTES.CRM.PIPELINE}
-                        className="p-3 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/40 hover:border-cl-primary/60 hover:bg-cl-surface/80 transition-colors"
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="text-xs font-medium text-cl-text-secondary truncate">
-                            {stage.label}
-                          </p>
-                          <span className="text-[11px] text-cl-text-muted tabular-nums">
-                            {getStageProbability(stage.id, stages)}%
-                          </span>
-                        </div>
-                        <p className="text-lg font-semibold text-cl-text-primary mt-0.5 tabular-nums">
-                          {stageDeals.length}
-                        </p>
-                        <p className="text-xs text-cl-text-secondary mt-0.5 tabular-nums">
-                          {formatCurrency(stageValue)}
-                        </p>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card padding="lg">
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card padding="lg" className="lg:col-span-6">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <CheckSquare className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-                Upcoming Follow-ups
-                {overdueCount > 0 && (
-                  <Badge variant="error">{overdueCount} overdue</Badge>
-                )}
+                <TrendingUp className="h-4 w-4 text-cl-primary-deep" />
+                Pipeline Funnel by Stage
               </CardTitle>
-              <CardDescription>Open CRM tasks ordered by due date.</CardDescription>
+              <CardDescription>Deal counts, total value, and win probability weights.</CardDescription>
             </div>
-            <Link href={ROUTES.CRM.TASKS} className="text-xs font-medium text-cl-primary-deep hover:underline shrink-0">
-              All tasks
+            <Link href={ROUTES.CRM.REPORTS} className="text-xs font-medium text-cl-primary-deep hover:underline">
+              Full reports
             </Link>
           </CardHeader>
           <CardContent>
-            {upcomingTasks.length === 0 ? (
-              <p className="text-sm text-cl-text-secondary py-4">No pending follow-up tasks.</p>
-            ) : (
-              <ul className="divide-y divide-cl-border">
-                {upcomingTasks.map((t) => {
-                  const overdue = isTaskOverdue(t, todayYmd);
-                  return (
-                    <li key={t.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                      <span className="truncate font-medium text-cl-text-primary">{t.title}</span>
-                      <Badge
-                        variant={
-                          overdue
-                            ? 'error'
-                            : t.priority === 'urgent' || t.priority === 'high'
-                              ? 'warning'
-                              : 'default'
-                        }
-                      >
-                        {overdue ? `Overdue · ${t.dueDate}` : t.dueDate}
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <PipelineFunnelChart data={funnelData} formatCurrency={fmtCurrency} />
+          </CardContent>
+        </Card>
+
+        <Card padding="lg" className="lg:col-span-6">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Revenue & Close Forecast</CardTitle>
+              <CardDescription>Closed Won vs Open expected close volume by month.</CardDescription>
+            </div>
+            <Link href={ROUTES.CRM.DEALS} className="text-xs font-medium text-cl-primary-deep hover:underline">
+              All deals
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <MonthlyRevenueChart data={monthlyRevenueData} formatCurrency={fmtCurrency} />
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent Interactions & CRM Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card padding="lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Recent Interactions
-            </CardTitle>
-            <CardDescription>Manually logged calls, meetings, emails, and notes.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {scopedInteractions.length === 0 ? (
-              <p className="text-sm text-cl-text-secondary py-4">No interactions recorded yet.</p>
-            ) : (
-              <ul className="divide-y divide-cl-border">
-                {scopedInteractions.map((i) => (
-                  <li key={i.id} className="py-2.5 flex items-start justify-between gap-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium text-cl-text-primary truncate">{i.summary}</p>
-                      <p className="text-xs text-cl-text-secondary capitalize">
-                        {i.type} · {i.entityType}: {i.entityName}
-                      </p>
-                    </div>
-                    <span className="text-xs text-cl-text-secondary shrink-0">
-                      {formatRelativeTime(i.occurredAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      {/* Workbench Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Key Accounts + Lead Sources */}
+        <div className="lg:col-span-4 flex flex-col gap-6">
+          <Card padding="lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm">Key Accounts</CardTitle>
+                <CardDescription className="text-xs">Ranked by open pipeline value</CardDescription>
+              </div>
+              <Link href={ROUTES.CRM.ACCOUNTS} className="text-xs font-medium text-cl-primary-deep hover:underline">
+                All
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {topAccounts.length === 0 ? (
+                <p className="text-xs text-cl-text-secondary py-3">
+                  No accounts yet. Create an account or convert a qualified lead.
+                </p>
+              ) : (
+                <ul className="divide-y divide-cl-border">
+                  {topAccounts.map(({ account, openValue }) => (
+                    <li key={account.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          href={`${ROUTES.CRM.ACCOUNTS}?id=${account.id}`}
+                          className="text-sm font-medium text-cl-text-primary hover:text-cl-primary-deep truncate block"
+                        >
+                          {account.name}
+                        </Link>
+                        <p className="text-xs text-cl-text-secondary truncate">
+                          {account.industry || account.accountTier} · {account.status}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-cl-primary-deep tabular-nums shrink-0">
+                        {fmtCurrency(openValue)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card padding="lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
-              Recent CRM Activity
-            </CardTitle>
-            <CardDescription>Workspace audit events for CRM records.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {activities.length === 0 ? (
-              <p className="text-sm text-cl-text-secondary py-4">No CRM activity recorded yet.</p>
-            ) : (
-              <ul className="divide-y divide-cl-border">
-                {activities.map((a) => (
-                  <li key={a.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                    <span className="text-cl-text-primary font-medium truncate">{a.action}</span>
-                    <span className="text-xs text-cl-text-secondary shrink-0">
-                      {formatRelativeTime(a.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+          <Card padding="lg">
+            <CardHeader>
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Users className="h-4 w-4 text-cl-primary-deep" />
+                Lead Source Breakdown
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {convertedLeads} of {scopedLeads.length} leads converted ({leadConversionRate}%)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DonutBreakdownChart
+                slices={leadSourceSlices}
+                centerLabel="Total Leads"
+                centerValue={scopedLeads.length}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Center: Recent CRM Activity Stream */}
+        <div className="lg:col-span-4 flex flex-col gap-6">
+          <Card padding="lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-cl-primary-deep" />
+                  Live CRM Activity
+                </CardTitle>
+                <CardDescription className="text-xs">Calls, emails, stage changes & updates</CardDescription>
+              </div>
+              <Link href={ROUTES.CRM.ACTIVITIES} className="text-xs font-medium text-cl-primary-deep hover:underline">
+                View all
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {crmActivities.length === 0 ? (
+                <p className="text-xs text-cl-text-secondary py-4">
+                  No CRM activities recorded yet. Interactions and changes appear here in real time.
+                </p>
+              ) : (
+                <ul className="divide-y divide-cl-border">
+                  {crmActivities.slice(0, 7).map((act) => (
+                    <li key={act.id} className="py-2.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-cl-text-primary truncate">{act.subject}</p>
+                        <p className="text-xs text-cl-text-secondary capitalize truncate">
+                          {act.activityType.replace('_', ' ')} · {act.entityType}: {act.entityName}
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-cl-text-secondary shrink-0">
+                        {formatRelativeTime(act.occurredAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Today's Agenda (Meetings & Tasks) */}
+        <div className="lg:col-span-4 flex flex-col gap-6">
+          <Card padding="lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 text-cl-primary-deep" />
+                  Upcoming Meetings
+                </CardTitle>
+                <CardDescription className="text-xs">Scheduled customer & team sessions</CardDescription>
+              </div>
+              <Link href={ROUTES.CRM.CALENDAR} className="text-xs font-medium text-cl-primary-deep hover:underline">
+                Calendar
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {upcomingMeetings.length === 0 ? (
+                <p className="text-xs text-cl-text-secondary py-3">No upcoming scheduled meetings.</p>
+              ) : (
+                <ul className="divide-y divide-cl-border">
+                  {upcomingMeetings.map((m) => (
+                    <li key={m.id} className="py-2.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-cl-text-primary truncate">{m.title}</p>
+                        <p className="text-xs text-cl-text-secondary truncate">
+                          {m.accountName || m.contactName || m.meetingType.replace('_', ' ')}
+                        </p>
+                      </div>
+                      <Badge variant="primary" className="shrink-0">
+                        {formatDateTime(m.startAt)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card padding="lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CheckSquare className="h-4 w-4 text-cl-primary-deep" />
+                  Priority Follow-Ups
+                  {overdueTasksCount > 0 && <Badge variant="error">{overdueTasksCount} overdue</Badge>}
+                </CardTitle>
+                <CardDescription className="text-xs">Open tasks ordered by due date</CardDescription>
+              </div>
+              <Link href={ROUTES.CRM.TASKS} className="text-xs font-medium text-cl-primary-deep hover:underline">
+                All tasks
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {openTasks.length === 0 ? (
+                <p className="text-xs text-cl-text-secondary py-3">No open follow-up tasks.</p>
+              ) : (
+                <ul className="divide-y divide-cl-border">
+                  {openTasks.slice(0, 6).map((t) => {
+                    const overdue = isTaskOverdue(t, todayYmd);
+                    return (
+                      <li key={t.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                        <span className="truncate font-medium text-cl-text-primary">{t.title}</span>
+                        <Badge
+                          variant={
+                            overdue
+                              ? 'error'
+                              : t.priority === 'urgent' || t.priority === 'high'
+                                ? 'warning'
+                                : 'default'
+                          }
+                          className="shrink-0"
+                        >
+                          {overdue ? `Overdue · ${t.dueDate}` : t.dueDate}
+                        </Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

@@ -1,35 +1,49 @@
-# Craftline — Firestore Database Schema
+# Craftline Cloud Firestore Schema
 
-All collections are defined as constants in `src/lib/firebase/firestore.ts` (`COLLECTIONS`).
+Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore collections. Every workspace and CRM document is scoped by `organizationId` and `workspaceId` with audit attribution (`createdBy`, `createdAt`, `updatedAt`).
 
-## Collections Overview
+## Platform & Multi-Tenant Collections
 
-| Collection | Purpose | Document ID | Ownership / Isolation |
-|------------|---------|-------------|-----------------------|
-| `users` | User profile & onboarding state | `{uid}` | User-owned (`request.auth.uid == uid`) |
-| `organizations` | Top-level tenant organization | Auto-ID | Organization members; updated by Owner/Admin |
-| `workspaces` | Isolated workspace inside an org | Auto-ID | Scoped by `organizationId`; workspace members |
-| `workspaceMembers` | User-to-workspace membership & role | `{workspaceId}_{uid}` | Deterministic ID prevents duplicate memberships |
-| `invitations` | Pending workspace invitations | Auto-ID | Scoped by `organizationId` & `workspaceId` |
-| `workspaceModules` | Activated modules per workspace | `{workspaceId}_{moduleId}` | Scoped by `workspaceId` & `organizationId` |
-| `notifications` | In-app notifications per user/workspace | Auto-ID | Scoped by `userId`, `workspaceId`, `organizationId` |
-| `activityLogs` | Workspace audit trail | Auto-ID | Scoped by `workspaceId` & `organizationId` |
-| `userPreferences` | Per-user theme, sidebar, & notification prefs | `{uid}` | User-owned (`request.auth.uid == uid`) |
+| Collection | Document ID | Purpose |
+| :--- | :--- | :--- |
+| `users` | `{uid}` | Authenticated user profile (`uid`, `email`, `displayName`, `photoURL`, `defaultWorkspaceId`). |
+| `userPreferences` | `{uid}` | User theme (`theme`), sidebar state, and localization preferences. |
+| `organizations` | `{orgId}` | Top-level tenant organization (`name`, `slug`, `businessType`, `ownerId`). |
+| `organizationMembers` | `{organizationId}_{userId}` | Organization-level directory & role projection (`organizationId`, `workspaceId`, `userId`, `role`, `displayName`, `email`, `photoURL`). |
+| `workspaces` | `{workspaceId}` | Workspace belonging to an organization (`organizationId`, `name`, `slug`, `ownerId`). |
+| `workspaceMembers` | `{workspaceId}_{userId}` | Authoritative workspace RBAC membership (`owner`, `admin`, `member`, `accountant`, `viewer`). |
+| `invitations` | `{invitationId}` | Pending/accepted/declined workspace invitations with token and email delivery state. |
+| `workspaceModules` | `{workspaceId}_{moduleId}` | Activation state per module (CRM gating checks `{workspaceId}_crm`). |
+| `notifications` | `{notificationId}` | Recipient-scoped in-app notifications (`userId`, `workspaceId`, `read`, `type`, `link`). |
+| `activityLogs` | `{logId}` | Append-only workspace security and operational audit trail. |
 
-## Entity Relationships
+## CRM Collections (Spark-Compatible, Isolated in `/crm/*`)
 
-```
-users (uid)
-  └──< workspaceMembers ({workspaceId}_{uid}) >── workspaces (workspaceId)
-                                                      ├── organizationId ──> organizations (orgId)
-                                                      ├──< workspaceModules ({workspaceId}_{moduleId})
-                                                      ├──< invitations
-                                                      ├──< notifications (userId + workspaceId)
-                                                      └──< activityLogs (workspaceId)
-```
+| Collection | Document ID | Key Fields & Relationships |
+| :--- | :--- | :--- |
+| `crmAccounts` | `{accountId}` | `organizationId`, `workspaceId`, `name`, `industry`, `website`, `phone`, `email`, `billingAddress`, `city`, `country`, `employeeCount`, `annualRevenue`, `accountTier` (`enterprise`/`mid_market`/`smb`/`startup`), `status` (`prospect`/`customer`/`partner`/`churned`/`inactive`), `assignedTo`, `tags[]`, `description`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmContacts` | `{contactId}` | `organizationId`, `workspaceId`, `fullName`, `email`, `phone`, `company`, `accountId`, `accountName`, `department`, `linkedinUrl`, `jobTitle`, `source`, `tags[]`, `status` (`active`/`inactive`/`archived`), `assignedTo`, `originLeadId`, `notes`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmLeads` | `{leadId}` | `organizationId`, `workspaceId`, `fullName`, `email`, `phone`, `company`, `jobTitle`, `source`, `status` (`new`/`contacted`/`qualified`/`unqualified`/`converted`), `rating` (`hot`/`warm`/`cold`), `estimatedValue`, `assignedTo`, `notes`, `convertedContactId`, `convertedAccountId`, `convertedDealId`, `convertedAt`, `history[]`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmDeals` | `{dealId}` | `organizationId`, `workspaceId`, `title`, `value`, `stage` (`new`/`contacted`/`qualified`/`proposal`/`negotiation`/`won`/`lost`), `status` (`open`/`won`/`lost`), `dealType` (`new_business`/`expansion`/`renewal`), `nextStep`, `leadSource`, `expectedCloseDate`, `accountId`, `accountName`, `contactId`, `contactName`, `assignedTo`, `outcomeNote`, `notes`, `history[]`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmPipelines` | `{workspaceId}` | `workspaceId`, `organizationId`, `stages[]` (`id`, `label`, `order`, `probability`), `updatedAt`. |
+| `crmTasks` | `{taskId}` | `organizationId`, `workspaceId`, `title`, `description`, `priority` (`low`/`medium`/`high`/`urgent`), `dueDate` (`YYYY-MM-DD`), `completed`, `completedAt`, `assignedTo`, `accountId`, `leadId`, `contactId`, `dealId`, `ticketId`, `reminderSent`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmMeetings` | `{meetingId}` | `organizationId`, `workspaceId`, `title`, `description`, `meetingType` (`discovery`/`demo`/`follow_up`/`qbr`/`support`/`internal`), `status` (`scheduled`/`completed`/`cancelled`), `startAt`, `endAt`, `locationOrUrl`, `attendeeIds[]`, `attendeeEmails[]`, `accountId`, `accountName`, `contactId`, `contactName`, `dealId`, `ticketId`, `assignedTo`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmTickets` | `{ticketId}` | `organizationId`, `workspaceId`, `ticketNumber`, `subject`, `description`, `status` (`new`/`open`/`in_progress`/`waiting_on_customer`/`resolved`/`closed`), `priority` (`low`/`medium`/`high`/`urgent`), `category` (`technical`/`billing`/`onboarding`/`feature_request`/`account`/`other`), `channel` (`email`/`phone`/`portal`/`chat`/`internal`), `accountId`, `accountName`, `contactId`, `contactName`, `dealId`, `assignedTo`, `slaDueAt`, `resolvedAt`, `resolutionSummary`, `tags[]`, `createdBy`, `createdAt`, `updatedAt`. |
+| `crmInteractions` | `{interactionId}` | `organizationId`, `workspaceId`, `entityType` (`contact`/`lead`/`deal`/`account`/`ticket`), `entityId`, `entityName`, `type` (`call`/`meeting`/`email`/`note`/`other`), `summary`, `details`, `occurredAt`, `createdBy`, `createdAt`. |
+| `crmActivities` | `{activityId}` | Append-only timeline event feed (`organizationId`, `workspaceId`, `activityType`, `entityType`, `entityId`, `entityName`, `subject`, `details`, `actorId`, `actorName`, `occurredAt`, `createdAt`). |
+| `crmSettings` | `{workspaceId}` | Workspace CRM customization (`currency`, `fiscalYearStartMonth`, `defaultDealCloseDays`, `autoScoreLeads`, `slaHours`, `customLeadSources[]`, `customIndustries[]`, `customTicketCategories[]`, `customTags[]`, `updatedBy`, `updatedAt`). |
 
-## Design Principles
+## Composite Indexes (`firestore.indexes.json`)
 
-- **No unbounded arrays:** Membership, modules, and activity logs use dedicated collections instead of arrays inside `organizations` or `workspaces`.
-- **Deterministic IDs:** `workspaceMembers` (`{workspaceId}_{userId}`) and `workspaceModules` (`{workspaceId}_{moduleId}`) prevent duplicates and enable direct `get()` lookups in Firestore Security Rules.
-- **Spark-compatible:** No Cloud Functions triggers; timestamps use `serverTimestamp()` from the client SDK.
+1. `notifications`: `(userId ASC, workspaceId ASC, createdAt DESC)` and `(userId ASC, type ASC, createdAt DESC)`
+2. `activityLogs`: `(workspaceId ASC, createdAt DESC)`
+3. `invitations`: `(workspaceId ASC, createdAt DESC)` and `(email ASC, status ASC, createdAt DESC)`
+4. `crmAccounts`: `(workspaceId ASC, updatedAt DESC)`
+5. `crmContacts`: `(workspaceId ASC, updatedAt DESC)`
+6. `crmLeads`: `(workspaceId ASC, updatedAt DESC)`
+7. `crmDeals`: `(workspaceId ASC, updatedAt DESC)`
+8. `crmTasks`: `(workspaceId ASC, dueDate ASC)`
+9. `crmMeetings`: `(workspaceId ASC, startAt ASC)`
+10. `crmTickets`: `(workspaceId ASC, updatedAt DESC)`
+11. `crmInteractions`: `(workspaceId ASC, occurredAt DESC)` and `(workspaceId ASC, entityType ASC, entityId ASC, occurredAt DESC)`
+12. `crmActivities`: `(workspaceId ASC, occurredAt DESC)`

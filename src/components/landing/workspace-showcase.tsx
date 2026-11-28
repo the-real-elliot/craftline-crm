@@ -300,10 +300,20 @@ export function WorkspaceShowcase() {
     <div
       ref={frameRef}
       aria-label="Interactive Craftline workspace preview"
-      className="rounded-[var(--cl-radius-xl)] border border-cl-border bg-cl-surface shadow-cl-lg overflow-hidden"
+      className="cl-liger-showcase-parent"
     >
-      {/* Window chrome — architectural Craftline header with real workspace switcher */}
-      <div className="min-h-[42px] px-3 sm:px-4 py-1.5 border-b border-cl-border bg-cl-bg/75 flex items-center justify-between gap-2">
+      <div className="cl-liger-showcase-card">
+        {/* Layered 3D Light-Blue Glass Circles */}
+        <div className="cl-liger-logo pointer-events-none z-20" aria-hidden="true">
+          <span className="cl-liger-showcase-circle cl-liger-circle1" />
+          <span className="cl-liger-showcase-circle cl-liger-circle2" />
+          <span className="cl-liger-showcase-circle cl-liger-circle3" />
+          <span className="cl-liger-showcase-circle cl-liger-circle4" />
+        </div>
+
+        <div className="cl-liger-showcase-glass">
+          {/* Window chrome — architectural Craftline header with real workspace switcher */}
+          <div className="min-h-[42px] px-3 sm:px-4 py-1.5 border-b border-sky-200/70 bg-sky-50/70 flex items-center justify-between gap-2">
         <div className="relative flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -709,10 +719,12 @@ export function WorkspaceShowcase() {
           )}
 
           {/* Honest Preview Attribution Bar */}
-          <div className="pt-2 border-t border-cl-border flex items-center justify-between text-[11px] text-cl-text-secondary">
+          <div className="pt-2 border-t border-sky-200/70 flex items-center justify-between text-[11px] text-cl-text-secondary">
             <span>Interactive preview · Illustrative tenant data</span>
-            <span className="font-mono text-cl-text-primary">workspace_{wsId}</span>
+            <span className="font-mono text-sky-700">workspace_{wsId}</span>
           </div>
+        </div>
+      </div>
         </div>
       </div>
     </div>

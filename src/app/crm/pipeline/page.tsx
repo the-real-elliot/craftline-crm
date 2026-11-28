@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Briefcase, Plus, Settings2 } from 'lucide-react';
 import { CrmModuleGuard } from '@/components/crm/crm-module-guard';
 import { CrmSubnav } from '@/components/crm/crm-subnav';
+import { useCrmData } from '@/components/crm/crm-data-context';
 import { InteractionPanel } from '@/components/crm/interaction-panel';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,65 +24,55 @@ import { usePermissions } from '@/lib/hooks/use-permissions';
 import { ROUTES } from '@/lib/constants/routes';
 import {
   DEFAULT_PIPELINE_STAGES,
+  DEAL_TYPES,
   calculateWeightedDealValue,
   deriveDealStatus,
+  formatCrmCurrency,
   getStageProbability,
   isTaskOverdue,
   isValidStageTransition,
-  type CrmContact,
   type CrmDeal,
   type CrmInteraction,
-  type CrmTask,
   type DealStage,
+  type DealType,
   type PipelineStageConfig,
 } from '@/lib/types/crm';
-import type { WorkspaceMember } from '@/lib/types/member';
 import {
   createDeal,
-  getPipelineStages,
-  getWorkspaceDeals,
   savePipelineStages,
   transitionDealStage,
 } from '@/lib/services/crm-deals-service';
-import { getWorkspaceContacts } from '@/lib/services/crm-contacts-service';
-import { getWorkspaceTasks } from '@/lib/services/crm-tasks-service';
-import { getWorkspaceMembers } from '@/lib/services/member-service';
 import { getEntityInteractions } from '@/lib/services/crm-interactions-service';
+import { recordCrmActivity } from '@/lib/services/crm-activities-service';
 import { logActivity } from '@/lib/services/activity-service';
 import { validateDealInput, validatePipelineStagesInput } from '@/lib/utils/crm-validation';
 import { formatDateTime } from '@/lib/utils/format';
-
-function formatCurrency(val: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(val);
-}
 
 function PipelineInner() {
   const { user } = useAuth();
   const { currentWorkspace, currentOrganization } = useWorkspace();
   const { can, isAdminOrAbove } = usePermissions();
   const { addToast } = useToast();
+  const {
+    accounts,
+    contacts,
+    deals,
+    tasks,
+    members,
+    stages,
+    crmSettings,
+    loading,
+    error,
+    refreshCrmData,
+    setDeals,
+    setStages,
+  } = useCrmData();
 
-  const [stages, setStages] = useState<PipelineStageConfig[]>(DEFAULT_PIPELINE_STAGES);
-  const [deals, setDeals] = useState<CrmDeal[]>([]);
-  const [contacts, setContacts] = useState<CrmContact[]>([]);
-  const [tasks, setTasks] = useState<CrmTask[]>([]);
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{ key: string | null; error: string | null }>({
-    key: null,
-    error: null,
-  });
-
-  const expectedKey = currentWorkspace?.id ? `${currentWorkspace.id}:${reloadKey}` : null;
-  const loading = Boolean(expectedKey) && fetchState.key !== expectedKey;
-  const loadError = fetchState.key === expectedKey ? fetchState.error : null;
+  const fmtCurrency = (v: number) => formatCrmCurrency(v, crmSettings.currency);
 
   const [search, setSearch] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [accountFilter, setAccountFilter] = useState('all');
 
   const [draggedDealId, setDraggedDealId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<DealStage | null>(null);
@@ -103,7 +94,10 @@ function PipelineInner() {
   const [newTitle, setNewTitle] = useState('');
   const [newValue, setNewValue] = useState('0');
   const [newStage, setNewStage] = useState<DealStage>('new');
+  const [newDealType, setNewDealType] = useState<DealType>('new_business');
+  const [newNextStep, setNewNextStep] = useState('');
   const [newCloseDate, setNewCloseDate] = useState('');
+  const [newAccountId, setNewAccountId] = useState('');
   const [newContactId, setNewContactId] = useState('');
   const [newAssignedTo, setNewAssignedTo] = useState('');
   const [newNotes, setNewNotes] = useState('');
@@ -113,50 +107,9 @@ function PipelineInner() {
   const [draftStages, setDraftStages] = useState<PipelineStageConfig[]>(DEFAULT_PIPELINE_STAGES);
   const [savingConfig, setSavingConfig] = useState(false);
 
-  useEffect(() => {
-    if (!currentWorkspace?.id || !expectedKey) return;
-    let mounted = true;
-    const wsId = currentWorkspace.id;
-    const key = expectedKey;
-
-    Promise.all([
-      getPipelineStages(wsId),
-      getWorkspaceDeals(wsId),
-      getWorkspaceContacts(wsId).catch(() => []),
-      getWorkspaceTasks(wsId).catch(() => []),
-      getWorkspaceMembers(wsId).catch(() => []),
-    ])
-      .then(([loadedStages, loadedDeals, loadedContacts, loadedTasks, loadedMembers]) => {
-        if (!mounted) return;
-        setStages(loadedStages);
-        setDraftStages(loadedStages);
-        setDeals(loadedDeals);
-        setContacts(loadedContacts);
-        setTasks(loadedTasks);
-        setMembers(loadedMembers);
-        setDetailDealId(null);
-        setPendingOutcome(null);
-        setDraggedDealId(null);
-        setFetchState({ key, error: null });
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setFetchState({
-          key,
-          error: err instanceof Error ? err.message : 'Unable to load sales pipeline.',
-        });
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [currentWorkspace?.id, expectedKey]);
-
   const memberLookup = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const m of members) {
-      map[m.userId] = m.displayName || m.email;
-    }
+    for (const m of members) map[m.userId] = m.displayName || m.email;
     return map;
   }, [members]);
 
@@ -199,13 +152,15 @@ function PipelineInner() {
       const matchAssignee =
         assigneeFilter === 'all' ||
         (assigneeFilter === 'unassigned' ? !d.assignedTo : d.assignedTo === assigneeFilter);
+      const matchAccount = accountFilter === 'all' || d.accountId === accountFilter;
       const matchSearch =
         !q ||
         d.title.toLowerCase().includes(q) ||
-        d.contactName.toLowerCase().includes(q);
-      return matchAssignee && matchSearch;
+        d.contactName.toLowerCase().includes(q) ||
+        (d.accountName ?? '').toLowerCase().includes(q);
+      return matchAssignee && matchAccount && matchSearch;
     });
-  }, [deals, search, assigneeFilter]);
+  }, [deals, search, assigneeFilter, accountFilter]);
 
   const pipelineForecast = useMemo(() => {
     const open = filteredDeals.filter((d) => d.status === 'open');
@@ -230,15 +185,29 @@ function PipelineInner() {
     if (deal.stage === nextStage) return;
 
     const nextHistory = await transitionDealStage(deal, nextStage, user.uid, note);
-    await logActivity({
-      userId: user.uid,
-      workspaceId: currentWorkspace.id,
-      organizationId: currentOrganization.id,
-      action: `crm.deal.stage.${nextStage}`,
-      entityType: 'crmDeal',
-      entityId: deal.id,
-      metadata: { fromStage: deal.stage, toStage: nextStage },
-    });
+    await Promise.all([
+      logActivity({
+        userId: user.uid,
+        workspaceId: currentWorkspace.id,
+        organizationId: currentOrganization.id,
+        action: `crm.deal.stage.${nextStage}`,
+        entityType: 'crmDeal',
+        entityId: deal.id,
+        metadata: { fromStage: deal.stage, toStage: nextStage },
+      }).catch(() => {}),
+      recordCrmActivity({
+        organizationId: currentOrganization.id,
+        workspaceId: currentWorkspace.id,
+        activityType: 'deal_stage',
+        entityType: 'deal',
+        entityId: deal.id,
+        entityName: deal.title,
+        subject: `Deal moved: ${deal.stage} → ${nextStage}`,
+        details: note?.trim() || undefined,
+        actorId: user.uid,
+        actorName: memberLookup[user.uid] ?? user.email ?? 'Member',
+      }).catch(() => {}),
+    ]);
 
     const trimmedNote = note?.trim();
     setDeals((prev) =>
@@ -320,6 +289,7 @@ function PipelineInner() {
     }
 
     const linkedContact = contacts.find((c) => c.id === newContactId);
+    const linkedAccount = accounts.find((a) => a.id === newAccountId);
     setCreatingDeal(true);
     try {
       const created = await createDeal({
@@ -329,7 +299,11 @@ function PipelineInner() {
         title: newTitle,
         value: numericValue,
         stage: newStage,
+        dealType: newDealType,
+        nextStep: newNextStep,
         expectedCloseDate: newCloseDate,
+        accountId: newAccountId || linkedContact?.accountId || null,
+        accountName: linkedAccount?.name || linkedContact?.accountName || '',
         contactId: newContactId || null,
         contactName: linkedContact?.fullName ?? '',
         assignedTo: newAssignedTo || null,
@@ -343,13 +317,16 @@ function PipelineInner() {
         entityType: 'crmDeal',
         entityId: created.id,
         metadata: { title: created.title, value: created.value },
-      });
+      }).catch(() => {});
       setDeals((prev) => [created, ...prev]);
       setCreateOpen(false);
       setNewTitle('');
       setNewValue('0');
       setNewStage('new');
+      setNewDealType('new_business');
+      setNewNextStep('');
       setNewCloseDate('');
+      setNewAccountId('');
       setNewContactId('');
       setNewAssignedTo('');
       setNewNotes('');
@@ -388,14 +365,14 @@ function PipelineInner() {
     return <LoadingScreen message="Loading sales pipeline…" />;
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <div className="flex flex-col gap-6">
         <CrmSubnav />
         <ErrorState
           title="Unable to load sales pipeline"
-          message={loadError}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          message={error}
+          onRetry={() => void refreshCrmData(true)}
         />
       </div>
     );
@@ -409,7 +386,7 @@ function PipelineInner() {
             Sales Pipeline
           </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
-            Drag deals across stages or use card selectors · Open: {formatCurrency(pipelineForecast.openValue)} · Weighted: {formatCurrency(Math.round(pipelineForecast.weightedValue))}
+            Drag deals across stages · Open: {fmtCurrency(pipelineForecast.openValue)} · Weighted: {fmtCurrency(Math.round(pipelineForecast.weightedValue))}
           </p>
         </div>
 
@@ -442,14 +419,22 @@ function PipelineInner() {
 
       <CrmSubnav />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div className="sm:col-span-2">
           <Input
-            placeholder="Filter pipeline deals by title or contact…"
+            placeholder="Filter pipeline deals by title, account, or contact…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <Select
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value)}
+          options={[
+            { value: 'all', label: 'All accounts' },
+            ...accounts.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
         <Select
           value={assigneeFilter}
           onChange={(e) => setAssigneeFilter(e.target.value)}
@@ -501,7 +486,7 @@ function PipelineInner() {
                 <div>
                   <h2 className="text-sm font-semibold text-cl-text-primary">{stage.label}</h2>
                   <p className="text-xs text-cl-text-secondary tabular-nums">
-                    {formatCurrency(stageTotal)} · {prob}% ({formatCurrency(Math.round(stageWeighted))})
+                    {fmtCurrency(stageTotal)} · {prob}% ({fmtCurrency(Math.round(stageWeighted))})
                   </p>
                 </div>
                 <Badge variant="default">{stageDeals.length}</Badge>
@@ -534,17 +519,22 @@ function PipelineInner() {
                       <button
                         type="button"
                         onClick={() => setDetailDealId(deal.id)}
-                        className="text-left w-full group"
+                        className="text-left w-full group cursor-pointer"
                       >
                         <p className="text-sm font-medium text-cl-text-primary truncate group-hover:text-cl-primary-deep transition-colors">
                           {deal.title}
                         </p>
                       </button>
                       <p className="text-xs font-semibold text-cl-primary-deep mt-0.5 tabular-nums">
-                        {formatCurrency(deal.value)}
+                        {fmtCurrency(deal.value)}
                       </p>
-                      {deal.contactName && (
+                      {deal.accountName && (
                         <p className="text-xs text-cl-text-secondary mt-1 truncate">
+                          Account: {deal.accountName}
+                        </p>
+                      )}
+                      {deal.contactName && (
+                        <p className="text-xs text-cl-text-secondary truncate">
                           Contact: {deal.contactName}
                         </p>
                       )}
@@ -594,7 +584,7 @@ function PipelineInner() {
           <Input label="Deal title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} required />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Value (USD)"
+              label={`Value (${crmSettings.currency})`}
               type="number"
               min="0"
               step="1"
@@ -615,6 +605,19 @@ function PipelineInner() {
               options={stages.map((s) => ({ value: s.id, label: s.label }))}
             />
             <Select
+              label="Opportunity type"
+              value={newDealType}
+              onChange={(e) => setNewDealType(e.target.value as DealType)}
+              options={DEAL_TYPES}
+            />
+            <Select
+              label="Account"
+              value={newAccountId}
+              onChange={(e) => setNewAccountId(e.target.value)}
+              placeholder="None"
+              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            />
+            <Select
               label="Associated contact"
               value={newContactId}
               onChange={(e) => setNewContactId(e.target.value)}
@@ -630,6 +633,12 @@ function PipelineInner() {
                 value: m.userId,
                 label: m.displayName || m.email,
               }))}
+            />
+            <Input
+              label="Next step"
+              placeholder="e.g. Legal review of MSA"
+              value={newNextStep}
+              onChange={(e) => setNewNextStep(e.target.value)}
             />
           </div>
           <Textarea label="Deal notes" value={newNotes} onChange={(e) => setNewNotes(e.target.value)} />
@@ -690,6 +699,68 @@ function PipelineInner() {
         )}
       </Dialog>
 
+      {/* Configure Pipeline Stages Modal */}
+      <Dialog
+        open={configOpen}
+        onClose={() => !savingConfig && setConfigOpen(false)}
+        title="Configure pipeline stages & win probabilities"
+        description="Customize stage names and probability percentages used for weighted forecasting."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleSaveStageConfig} className="flex flex-col gap-3">
+          <div className="divide-y divide-cl-border max-h-80 overflow-y-auto">
+            {draftStages.map((s, idx) => (
+              <div key={s.id} className="py-2.5 grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-3 text-xs font-mono text-cl-text-secondary pb-2">
+                  {s.id}
+                </div>
+                <div className="col-span-6">
+                  <Input
+                    label={idx === 0 ? 'Stage label' : undefined}
+                    value={s.label}
+                    onChange={(e) =>
+                      setDraftStages((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id ? { ...item, label: e.target.value } : item
+                        )
+                      )
+                    }
+                    required
+                  />
+                </div>
+                <div className="col-span-3">
+                  <Input
+                    label={idx === 0 ? 'Prob %' : undefined}
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={String(s.probability ?? 0)}
+                    onChange={(e) =>
+                      setDraftStages((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? { ...item, probability: Number(e.target.value) }
+                            : item
+                        )
+                      )
+                    }
+                    required
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setConfigOpen(false)} disabled={savingConfig}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={savingConfig}>
+              Save pipeline config
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
       {/* Deal Detail Sheet */}
       <Sheet
         open={Boolean(detailDeal)}
@@ -697,22 +768,63 @@ function PipelineInner() {
         title={detailDeal?.title ?? 'Deal details'}
         description={
           detailDeal
-            ? `${formatCurrency(detailDeal.value)} · ${stageLabelMap[detailDeal.stage] ?? detailDeal.stage} (${getStageProbability(detailDeal.stage, stages)}%)`
+            ? `${fmtCurrency(detailDeal.value)} · ${stageLabelMap[detailDeal.stage] ?? detailDeal.stage} (${getStageProbability(detailDeal.stage, stages)}%)`
             : undefined
         }
       >
         {detailDeal && (
           <div className="flex flex-col gap-5">
+            {can('records:update') && (
+              <div className="flex flex-wrap gap-1.5">
+                {stages.map((s) => {
+                  const active = detailDeal.stage === s.id;
+                  const allowed = isValidStageTransition(detailDeal.stage, s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={!allowed && !active}
+                      onClick={() => requestMoveDeal(detailDeal, s.id)}
+                      className={`h-7 px-2.5 rounded-full text-xs font-medium border transition-colors ${
+                        active
+                          ? 'bg-cl-primary-deep text-white border-cl-primary-deep'
+                          : allowed
+                            ? 'border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary cursor-pointer'
+                            : 'border-cl-border/40 text-cl-text-secondary/40 cursor-not-allowed'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <dl className="grid grid-cols-2 gap-2 text-xs border-b border-cl-border pb-3">
               <div>
                 <dt className="text-cl-text-secondary">Weighted Forecast</dt>
                 <dd className="text-cl-text-primary font-medium mt-0.5 tabular-nums">
-                  {formatCurrency(Math.round(calculateWeightedDealValue(detailDeal, stages)))}
+                  {fmtCurrency(Math.round(calculateWeightedDealValue(detailDeal, stages)))}
                 </dd>
               </div>
               <div>
                 <dt className="text-cl-text-secondary">Expected Close</dt>
                 <dd className="text-cl-text-primary mt-0.5">{detailDeal.expectedCloseDate || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-cl-text-secondary">Account</dt>
+                <dd className="mt-0.5">
+                  {detailDeal.accountId ? (
+                    <Link
+                      href={`${ROUTES.CRM.ACCOUNTS}?id=${detailDeal.accountId}`}
+                      className="text-cl-primary-deep hover:underline font-medium"
+                    >
+                      {detailDeal.accountName || 'Account'}
+                    </Link>
+                  ) : (
+                    <span className="text-cl-text-primary">Unlinked</span>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt className="text-cl-text-secondary">Contact</dt>
@@ -723,6 +835,10 @@ function PipelineInner() {
                 <dd className="text-cl-text-primary mt-0.5">
                   {detailDeal.assignedTo ? memberLookup[detailDeal.assignedTo] ?? 'Member' : 'Unassigned'}
                 </dd>
+              </div>
+              <div>
+                <dt className="text-cl-text-secondary">Next Step</dt>
+                <dd className="text-cl-text-primary mt-0.5">{detailDeal.nextStep || '—'}</dd>
               </div>
             </dl>
 
@@ -762,7 +878,7 @@ function PipelineInner() {
                       key={t.id}
                       className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
                     >
-                      <span className={t.completed ? 'line-through text-cl-text-muted truncate' : 'text-cl-text-primary truncate'}>
+                      <span className={t.completed ? 'line-through text-cl-text-secondary truncate' : 'text-cl-text-primary truncate'}>
                         {t.title}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -802,59 +918,6 @@ function PipelineInner() {
           </div>
         )}
       </Sheet>
-
-      <Dialog
-        open={configOpen}
-        onClose={() => setConfigOpen(false)}
-        title="Configure pipeline stages"
-        description="Customize display labels and win probability weights (0–100%) for your workspace."
-      >
-        <form onSubmit={handleSaveStageConfig} className="flex flex-col gap-3">
-          {draftStages.map((s, idx) => (
-            <div key={s.id} className="grid grid-cols-3 gap-2.5 items-end">
-              <div className="col-span-2">
-                <Input
-                  label={`Stage ${idx + 1} (${s.id})`}
-                  value={s.label}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setDraftStages((prev) =>
-                      prev.map((item) => (item.id === s.id ? { ...item, label: val } : item))
-                    );
-                  }}
-                  required
-                />
-              </div>
-              <Input
-                label="Prob %"
-                type="number"
-                min="0"
-                max="100"
-                value={String(s.probability ?? getStageProbability(s.id))}
-                onChange={(e) => {
-                  const num = Number(e.target.value);
-                  setDraftStages((prev) =>
-                    prev.map((item) =>
-                      item.id === s.id
-                        ? { ...item, probability: Number.isFinite(num) ? num : 0 }
-                        : item
-                    )
-                  );
-                }}
-                required
-              />
-            </div>
-          ))}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setConfigOpen(false)} disabled={savingConfig}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={savingConfig}>
-              Save pipeline
-            </Button>
-          </div>
-        </form>
-      </Dialog>
     </div>
   );
 }

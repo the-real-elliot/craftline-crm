@@ -163,18 +163,60 @@ export async function updateAccountProfile(updates: {
     throw new AppError('You must be signed in to update your profile.', 'auth/no-current-user', 401);
   }
 
+  const trimmedName = updates.displayName.trim();
+  const nextPhoto = updates.photoURL ?? null;
+
   try {
     await updateProfile(user, {
-      displayName: updates.displayName.trim(),
-      photoURL: updates.photoURL ?? null,
-    });
-    await updateUserProfile(user.uid, {
-      displayName: updates.displayName.trim(),
-      photoURL: updates.photoURL ?? null,
+      displayName: trimmedName,
+      photoURL: nextPhoto,
     });
   } catch (error) {
     const code = extractFirebaseCode(error);
     throw new AppError(getAuthErrorMessage(code), code, 400);
+  }
+
+  try {
+    await updateUserProfile(user.uid, {
+      displayName: trimmedName,
+      photoURL: nextPhoto,
+    });
+  } catch (error) {
+    const code = extractFirebaseCode(error);
+    if (code === 'not-found') {
+      try {
+        await ensureUserProfile({
+          uid: user.uid,
+          email: user.email ?? '',
+          displayName: trimmedName,
+          photoURL: nextPhoto ?? user.photoURL ?? null,
+          emailVerified: user.emailVerified,
+        });
+        await updateUserProfile(user.uid, {
+          displayName: trimmedName,
+          photoURL: nextPhoto,
+        });
+        return;
+      } catch (healError) {
+        const healCode = extractFirebaseCode(healError);
+        throw new AppError(
+          healCode === 'permission-denied'
+            ? 'Unable to save profile in Firestore due to Security Rules (permission-denied). Deploy firestore.rules to your Firebase project and try again.'
+            : getFirestoreErrorMessage(healCode),
+          healCode,
+          healCode === 'permission-denied' ? 403 : 500
+        );
+      }
+    }
+
+    if (code === 'permission-denied') {
+      throw new AppError(
+        'Unable to save profile in Firestore due to Security Rules (permission-denied). Deploy firestore.rules to your Firebase project and try again.',
+        code,
+        403
+      );
+    }
+    throw new AppError(getFirestoreErrorMessage(code), code, 500);
   }
 }
 

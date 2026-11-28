@@ -1,77 +1,50 @@
-# Craftline — Firebase Setup Guide
+# Firebase Spark Plan Setup Instructions (`craftline-64762`)
 
-Craftline uses the **Firebase Web SDK** (modular v13) on the **Firebase Spark Plan** (zero-cost tier). No Cloud Functions, Firebase Admin SDK, or service-account private keys are used.
+Craftline is configured for Firebase project **`craftline-64762`** and operates 100% on the **Firebase Spark (Free) Plan** — zero Cloud Functions or paid add-ons are required.
 
----
+## 1. Environment Variables (`.env.local`)
 
-## 1. Create or Select a Firebase Project
+Create `.env.local` in `CRAFTLINE/` from `.env.example` using your Firebase Console Web App config for **`craftline-64762`** (`.env.local` is git-ignored):
 
-1. Open the [Firebase Console](https://console.firebase.google.com/).
-2. Click **Add project** (or select your existing Craftline project).
-3. Enter a project name (e.g., `craftline-prod` or `craftline-dev`).
-4. Google Analytics is optional and not required for Craftline.
-5. Click **Create project** and wait for provisioning.
-
----
-
-## 2. Register a Web App
-
-1. In the Firebase Console project overview, click the **Web (`</>`)** icon under **Get started by adding Firebase to your app**.
-2. Enter an app nickname (e.g., `craftline-web`).
-3. Leave **Firebase Hosting** unchecked (Craftline deploys to Vercel Free/Hobby).
-4. Click **Register app**.
-5. Copy the `firebaseConfig` object displayed on screen.
-
----
-
-## 3. Enable Email/Password Authentication
-
-1. In the left sidebar, go to **Build > Authentication**.
-2. Click **Get started**.
-3. Under **Sign-in method**, select **Email/Password**.
-4. Toggle **Enable** (leave "Email link (passwordless sign-in)" off unless desired) and click **Save**.
-5. Under **Settings > Authorized domains**, verify `localhost` is listed for local development.
-
----
-
-## 4. Create Cloud Firestore
-
-1. In the left sidebar, go to **Build > Firestore Database**.
-2. Click **Create database**.
-3. Choose **Start in production mode** (never leave unrestricted read/write rules).
-4. Select the Cloud Firestore location closest to your users and click **Enable**.
-
----
-
-## 5. Environment Variables
-
-Copy `.env.example` to `.env.local` in the project root:
-
-```bash
-cp .env.example .env.local
+```env
+NEXT_PUBLIC_FIREBASE_API_KEY=<your-firebase-api-key>
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=craftline-64762.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=craftline-64762
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=craftline-64762.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=<your-messaging-sender-id>
+NEXT_PUBLIC_FIREBASE_APP_ID=<your-firebase-app-id>
+NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=<your-measurement-id>
 ```
 
-Populate the required client-side variables:
+## 2. Firebase Console One-Time Setup for `craftline-64762`
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Web API key from `firebaseConfig.apiKey` |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Yes | Auth domain from `firebaseConfig.authDomain` |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Project ID from `firebaseConfig.projectId` |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Yes | App ID from `firebaseConfig.appId` |
-| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Optional | Sender ID from `firebaseConfig.messagingSenderId` |
-| `NEXT_PUBLIC_USE_FIREBASE_EMULATORS` | Optional | Set to `true` to use local Firebase Emulator Suite |
+1. Open [Firebase Console — craftline-64762](https://console.firebase.google.com/project/craftline-64762).
+2. **Authentication**:
+   - Enable **Email/Password** sign-in provider.
+   - Optionally enable **Google** sign-in provider.
+   - Add your hosting/custom domains under **Authentication -> Settings -> Authorized domains** (`craftline-64762.web.app`, `craftline-64762.firebaseapp.com`, `localhost`).
+3. **Cloud Firestore**:
+   - Create the Firestore Database in **Production mode** (select your preferred multi-region/region).
 
-> [!CAUTION]
-> Never commit `.env.local` to version control, and never add Firebase Admin service-account keys or private secrets to any `NEXT_PUBLIC_*` variable.
+## 3. Deploy Firestore Rules, Indexes & Static Hosting
 
----
+Run these commands inside `CRAFTLINE/`:
 
-## 6. Firebase Spark Plan Compatibility
+```bash
+# 1. Authenticate Firebase CLI
+npx firebase-tools@latest login
 
-| Service | Plan | Notes |
-|---------|------|-------|
-| Firebase Authentication | Spark (Free) | Email/Password enabled |
-| Cloud Firestore | Spark (Free) | 1 GiB storage, 50K reads/day, 20K writes/day |
-| Firestore Security Rules | Spark (Free) | Enforces multi-tenant isolation & RBAC |
-| Cloud Functions | Blaze (Paid) | **Not used** — all logic runs via client SDK + Security Rules |
+# 2. Verify active project (already set in .firebaserc -> craftline-64762)
+npx firebase-tools@latest use craftline-64762
+
+# 3. Deploy Firestore Security Rules & Composite Indexes
+npx firebase-tools@latest deploy --only firestore:rules,firestore:indexes
+
+# 4. Build static Next.js bundle (outputs to out/) & deploy Firebase Hosting
+npm run build
+npx firebase-tools@latest deploy --only hosting
+```
+
+## 4. Optional External Integration (Spark-Compatible)
+
+- **Invitation Emails (`workers/invitation-dispatcher`)**: Because Spark plan does not include Blaze Cloud Functions, Craftline uses a free-tier Cloudflare Worker + Resend (optional). Without configuring `NEXT_PUBLIC_INVITATION_WORKER_URL`, workspace invitations automatically fall back to manual copyable invite links on Spark.

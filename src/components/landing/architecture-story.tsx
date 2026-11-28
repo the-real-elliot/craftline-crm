@@ -5,6 +5,7 @@ import { Blocks, Building2, Layers, ShieldCheck } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ContainerScroll } from '@/components/ui/container-scroll-animation';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -142,7 +143,7 @@ export function ArchitectureStory() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left editorial sequence */}
         <div className="lg:col-span-5" data-arch-panel>
-          <p className="font-mono text-xs text-cl-primary-deep mb-2.5">Platform Architecture</p>
+          <p className="font-mono text-xs font-medium text-[#433bff] mb-2.5">Platform Architecture</p>
           <h2
             id="architecture-heading"
             className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-cl-text-primary leading-[1.15]"
@@ -204,24 +205,31 @@ export function ArchitectureStory() {
         </div>
 
         {/* Right structural hierarchy diagram */}
-        <div className="lg:col-span-7 lg:sticky lg:top-24" data-arch-panel>
-          <div
-            ref={diagramCardRef}
-            className="rounded-[var(--cl-radius-xl)] border border-cl-border bg-cl-surface p-5 sm:p-7 shadow-cl-md"
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-cl-border gap-3">
-              <div>
-                <p className="text-sm font-semibold text-cl-text-primary">
-                  Tenant Isolation Hierarchy
-                </p>
-                <p className="text-xs text-cl-text-secondary mt-0.5">
-                  Select any layer on the left to inspect its data boundary
-                </p>
-              </div>
-              <span className="font-mono text-xs text-cl-primary-deep px-2.5 py-1 rounded-md bg-cl-primary-10 shrink-0">
-                Layer {activeStep.number}
-              </span>
+        <div className="lg:col-span-7 lg:sticky lg:top-24 cl-liger-showcase-parent" data-arch-panel>
+          <ContainerScroll frameless compact>
+            <div ref={diagramCardRef} className="cl-liger-showcase-card">
+            {/* Layered 3D #008CFF Glass Circles */}
+            <div className="cl-liger-logo pointer-events-none z-20" aria-hidden="true">
+              <span className="cl-liger-showcase-circle cl-liger-circle1" />
+              <span className="cl-liger-showcase-circle cl-liger-circle2" />
+              <span className="cl-liger-showcase-circle cl-liger-circle3" />
+              <span className="cl-liger-showcase-circle cl-liger-circle4" />
             </div>
+
+            <div className="cl-liger-showcase-glass p-5 sm:p-7">
+              <div className="flex items-center justify-between pb-4 border-b border-sky-200/70 gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-cl-text-primary">
+                    Tenant Isolation Hierarchy
+                  </p>
+                  <p className="text-xs text-cl-text-secondary mt-0.5">
+                    Select any layer on the left to inspect its data boundary
+                  </p>
+                </div>
+                <span className="font-mono text-xs text-[#008cff] px-2.5 py-1 rounded-md bg-[#008cff]/12 shrink-0">
+                  Layer {activeStep.number}
+                </span>
+              </div>
 
             {/* Interactive Layer Diagram */}
             <div className="py-6 flex flex-col items-center">
@@ -389,7 +397,9 @@ export function ArchitectureStory() {
                 {activeStep.detail}
               </p>
             </div>
+            </div>
           </div>
+          </ContainerScroll>
         </div>
       </div>
     </section>

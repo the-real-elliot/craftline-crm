@@ -1,4 +1,4 @@
-import { Spinner } from '@/components/ui/spinner';
+import { WordLoader } from '@/components/ui/word-loader';
 
 interface LoadingScreenProps {
   message?: string;
@@ -6,9 +6,13 @@ interface LoadingScreenProps {
 
 export function LoadingScreen({ message = 'Loading…' }: LoadingScreenProps) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] gap-3" role="status" aria-live="polite">
-      <Spinner size="lg" />
-      <p className="text-sm text-cl-text-secondary">{message}</p>
+    <div
+      className="flex w-full min-h-[50vh] items-center justify-center"
+      role="status"
+      aria-live="polite"
+      aria-label={message}
+    >
+      <WordLoader />
     </div>
   );
 }

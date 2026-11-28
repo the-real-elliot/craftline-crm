@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { BellRing, CheckCircle2, CheckSquare, Circle, Edit2, Plus, Trash2 } from 'lucide-react';
 import { CrmModuleGuard } from '@/components/crm/crm-module-guard';
 import { CrmSubnav } from '@/components/crm/crm-subnav';
+import { useCrmData } from '@/components/crm/crm-data-context';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -22,22 +24,16 @@ import { ROUTES } from '@/lib/constants/routes';
 import {
   getTodayYmd,
   isTaskOverdue,
-  type CrmContact,
-  type CrmDeal,
   type CrmTask,
   type CrmTaskPriority,
 } from '@/lib/types/crm';
-import type { WorkspaceMember } from '@/lib/types/member';
 import {
   createTask,
   deleteTask,
-  getWorkspaceTasks,
   toggleTaskComplete,
   updateTask,
 } from '@/lib/services/crm-tasks-service';
-import { getWorkspaceContacts } from '@/lib/services/crm-contacts-service';
-import { getWorkspaceDeals } from '@/lib/services/crm-deals-service';
-import { getWorkspaceMembers } from '@/lib/services/member-service';
+import { recordCrmActivity } from '@/lib/services/crm-activities-service';
 import { logActivity } from '@/lib/services/activity-service';
 import { createNotification } from '@/lib/services/notification-service';
 import { validateTaskInput } from '@/lib/utils/crm-validation';
@@ -45,26 +41,27 @@ import { validateTaskInput } from '@/lib/utils/crm-validation';
 type TaskFilterTab = 'open' | 'overdue' | 'today' | 'completed' | 'all';
 
 function TasksInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { currentWorkspace, currentOrganization } = useWorkspace();
   const { can, isAdminOrAbove } = usePermissions();
   const { addToast } = useToast();
-
-  const [tasks, setTasks] = useState<CrmTask[]>([]);
-  const [contacts, setContacts] = useState<CrmContact[]>([]);
-  const [deals, setDeals] = useState<CrmDeal[]>([]);
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{ key: string | null; error: string | null }>({
-    key: null,
-    error: null,
-  });
-
-  const expectedKey = currentWorkspace?.id ? `${currentWorkspace.id}:${reloadKey}` : null;
-  const loading = Boolean(expectedKey) && fetchState.key !== expectedKey;
-  const loadError = fetchState.key === expectedKey ? fetchState.error : null;
+  const {
+    tasks,
+    accounts,
+    contacts,
+    deals,
+    tickets,
+    members,
+    loading,
+    error,
+    refreshCrmData,
+    setTasks,
+  } = useCrmData();
 
   const [filter, setFilter] = useState<TaskFilterTab>('open');
+  const [priorityFilter, setPriorityFilter] = useState('all');
   const [search, setSearch] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
@@ -74,50 +71,32 @@ function TasksInner() {
   const [priority, setPriority] = useState<CrmTaskPriority>('medium');
   const [dueDate, setDueDate] = useState('');
   const [assignedTo, setAssignedTo] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [contactId, setContactId] = useState('');
   const [dealId, setDealId] = useState('');
+  const [ticketId, setTicketId] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const qpNew = searchParams.get('new');
   useEffect(() => {
-    if (!currentWorkspace?.id || !expectedKey) return;
-    let mounted = true;
-    const wsId = currentWorkspace.id;
-    const key = expectedKey;
-
-    Promise.all([
-      getWorkspaceTasks(wsId),
-      getWorkspaceContacts(wsId).catch(() => []),
-      getWorkspaceDeals(wsId).catch(() => []),
-      getWorkspaceMembers(wsId).catch(() => []),
-    ])
-      .then(([t, c, d, m]) => {
-        if (!mounted) return;
-        setTasks(t);
-        setContacts(c);
-        setDeals(d);
-        setMembers(m);
-        setEditingTask(null);
-        setFormOpen(false);
-        setFetchState({ key, error: null });
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setFetchState({
-          key,
-          error: err instanceof Error ? err.message : 'Unable to load workspace tasks.',
-        });
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [currentWorkspace?.id, expectedKey]);
+    if (qpNew === '1' && can('records:create')) {
+      openCreate();
+      router.replace(ROUTES.CRM.TASKS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qpNew]);
 
   const memberLookup = useMemo(() => {
     const map: Record<string, string> = {};
     for (const m of members) map[m.userId] = m.displayName || m.email;
     return map;
   }, [members]);
+
+  const accountLookup = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const a of accounts) map[a.id] = a.name;
+    return map;
+  }, [accounts]);
 
   const contactLookup = useMemo(() => {
     const map: Record<string, string> = {};
@@ -130,6 +109,12 @@ function TasksInner() {
     for (const d of deals) map[d.id] = d.title;
     return map;
   }, [deals]);
+
+  const ticketLookup = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const t of tickets) map[t.id] = `${t.ticketNumber}: ${t.subject}`;
+    return map;
+  }, [tickets]);
 
   const todayYmd = getTodayYmd();
 
@@ -146,18 +131,21 @@ function TasksInner() {
         if (filter === 'completed' && !t.completed) return false;
         if (filter === 'overdue' && !isTaskOverdue(t, todayYmd)) return false;
         if (filter === 'today' && (t.completed || t.dueDate !== todayYmd)) return false;
+        if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
         if (!q) return true;
         const contactName = t.contactId ? (contactLookup[t.contactId] ?? '').toLowerCase() : '';
         const dealTitle = t.dealId ? (dealLookup[t.dealId] ?? '').toLowerCase() : '';
+        const accountName = t.accountId ? (accountLookup[t.accountId] ?? '').toLowerCase() : '';
         return (
           t.title.toLowerCase().includes(q) ||
           t.description.toLowerCase().includes(q) ||
           contactName.includes(q) ||
-          dealTitle.includes(q)
+          dealTitle.includes(q) ||
+          accountName.includes(q)
         );
       })
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [tasks, filter, search, todayYmd, contactLookup, dealLookup]);
+  }, [tasks, filter, priorityFilter, search, todayYmd, contactLookup, dealLookup, accountLookup]);
 
   function openCreate() {
     setEditingTask(null);
@@ -166,8 +154,10 @@ function TasksInner() {
     setPriority('medium');
     setDueDate(todayYmd);
     setAssignedTo('');
+    setAccountId('');
     setContactId('');
     setDealId('');
+    setTicketId('');
     setFormOpen(true);
   }
 
@@ -178,8 +168,10 @@ function TasksInner() {
     setPriority(task.priority);
     setDueDate(task.dueDate);
     setAssignedTo(task.assignedTo ?? '');
+    setAccountId(task.accountId ?? '');
     setContactId(task.contactId ?? '');
     setDealId(task.dealId ?? '');
+    setTicketId(task.ticketId ?? '');
     setFormOpen(true);
   }
 
@@ -203,8 +195,10 @@ function TasksInner() {
           priority,
           dueDate,
           assignedTo: nextAssignee,
+          accountId: accountId || null,
           contactId: contactId || null,
           dealId: dealId || null,
+          ticketId: ticketId || null,
         });
         await logActivity({
           userId: user.uid,
@@ -214,7 +208,7 @@ function TasksInner() {
           entityType: 'crmTask',
           entityId: editingTask.id,
           metadata: { title: title.trim() },
-        });
+        }).catch(() => {});
         setTasks((prev) =>
           prev
             .map((t) =>
@@ -226,8 +220,10 @@ function TasksInner() {
                     priority,
                     dueDate,
                     assignedTo: nextAssignee,
+                    accountId: accountId || null,
                     contactId: contactId || null,
                     dealId: dealId || null,
+                    ticketId: ticketId || null,
                     updatedAt: new Date(),
                   }
                 : t
@@ -246,19 +242,34 @@ function TasksInner() {
           priority,
           dueDate,
           assignedTo: targetUserId,
+          accountId: accountId || null,
           contactId: contactId || null,
           dealId: dealId || null,
+          ticketId: ticketId || null,
         });
 
-        await logActivity({
-          userId: user.uid,
-          workspaceId: currentWorkspace.id,
-          organizationId: currentOrganization.id,
-          action: 'crm.task.created',
-          entityType: 'crmTask',
-          entityId: created.id,
-          metadata: { title: created.title, dueDate: created.dueDate },
-        });
+        await Promise.all([
+          logActivity({
+            userId: user.uid,
+            workspaceId: currentWorkspace.id,
+            organizationId: currentOrganization.id,
+            action: 'crm.task.created',
+            entityType: 'crmTask',
+            entityId: created.id,
+            metadata: { title: created.title, dueDate: created.dueDate },
+          }).catch(() => {}),
+          recordCrmActivity({
+            organizationId: currentOrganization.id,
+            workspaceId: currentWorkspace.id,
+            activityType: 'task',
+            entityType: 'task',
+            entityId: created.id,
+            entityName: created.title,
+            subject: `Task scheduled: ${created.title} (Due ${created.dueDate})`,
+            actorId: user.uid,
+            actorName: memberLookup[user.uid] ?? user.email ?? 'Member',
+          }).catch(() => {}),
+        ]);
 
         if (isAdminOrAbove) {
           await createNotification({
@@ -269,9 +280,7 @@ function TasksInner() {
             title: `Follow-up task: ${created.title}`,
             message: `Due on ${created.dueDate} (${created.priority} priority).`,
             actionUrl: ROUTES.CRM.TASKS,
-          }).catch(() => {
-            // Non-fatal notification failure
-          });
+          }).catch(() => {});
         }
 
         setTasks((prev) => [...prev, created].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
@@ -298,7 +307,7 @@ function TasksInner() {
         entityType: 'crmTask',
         entityId: task.id,
         metadata: { title: task.title },
-      });
+      }).catch(() => {});
       setTasks((prev) =>
         prev.map((t) =>
           t.id === task.id
@@ -342,7 +351,7 @@ function TasksInner() {
         entityType: 'crmTask',
         entityId: task.id,
         metadata: { title: task.title },
-      });
+      }).catch(() => {});
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
       addToast('info', 'Task deleted.');
     } catch (err) {
@@ -354,14 +363,14 @@ function TasksInner() {
     return <LoadingScreen message="Loading tasks…" />;
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <div className="flex flex-col gap-6">
         <CrmSubnav />
         <ErrorState
           title="Unable to load tasks"
-          message={loadError}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          message={error}
+          onRetry={() => void refreshCrmData(true)}
         />
       </div>
     );
@@ -375,7 +384,7 @@ function TasksInner() {
             Tasks & Follow-ups
           </h1>
           <p className="text-sm text-cl-text-secondary mt-1">
-            Schedule and complete follow-ups linked to contacts and deals.
+            Schedule and complete follow-ups linked to accounts, contacts, deals, and support cases.
           </p>
         </div>
         {can('records:create') && (
@@ -387,7 +396,7 @@ function TasksInner() {
 
       <CrmSubnav />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
           role="group"
           aria-label="Filter tasks"
@@ -412,7 +421,7 @@ function TasksInner() {
                 type="button"
                 onClick={() => setFilter(tab.id)}
                 aria-pressed={active}
-                className={`h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow] duration-150 cursor-pointer ${
+                className={`h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm border border-cl-border/80'
                     : 'text-cl-text-secondary hover:text-cl-text-primary'
@@ -424,12 +433,28 @@ function TasksInner() {
           })}
         </div>
 
-        <div className="w-full sm:w-64">
-          <Input
-            placeholder="Search tasks, contacts, deals…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="w-full sm:w-40">
+            <Select
+              aria-label="Filter by priority"
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All priorities' },
+                { value: 'urgent', label: 'Urgent' },
+                { value: 'high', label: 'High' },
+                { value: 'medium', label: 'Medium' },
+                { value: 'low', label: 'Low' },
+              ]}
+            />
+          </div>
+          <div className="w-full sm:w-64">
+            <Input
+              placeholder="Search tasks, accounts, contacts…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
@@ -439,7 +464,7 @@ function TasksInner() {
             <EmptyState
               icon={CheckSquare}
               title="No tasks in this view"
-              description="Create follow-up tasks to stay on top of contacts and active deals."
+              description="Create follow-up tasks to stay on top of accounts, contacts, and deals."
               actionLabel={can('records:create') ? 'Create task' : undefined}
               onAction={can('records:create') ? openCreate : undefined}
             />
@@ -448,8 +473,10 @@ function TasksInner() {
               {visibleTasks.map((task) => {
                 const overdue = isTaskOverdue(task, todayYmd);
                 const assigneeName = task.assignedTo ? memberLookup[task.assignedTo] : undefined;
+                const accountName = task.accountId ? accountLookup[task.accountId] : undefined;
                 const contactName = task.contactId ? contactLookup[task.contactId] : undefined;
                 const dealTitle = task.dealId ? dealLookup[task.dealId] : undefined;
+                const ticketTitle = task.ticketId ? ticketLookup[task.ticketId] : undefined;
                 return (
                   <li
                     key={task.id}
@@ -458,7 +485,7 @@ function TasksInner() {
                     <div className="flex items-start gap-3 min-w-0">
                       <button
                         type="button"
-                        onClick={() => handleToggle(task)}
+                        onClick={() => void handleToggle(task)}
                         disabled={!can('records:update')}
                         className="mt-0.5 text-cl-primary-deep cursor-pointer disabled:cursor-default disabled:opacity-60"
                         aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
@@ -502,8 +529,10 @@ function TasksInner() {
                             {task.priority}
                           </Badge>
                           {assigneeName && <span>Owner: {assigneeName}</span>}
+                          {accountName && <span>Account: {accountName}</span>}
                           {contactName && <span>Contact: {contactName}</span>}
                           {dealTitle && <span>Deal: {dealTitle}</span>}
+                          {ticketTitle && <span>Case: {ticketTitle}</span>}
                         </div>
                       </div>
                     </div>
@@ -515,7 +544,7 @@ function TasksInner() {
                           size="sm"
                           title="Send in-app reminder"
                           aria-label={`Send reminder for ${task.title}`}
-                          onClick={() => handleSendReminder(task)}
+                          onClick={() => void handleSendReminder(task)}
                         >
                           <BellRing className="h-4 w-4 text-cl-primary-deep" />
                         </Button>
@@ -535,7 +564,7 @@ function TasksInner() {
                           variant="ghost"
                           size="sm"
                           aria-label={`Delete ${task.title}`}
-                          onClick={() => handleDelete(task)}
+                          onClick={() => void handleDelete(task)}
                         >
                           <Trash2 className="h-4 w-4 text-cl-error" />
                         </Button>
@@ -587,19 +616,33 @@ function TasksInner() {
               }))}
             />
             <Select
+              label="Related account"
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              placeholder="None"
+              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            />
+            <Select
               label="Related contact"
               value={contactId}
               onChange={(e) => setContactId(e.target.value)}
               placeholder="None"
               options={contacts.map((c) => ({ value: c.id, label: c.fullName }))}
             />
+            <Select
+              label="Related deal"
+              value={dealId}
+              onChange={(e) => setDealId(e.target.value)}
+              placeholder="None"
+              options={deals.map((d) => ({ value: d.id, label: d.title }))}
+            />
           </div>
           <Select
-            label="Related deal"
-            value={dealId}
-            onChange={(e) => setDealId(e.target.value)}
+            label="Related support case"
+            value={ticketId}
+            onChange={(e) => setTicketId(e.target.value)}
             placeholder="None"
-            options={deals.map((d) => ({ value: d.id, label: d.title }))}
+            options={tickets.map((t) => ({ value: t.id, label: `${t.ticketNumber}: ${t.subject}` }))}
           />
           <Textarea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
           <div className="flex justify-end gap-2 pt-2">
@@ -619,7 +662,9 @@ function TasksInner() {
 export default function CrmTasksPage() {
   return (
     <CrmModuleGuard>
-      <TasksInner />
+      <Suspense fallback={<LoadingScreen message="Loading tasks…" />}>
+        <TasksInner />
+      </Suspense>
     </CrmModuleGuard>
   );
 }

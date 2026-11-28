@@ -14,8 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { JellyButton } from '@/components/ui/jelly-button';
 import { ErrorState } from '@/components/feedback/error-state';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -337,32 +337,42 @@ export function PendingInvitationsPanel({
   }
 
   return (
-    <Card padding="lg" className="border-cl-primary/25">
-      <CardHeader>
+    <Card
+      padding="lg"
+      className="border-0 rounded-2xl bg-gradient-to-b from-white/85 to-white/65 dark:from-white/[0.06] dark:to-white/[0.025] backdrop-blur-xl ring-1 ring-inset ring-cl-primary/20 dark:ring-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_14px_34px_-10px_rgba(40,127,193,0.16)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_40px_-12px_rgba(0,0,0,0.6)]"
+    >
+      <CardHeader className="border-cl-border/50 dark:border-white/[0.07] pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4 w-4 text-cl-primary-deep" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400/25 to-blue-600/20 ring-1 ring-inset ring-sky-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
+                <ShieldCheck className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+              </span>
               {title}
               {eligibleInvitations.length > 0 && (
-                <Badge variant="primary">{eligibleInvitations.length} pending</Badge>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  {eligibleInvitations.length} pending
+                </span>
               )}
             </CardTitle>
-            <CardDescription className="mt-0.5">{description}</CardDescription>
+            <CardDescription className="mt-1 text-[13px] text-cl-text-secondary/90">
+              {description}
+            </CardDescription>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-col gap-3 pt-4">
         {highlightNotice && (
           <div
             role="status"
-            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--cl-radius-md)] border px-3.5 py-3 text-sm ${
+            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm backdrop-blur-md ring-1 ring-inset ${
               highlightNotice.tone === 'error'
-                ? 'border-cl-error/40 bg-cl-error-10/40 text-cl-error'
+                ? 'ring-cl-error/30 bg-cl-error-10/40 text-cl-error'
                 : highlightNotice.tone === 'success'
-                  ? 'border-cl-success/40 bg-cl-success-10/40 text-cl-text-primary'
-                  : 'border-cl-border bg-cl-bg/60 text-cl-text-secondary'
+                  ? 'ring-cl-success/30 bg-cl-success-10/40 text-cl-text-primary'
+                  : 'ring-cl-border/60 dark:ring-white/[0.08] bg-cl-bg/60 dark:bg-white/[0.03] text-cl-text-secondary'
             }`}
           >
             <div className="flex items-start gap-2.5">
@@ -373,6 +383,7 @@ export function PendingInvitationsPanel({
               {highlightNotice.workspaceId && (
                 <Button
                   size="sm"
+                  className="h-8 rounded-lg border-0 bg-gradient-to-b from-[#4FA8E8] to-[#2374B5] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_8px_-2px_rgba(40,127,193,0.4)] hover:brightness-105 active:scale-[0.97] transition-[transform,filter] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
                   onClick={async () => {
                     await switchWorkspace(highlightNotice.workspaceId!);
                     clearInviteContext();
@@ -405,30 +416,30 @@ export function PendingInvitationsPanel({
               return (
                 <div
                   key={inv.id}
-                  className="rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="rounded-xl bg-cl-bg/55 dark:bg-white/[0.035] p-4 ring-1 ring-inset ring-cl-border/60 dark:ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_4px_16px_-6px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_24px_-8px_rgba(0,0,0,0.4)] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-cl-surface/75 dark:hover:bg-white/[0.05]"
                 >
                   <div className="flex flex-col gap-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-cl-text-primary">
-                        <Layers className="h-4 w-4 text-cl-primary-deep shrink-0" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold tracking-[-0.01em] text-cl-text-primary">
+                        <Layers className="h-4 w-4 text-cl-primary-deep dark:text-sky-300 shrink-0" aria-hidden="true" />
                         {inv.workspaceName}
                       </span>
                       <span className="text-xs text-cl-text-secondary inline-flex items-center gap-1">
                         <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {inv.organizationName}
                       </span>
-                      <Badge variant="primary" className="capitalize">
+                      <span className="inline-flex items-center rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300 ring-1 ring-inset ring-sky-500/20 capitalize">
                         {inv.role}
-                      </Badge>
+                      </span>
                     </div>
 
-                    <p className="text-xs text-cl-text-secondary">
+                    <p className="text-xs leading-relaxed text-cl-text-secondary">
                       Invited by <span className="font-medium text-cl-text-primary">{inv.invitedByName}</span>
                       {inv.invitedByEmail ? ` (${inv.invitedByEmail})` : ''}
                       {roleInfo ? ` · ${roleInfo.description}` : ''}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-cl-text-muted">
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-cl-text-secondary/80 tabular-nums">
                       <span>Sent {formatRelativeTime(inv.createdAt)}</span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3 w-3" aria-hidden="true" />
@@ -439,24 +450,24 @@ export function PendingInvitationsPanel({
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       icon={<X className="h-3.5 w-3.5" />}
                       loading={isBusy && actingMode === 'decline'}
                       disabled={Boolean(actingId)}
                       onClick={() => handleDecline(inv)}
+                      className="h-8 rounded-lg px-3 text-xs font-medium text-cl-text-secondary hover:text-cl-text-primary hover:bg-black/[0.04] dark:hover:bg-white/[0.07] active:scale-[0.97] transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
                     >
                       Decline
                     </Button>
-                    <Button
-                      size="sm"
-                      icon={<Check className="h-3.5 w-3.5" />}
-                      loading={isBusy && actingMode === 'accept'}
+                    <JellyButton
                       disabled={Boolean(actingId)}
                       onClick={() => handleAccept(inv)}
+                      className="justify-center gap-1 px-2.5 text-[11px] font-medium leading-none whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none"
                     >
-                      Accept invitation
-                    </Button>
+                      <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{isBusy && actingMode === 'accept' ? 'Accepting…' : 'Accept invitation'}</span>
+                    </JellyButton>
                   </div>
                 </div>
               );

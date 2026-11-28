@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Briefcase, CheckSquare, Download, Edit2, Eye, Plus, Trash2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Briefcase, Building2, Edit2, Eye, Plus, Trash2 } from 'lucide-react';
 import { CrmModuleGuard } from '@/components/crm/crm-module-guard';
 import { CrmSubnav } from '@/components/crm/crm-subnav';
+import { useCrmData } from '@/components/crm/crm-data-context';
+import { CrmColumnPicker, useColumnVisibility } from '@/components/crm/crm-column-picker';
 import { InteractionPanel } from '@/components/crm/interaction-panel';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { DocumentsButton } from '@/components/ui/documents-button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Sheet } from '@/components/ui/sheet';
@@ -21,33 +25,28 @@ import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
+import { ROUTES } from '@/lib/constants/routes';
 import {
-  DEFAULT_PIPELINE_STAGES,
+  DEAL_TYPES,
   calculateWeightedDealValue,
   deriveDealStatus,
+  formatCrmCurrency,
   getStageProbability,
   isTaskOverdue,
   isValidStageTransition,
-  type CrmContact,
   type CrmDeal,
   type CrmInteraction,
-  type CrmTask,
   type DealStage,
-  type PipelineStageConfig,
+  type DealType,
 } from '@/lib/types/crm';
-import type { WorkspaceMember } from '@/lib/types/member';
 import {
   createDeal,
   deleteDeal,
-  getPipelineStages,
-  getWorkspaceDeals,
   transitionDealStage,
   updateDeal,
 } from '@/lib/services/crm-deals-service';
-import { getWorkspaceContacts } from '@/lib/services/crm-contacts-service';
-import { getWorkspaceTasks } from '@/lib/services/crm-tasks-service';
-import { getWorkspaceMembers } from '@/lib/services/member-service';
 import { getEntityInteractions } from '@/lib/services/crm-interactions-service';
+import { recordCrmActivity } from '@/lib/services/crm-activities-service';
 import { logActivity } from '@/lib/services/activity-service';
 import { validateDealInput } from '@/lib/utils/crm-validation';
 import { downloadCsvFile } from '@/lib/utils/csv';
@@ -55,104 +54,104 @@ import { formatDateTime } from '@/lib/utils/format';
 
 const PAGE_SIZE = 10;
 
-function formatCurrency(val: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(val);
-}
+const DEAL_COLUMNS = [
+  { id: 'deal', label: 'Deal', alwaysVisible: true },
+  { id: 'account', label: 'Account' },
+  { id: 'value', label: 'Value (Weighted)' },
+  { id: 'stage', label: 'Stage & Status' },
+  { id: 'type', label: 'Type & Next Step' },
+  { id: 'close', label: 'Close Date' },
+];
 
 function DealsInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { currentWorkspace, currentOrganization } = useWorkspace();
   const { can } = usePermissions();
   const { addToast } = useToast();
+  const {
+    deals,
+    stages,
+    accounts,
+    contacts,
+    tasks,
+    members,
+    crmSettings,
+    loading,
+    error,
+    refreshCrmData,
+    setDeals,
+    setTasks,
+  } = useCrmData();
 
-  const [deals, setDeals] = useState<CrmDeal[]>([]);
-  const [stages, setStages] = useState<PipelineStageConfig[]>(DEFAULT_PIPELINE_STAGES);
-  const [contacts, setContacts] = useState<CrmContact[]>([]);
-  const [tasks, setTasks] = useState<CrmTask[]>([]);
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const fmtCurrency = (v: number) => formatCrmCurrency(v, crmSettings.currency);
+  const { visibleColumns, toggleColumn, isVisible } = useColumnVisibility(
+    'craftline-crm-deals-cols-v1',
+    DEAL_COLUMNS,
+    ['deal', 'account', 'value', 'stage', 'close']
+  );
+
   const [interactionFetch, setInteractionFetch] = useState<{
     targetId: string | null;
     items: CrmInteraction[];
   }>({ targetId: null, items: [] });
-  const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{ key: string | null; error: string | null }>({
-    key: null,
-    error: null,
-  });
-
-  const expectedKey = currentWorkspace?.id ? `${currentWorkspace.id}:${reloadKey}` : null;
-  const loading = Boolean(expectedKey) && fetchState.key !== expectedKey;
-  const loadError = fetchState.key === expectedKey ? fetchState.error : null;
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [accountFilter, setAccountFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'updatedAt' | 'value_desc' | 'closeDate'>('updatedAt');
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CrmDeal | null>(null);
-  const [detailDealId, setDetailDealId] = useState<string | null>(null);
+  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const [dismissedQpId, setDismissedQpId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CrmDeal | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const [title, setTitle] = useState('');
   const [value, setValue] = useState('0');
   const [stage, setStage] = useState<DealStage>('new');
+  const [dealType, setDealType] = useState<DealType>('new_business');
+  const [nextStep, setNextStep] = useState('');
   const [outcomeNote, setOutcomeNote] = useState('');
   const [expectedCloseDate, setExpectedCloseDate] = useState('');
+  const [accountId, setAccountId] = useState('');
   const [contactId, setContactId] = useState('');
   const [assignedTo, setAssignedTo] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const qpId = searchParams.get('id');
+  const qpNew = searchParams.get('new');
+
+  const detailDealId = useMemo(
+    () =>
+      selectedDealId ??
+      (qpId && dismissedQpId !== qpId && deals.some((d) => d.id === qpId) ? qpId : null),
+    [selectedDealId, qpId, dismissedQpId, deals]
+  );
+
+  function setDetailDealId(id: string | null) {
+    setSelectedDealId(id);
+    if (id === null && qpId) {
+      setDismissedQpId(qpId);
+    }
+  }
+
   useEffect(() => {
-    if (!currentWorkspace?.id || !expectedKey) return;
-    let mounted = true;
-    const wsId = currentWorkspace.id;
-    const key = expectedKey;
-
-    Promise.all([
-      getWorkspaceDeals(wsId),
-      getPipelineStages(wsId).catch(() => DEFAULT_PIPELINE_STAGES),
-      getWorkspaceContacts(wsId).catch(() => []),
-      getWorkspaceTasks(wsId).catch(() => []),
-      getWorkspaceMembers(wsId).catch(() => []),
-    ])
-      .then(([d, st, c, t, m]) => {
-        if (!mounted) return;
-        setDeals(d);
-        setStages(st);
-        setContacts(c);
-        setTasks(t);
-        setMembers(m);
-        setDetailDealId(null);
-        setDeleteTarget(null);
-        setPage(1);
-        setFetchState({ key, error: null });
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setFetchState({
-          key,
-          error: err instanceof Error ? err.message : 'Unable to load workspace deals.',
-        });
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [currentWorkspace?.id, expectedKey]);
+    if (qpNew === '1' && can('records:create')) {
+      openCreate();
+      router.replace(ROUTES.CRM.DEALS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qpNew]);
 
   const memberLookup = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const m of members) {
-      map[m.userId] = m.displayName || m.email;
-    }
+    for (const m of members) map[m.userId] = m.displayName || m.email;
     return map;
   }, [members]);
 
@@ -206,11 +205,13 @@ function DealsInner() {
       .filter((d) => {
         const matchStatus = statusFilter === 'all' || d.status === statusFilter;
         const matchStage = stageFilter === 'all' || d.stage === stageFilter;
+        const matchAccount = accountFilter === 'all' || d.accountId === accountFilter;
         const matchQ =
           !q ||
           d.title.toLowerCase().includes(q) ||
-          d.contactName.toLowerCase().includes(q);
-        return matchStatus && matchStage && matchQ;
+          d.contactName.toLowerCase().includes(q) ||
+          (d.accountName ?? '').toLowerCase().includes(q);
+        return matchStatus && matchStage && matchAccount && matchQ;
       })
       .sort((a, b) => {
         if (sortBy === 'value_desc') return b.value - a.value;
@@ -222,7 +223,7 @@ function DealsInner() {
         }
         return b.updatedAt.getTime() - a.updatedAt.getTime();
       });
-  }, [deals, search, statusFilter, stageFilter, sortBy]);
+  }, [deals, search, statusFilter, stageFilter, accountFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -241,8 +242,11 @@ function DealsInner() {
     setTitle('');
     setValue('0');
     setStage('new');
+    setDealType('new_business');
+    setNextStep('');
     setOutcomeNote('');
     setExpectedCloseDate('');
+    setAccountId('');
     setContactId('');
     setAssignedTo('');
     setNotes('');
@@ -254,12 +258,50 @@ function DealsInner() {
     setTitle(d.title);
     setValue(String(d.value));
     setStage(d.stage);
+    setDealType(d.dealType ?? 'new_business');
+    setNextStep(d.nextStep ?? '');
     setOutcomeNote(d.outcomeNote ?? '');
     setExpectedCloseDate(d.expectedCloseDate);
+    setAccountId(d.accountId ?? '');
     setContactId(d.contactId ?? '');
     setAssignedTo(d.assignedTo ?? '');
     setNotes(d.notes);
     setFormOpen(true);
+  }
+
+  async function handleStagePathClick(deal: CrmDeal, nextStage: DealStage) {
+    if (!user || !currentWorkspace || !currentOrganization) return;
+    if (deal.stage === nextStage || !isValidStageTransition(deal.stage, nextStage)) return;
+    try {
+      const nextHistory = await transitionDealStage(deal, nextStage, user.uid);
+      await recordCrmActivity({
+        organizationId: currentOrganization.id,
+        workspaceId: currentWorkspace.id,
+        activityType: 'deal_stage',
+        entityType: 'deal',
+        entityId: deal.id,
+        entityName: deal.title,
+        subject: `Deal moved: ${deal.stage} → ${nextStage}`,
+        actorId: user.uid,
+        actorName: memberLookup[user.uid] ?? user.email ?? 'Member',
+      }).catch(() => {});
+      setDeals((prev) =>
+        prev.map((d) =>
+          d.id === deal.id
+            ? {
+                ...d,
+                stage: nextStage,
+                status: deriveDealStatus(nextStage),
+                history: nextHistory,
+                updatedAt: new Date(),
+              }
+            : d
+        )
+      );
+      addToast('success', `Moved "${deal.title}" to ${stageLabelMap[nextStage] ?? nextStage}.`);
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : 'Unable to transition stage.');
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -278,7 +320,10 @@ function DealsInner() {
     }
 
     const linkedContact = contacts.find((c) => c.id === contactId);
+    const linkedAccount = accounts.find((a) => a.id === accountId);
     const contactName = linkedContact?.fullName ?? '';
+    const resolvedAccountId = accountId || linkedContact?.accountId || null;
+    const resolvedAccountName = linkedAccount?.name || linkedContact?.accountName || '';
 
     setSaving(true);
     try {
@@ -286,7 +331,11 @@ function DealsInner() {
         await updateDeal(editing.id, {
           title: title.trim(),
           value: numericValue,
+          dealType,
+          nextStep,
           expectedCloseDate,
+          accountId: resolvedAccountId,
+          accountName: resolvedAccountName,
           contactId: contactId || null,
           contactName,
           assignedTo: assignedTo || null,
@@ -303,11 +352,8 @@ function DealsInner() {
             user.uid,
             outcomeNote
           );
-          if (stage === 'won' || stage === 'lost') {
-            nextOutcomeNote = outcomeNote.trim() || undefined;
-          } else {
-            nextOutcomeNote = undefined;
-          }
+          nextOutcomeNote =
+            stage === 'won' || stage === 'lost' ? outcomeNote.trim() || undefined : undefined;
           await logActivity({
             userId: user.uid,
             workspaceId: currentWorkspace.id,
@@ -316,7 +362,7 @@ function DealsInner() {
             entityType: 'crmDeal',
             entityId: editing.id,
             metadata: { fromStage: editing.stage, toStage: stage },
-          });
+          }).catch(() => {});
         } else {
           await logActivity({
             userId: user.uid,
@@ -326,7 +372,7 @@ function DealsInner() {
             entityType: 'crmDeal',
             entityId: editing.id,
             metadata: { title: title.trim() },
-          });
+          }).catch(() => {});
         }
 
         setDeals((prev) =>
@@ -338,8 +384,12 @@ function DealsInner() {
                   value: numericValue,
                   stage,
                   status: nextStatus,
+                  dealType,
+                  nextStep: nextStep.trim(),
                   outcomeNote: nextOutcomeNote,
                   expectedCloseDate,
+                  accountId: resolvedAccountId,
+                  accountName: resolvedAccountName,
                   contactId: contactId || null,
                   contactName,
                   assignedTo: assignedTo || null,
@@ -359,7 +409,11 @@ function DealsInner() {
           title,
           value: numericValue,
           stage,
+          dealType,
+          nextStep,
           expectedCloseDate,
+          accountId: resolvedAccountId,
+          accountName: resolvedAccountName,
           contactId: contactId || null,
           contactName,
           assignedTo: assignedTo || null,
@@ -373,7 +427,7 @@ function DealsInner() {
           entityType: 'crmDeal',
           entityId: created.id,
           metadata: { title: created.title, value: created.value },
-        });
+        }).catch(() => {});
         setDeals((prev) => [created, ...prev]);
         addToast('success', 'Deal created.');
       }
@@ -399,7 +453,7 @@ function DealsInner() {
         entityType: 'crmDeal',
         entityId: deletedId,
         metadata: { title: deleteTarget.title },
-      });
+      }).catch(() => {});
       setDeals((prev) => prev.filter((d) => d.id !== deletedId));
       setTasks((prev) =>
         prev.map((t) => (t.dealId === deletedId ? { ...t, dealId: null } : t))
@@ -417,15 +471,18 @@ function DealsInner() {
   function handleExportCsv() {
     downloadCsvFile(
       'craftline-deals.csv',
-      ['Title', 'Value (USD)', 'Weighted Value', 'Stage', 'Probability %', 'Status', 'Contact', 'Expected Close', 'Assignee', 'Outcome Note'],
+      ['Title', 'Account', 'Contact', `Value (${crmSettings.currency})`, 'Weighted Value', 'Stage', 'Probability %', 'Status', 'Type', 'Next Step', 'Expected Close', 'Assignee', 'Outcome Note'],
       filtered.map((d) => [
         d.title,
+        d.accountName ?? '',
+        d.contactName,
         d.value,
         Math.round(calculateWeightedDealValue(d, stages)),
         stageLabelMap[d.stage] ?? d.stage,
         getStageProbability(d.stage, stages),
         d.status,
-        d.contactName,
+        d.dealType ?? 'new_business',
+        d.nextStep ?? '',
         d.expectedCloseDate,
         d.assignedTo ? memberLookup[d.assignedTo] ?? d.assignedTo : 'Unassigned',
         d.outcomeNote ?? '',
@@ -437,14 +494,14 @@ function DealsInner() {
     return <LoadingScreen message="Loading deals…" />;
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <div className="flex flex-col gap-6">
         <CrmSubnav />
         <ErrorState
           title="Unable to load deals"
-          message={loadError}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          message={error}
+          onRetry={() => void refreshCrmData(true)}
         />
       </div>
     );
@@ -454,21 +511,19 @@ function DealsInner() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">Deals</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-cl-text-primary">Deals & Opportunities</h1>
           <p className="text-sm text-cl-text-secondary mt-1">
             Manage opportunities, probability-weighted forecasts, and closing milestones.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <CrmColumnPicker
+            options={DEAL_COLUMNS}
+            visibleColumns={visibleColumns}
+            onToggle={toggleColumn}
+          />
           {filtered.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<Download className="h-4 w-4" />}
-              onClick={handleExportCsv}
-            >
-              Export CSV
-            </Button>
+            <DocumentsButton onClick={handleExportCsv}>Export CSV</DocumentsButton>
           )}
           {can('records:create') && (
             <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
@@ -484,27 +539,27 @@ function DealsInner() {
         <Card padding="sm">
           <p className="text-xs text-cl-text-secondary">Open Pipeline</p>
           <p className="text-xl font-semibold text-cl-text-primary mt-0.5 tabular-nums">
-            {formatCurrency(forecastSummary.openTotal)}
+            {fmtCurrency(forecastSummary.openTotal)}
           </p>
         </Card>
         <Card padding="sm">
           <p className="text-xs text-cl-text-secondary">Weighted Forecast</p>
           <p className="text-xl font-semibold text-cl-primary-deep mt-0.5 tabular-nums">
-            {formatCurrency(Math.round(forecastSummary.weightedTotal))}
+            {fmtCurrency(Math.round(forecastSummary.weightedTotal))}
           </p>
         </Card>
         <Card padding="sm">
           <p className="text-xs text-cl-text-secondary">Closed Won</p>
-          <p className="text-xl font-semibold text-cl-text-primary mt-0.5 tabular-nums">
-            {formatCurrency(forecastSummary.wonTotal)}
+          <p className="text-xl font-semibold text-cl-success mt-0.5 tabular-nums">
+            {fmtCurrency(forecastSummary.wonTotal)}
           </p>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
         <div className="sm:col-span-2">
           <Input
-            placeholder="Search deals by title or contact…"
+            placeholder="Search deals by title, account, or contact…"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -537,6 +592,17 @@ function DealsInner() {
           ]}
         />
         <Select
+          value={accountFilter}
+          onChange={(e) => {
+            setAccountFilter(e.target.value);
+            setPage(1);
+          }}
+          options={[
+            { value: 'all', label: 'All accounts' },
+            ...accounts.map((a) => ({ value: a.id, label: a.name })),
+          ]}
+        />
+        <Select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'updatedAt' | 'value_desc' | 'closeDate')}
           options={[
@@ -560,12 +626,14 @@ function DealsInner() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface/95 backdrop-blur-xs">
+                <thead className="sticky top-0 z-10 border-b border-cl-border text-xs text-cl-text-secondary bg-cl-surface">
                   <tr>
                     <th className="px-4 py-3 font-medium">Deal</th>
-                    <th className="px-4 py-3 font-medium text-right">Value (Weighted)</th>
-                    <th className="px-4 py-3 font-medium">Stage & Status</th>
-                    <th className="px-4 py-3 font-medium">Close Date</th>
+                    {isVisible('account') && <th className="px-4 py-3 font-medium">Account</th>}
+                    {isVisible('value') && <th className="px-4 py-3 font-medium text-right">Value (Weighted)</th>}
+                    {isVisible('stage') && <th className="px-4 py-3 font-medium">Stage & Status</th>}
+                    {isVisible('type') && <th className="px-4 py-3 font-medium">Type & Next Step</th>}
+                    {isVisible('close') && <th className="px-4 py-3 font-medium">Close Date</th>}
                     <th className="px-4 py-3 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
@@ -577,40 +645,79 @@ function DealsInner() {
                     return (
                       <tr key={deal.id} className="hover:bg-cl-primary-10/25 transition-colors">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-cl-text-primary">{deal.title}</p>
+                          <button
+                            type="button"
+                            onClick={() => setDetailDealId(deal.id)}
+                            className="text-left group cursor-pointer"
+                          >
+                            <p className="font-medium text-cl-text-primary group-hover:text-cl-primary-deep">
+                              {deal.title}
+                            </p>
+                          </button>
                           <p className="text-xs text-cl-text-secondary">
                             {deal.contactName ? `Contact: ${deal.contactName}` : 'No linked contact'}
                             {assigneeName ? ` · ${assigneeName}` : ''}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-right tabular-nums">
-                          <p className="font-medium text-cl-text-primary">{formatCurrency(deal.value)}</p>
-                          <p className="text-xs text-cl-text-secondary">
-                            {prob}% · {formatCurrency(weighted)}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="primary">
-                              {stageLabelMap[deal.stage] ?? deal.stage}
-                            </Badge>
-                            <Badge
-                              variant={
-                                deal.status === 'won'
-                                  ? 'success'
-                                  : deal.status === 'lost'
-                                    ? 'error'
-                                    : 'default'
-                              }
-                              className="capitalize"
-                            >
-                              {deal.status}
-                            </Badge>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-cl-text-secondary">
-                          {deal.expectedCloseDate || '—'}
-                        </td>
+                        {isVisible('account') && (
+                          <td className="px-4 py-3">
+                            {deal.accountId ? (
+                              <Link
+                                href={`${ROUTES.CRM.ACCOUNTS}?id=${deal.accountId}`}
+                                className="inline-flex items-center gap-1 text-cl-primary-deep hover:underline font-medium"
+                              >
+                                <Building2 className="h-3.5 w-3.5" />
+                                {deal.accountName || 'Account'}
+                              </Link>
+                            ) : (
+                              <span className="text-cl-text-secondary">—</span>
+                            )}
+                          </td>
+                        )}
+                        {isVisible('value') && (
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            <p className="font-medium text-cl-text-primary">{fmtCurrency(deal.value)}</p>
+                            <p className="text-xs text-cl-text-secondary">
+                              {prob}% · {fmtCurrency(weighted)}
+                            </p>
+                          </td>
+                        )}
+                        {isVisible('stage') && (
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="primary">
+                                {stageLabelMap[deal.stage] ?? deal.stage}
+                              </Badge>
+                              <Badge
+                                variant={
+                                  deal.status === 'won'
+                                    ? 'success'
+                                    : deal.status === 'lost'
+                                      ? 'error'
+                                      : 'default'
+                                }
+                                className="capitalize"
+                              >
+                                {deal.status}
+                              </Badge>
+                            </div>
+                          </td>
+                        )}
+                        {isVisible('type') && (
+                          <td className="px-4 py-3">
+                            <p className="text-xs font-medium text-cl-text-primary capitalize">
+                              {(deal.dealType ?? 'new_business').replace('_', ' ')}
+                            </p>
+                            <p className="text-xs text-cl-text-secondary truncate max-w-[180px]">
+                              {deal.nextStep || '—'}
+                            </p>
+                          </td>
+                        )}
+                        {isVisible('close') && (
+                          <td className="px-4 py-3 text-cl-text-secondary">
+                            {deal.expectedCloseDate || '—'}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1">
                             <Button
@@ -679,9 +786,10 @@ function DealsInner() {
         </div>
       )}
 
+      {/* Create / Edit Deal Modal */}
       <Dialog
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => !saving && setFormOpen(false)}
         title={editing ? 'Edit deal' : 'New deal'}
         maxWidth="lg"
       >
@@ -689,7 +797,7 @@ function DealsInner() {
           <Input label="Deal title" value={title} onChange={(e) => setTitle(e.target.value)} required />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Value (USD)"
+              label={`Value (${crmSettings.currency})`}
               type="number"
               min="0"
               step="1"
@@ -716,6 +824,19 @@ function DealsInner() {
               }))}
             />
             <Select
+              label="Opportunity type"
+              value={dealType}
+              onChange={(e) => setDealType(e.target.value as DealType)}
+              options={DEAL_TYPES}
+            />
+            <Select
+              label="Account"
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              placeholder="None"
+              options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            />
+            <Select
               label="Associated contact"
               value={contactId}
               onChange={(e) => setContactId(e.target.value)}
@@ -731,6 +852,12 @@ function DealsInner() {
                 value: m.userId,
                 label: m.displayName || m.email,
               }))}
+            />
+            <Input
+              label="Next step"
+              placeholder="e.g. Executive sponsor call"
+              value={nextStep}
+              onChange={(e) => setNextStep(e.target.value)}
             />
           </div>
           {editing && editing.stage !== stage && (stage === 'won' || stage === 'lost') && (
@@ -757,23 +884,50 @@ function DealsInner() {
         </form>
       </Dialog>
 
+      {/* Deal 360° Sheet */}
       <Sheet
         open={Boolean(detailDeal)}
         onClose={() => setDetailDealId(null)}
         title={detailDeal?.title ?? 'Deal details'}
         description={
           detailDeal
-            ? `${formatCurrency(detailDeal.value)} · ${stageLabelMap[detailDeal.stage] ?? detailDeal.stage} (${getStageProbability(detailDeal.stage, stages)}%)`
+            ? `${fmtCurrency(detailDeal.value)} · ${stageLabelMap[detailDeal.stage] ?? detailDeal.stage} (${getStageProbability(detailDeal.stage, stages)}%)`
             : undefined
         }
       >
         {detailDeal && (
           <div className="flex flex-col gap-5">
+            {can('records:update') && (
+              <div className="flex flex-wrap gap-1.5">
+                {stages.map((s) => {
+                  const active = detailDeal.stage === s.id;
+                  const allowed = isValidStageTransition(detailDeal.stage, s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={!allowed && !active}
+                      onClick={() => void handleStagePathClick(detailDeal, s.id)}
+                      className={`h-7 px-2.5 rounded-full text-xs font-medium border transition-colors ${
+                        active
+                          ? 'bg-cl-primary-deep text-white border-cl-primary-deep'
+                          : allowed
+                            ? 'border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary cursor-pointer'
+                            : 'border-cl-border/40 text-cl-text-secondary/40 cursor-not-allowed'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <dl className="grid grid-cols-2 gap-2 text-xs border-b border-cl-border pb-3">
               <div>
                 <dt className="text-cl-text-secondary">Weighted Value</dt>
                 <dd className="text-cl-text-primary font-medium mt-0.5 tabular-nums">
-                  {formatCurrency(Math.round(calculateWeightedDealValue(detailDeal, stages)))}
+                  {fmtCurrency(Math.round(calculateWeightedDealValue(detailDeal, stages)))}
                 </dd>
               </div>
               <div>
@@ -781,14 +935,44 @@ function DealsInner() {
                 <dd className="text-cl-text-primary mt-0.5">{detailDeal.expectedCloseDate || '—'}</dd>
               </div>
               <div>
+                <dt className="text-cl-text-secondary">Account</dt>
+                <dd className="mt-0.5">
+                  {detailDeal.accountId ? (
+                    <Link
+                      href={`${ROUTES.CRM.ACCOUNTS}?id=${detailDeal.accountId}`}
+                      className="text-cl-primary-deep hover:underline font-medium"
+                    >
+                      {detailDeal.accountName || 'Account'}
+                    </Link>
+                  ) : (
+                    <span className="text-cl-text-primary">Unlinked</span>
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-cl-text-secondary">Contact</dt>
-                <dd className="text-cl-text-primary mt-0.5">{detailDeal.contactName || 'Unlinked'}</dd>
+                <dd className="mt-0.5">
+                  {detailDeal.contactId ? (
+                    <Link
+                      href={`${ROUTES.CRM.CONTACTS}?id=${detailDeal.contactId}`}
+                      className="text-cl-primary-deep hover:underline font-medium"
+                    >
+                      {detailDeal.contactName}
+                    </Link>
+                  ) : (
+                    <span className="text-cl-text-primary">Unlinked</span>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt className="text-cl-text-secondary">Assigned</dt>
                 <dd className="text-cl-text-primary mt-0.5">
                   {detailDeal.assignedTo ? memberLookup[detailDeal.assignedTo] ?? 'Member' : 'Unassigned'}
                 </dd>
+              </div>
+              <div>
+                <dt className="text-cl-text-secondary">Next Step</dt>
+                <dd className="text-cl-text-primary mt-0.5">{detailDeal.nextStep || '—'}</dd>
               </div>
             </dl>
 
@@ -817,26 +1001,18 @@ function DealsInner() {
               </ul>
             </div>
 
-            <div className="border-t border-cl-border pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium text-cl-text-secondary flex items-center gap-1.5">
-                  <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            {linkedTasks.length > 0 && (
+              <div className="border-t border-cl-border pt-3">
+                <p className="text-xs font-medium text-cl-text-secondary mb-2">
                   Linked Tasks ({linkedTasks.length})
                 </p>
-                <Link href="/crm/tasks" className="text-xs text-cl-primary-deep hover:underline">
-                  Manage tasks
-                </Link>
-              </div>
-              {linkedTasks.length === 0 ? (
-                <p className="text-xs text-cl-text-muted">No tasks linked to this deal.</p>
-              ) : (
                 <ul className="space-y-1.5">
                   {linkedTasks.map((t) => (
                     <li
                       key={t.id}
                       className="flex items-center justify-between gap-2 text-xs px-2.5 py-2 rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/40"
                     >
-                      <span className={t.completed ? 'line-through text-cl-text-muted truncate' : 'text-cl-text-primary truncate'}>
+                      <span className={t.completed ? 'line-through text-cl-text-secondary truncate' : 'text-cl-text-primary truncate'}>
                         {t.title}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -846,8 +1022,8 @@ function DealsInner() {
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="border-t border-cl-border pt-3">
               <p className="text-xs font-medium text-cl-text-secondary mb-2">Interactions</p>
@@ -881,13 +1057,17 @@ function DealsInner() {
         open={Boolean(deleteTarget)}
         onClose={() => !deleting && setDeleteTarget(null)}
         title="Delete deal?"
-        description={`Permanently delete "${deleteTarget?.title ?? ''}"? Linked tasks will remain open without a deal link.`}
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.title}"? Linked follow-up tasks will remain in your task queue unlinked.`
+            : undefined
+        }
       >
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={handleDelete} loading={deleting}>
+          <Button variant="danger" loading={deleting} onClick={() => void handleDelete()}>
             Delete deal
           </Button>
         </div>
@@ -899,7 +1079,9 @@ function DealsInner() {
 export default function CrmDealsPage() {
   return (
     <CrmModuleGuard>
-      <DealsInner />
+      <Suspense fallback={<LoadingScreen message="Loading deals…" />}>
+        <DealsInner />
+      </Suspense>
     </CrmModuleGuard>
   );
 }

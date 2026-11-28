@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   orderBy,
   query,
   serverTimestamp,
@@ -19,7 +20,9 @@ import {
   getStageProbability,
   type CrmDeal,
   type CrmDealHistoryEntry,
+  type CrmSource,
   type DealStage,
+  type DealType,
   type PipelineStageConfig,
 } from '@/lib/types/crm';
 import { validateDealTransition, validatePipelineStagesInput } from '@/lib/utils/crm-validation';
@@ -42,7 +45,13 @@ function mapDeal(id: string, data: Record<string, unknown>): CrmDeal {
     value: typeof data.value === 'number' ? data.value : 0,
     stage,
     status: deriveDealStatus(stage),
+    dealType:
+      data.dealType === 'expansion' || data.dealType === 'renewal' ? data.dealType : 'new_business',
+    nextStep: String(data.nextStep ?? ''),
+    leadSource: (data.leadSource as CrmSource) || undefined,
     expectedCloseDate: String(data.expectedCloseDate ?? ''),
+    accountId: typeof data.accountId === 'string' ? data.accountId : null,
+    accountName: String(data.accountName ?? ''),
     contactId: typeof data.contactId === 'string' ? data.contactId : null,
     contactName: String(data.contactName ?? ''),
     assignedTo: typeof data.assignedTo === 'string' ? data.assignedTo : null,
@@ -98,12 +107,16 @@ export async function savePipelineStages(
   });
 }
 
-export async function getWorkspaceDeals(workspaceId: string): Promise<CrmDeal[]> {
+export async function getWorkspaceDeals(
+  workspaceId: string,
+  maxItems: number = 250
+): Promise<CrmDeal[]> {
   const db = requireFirebaseDb();
   const q = query(
     collection(db, COLLECTIONS.CRM_DEALS),
     where('workspaceId', '==', workspaceId),
-    orderBy('updatedAt', 'desc')
+    orderBy('updatedAt', 'desc'),
+    limit(maxItems)
   );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => mapDeal(d.id, d.data()));
@@ -116,7 +129,12 @@ export async function createDeal(params: {
   title: string;
   value: number;
   stage?: DealStage;
+  dealType?: DealType;
+  nextStep?: string;
+  leadSource?: CrmSource;
   expectedCloseDate?: string;
+  accountId?: string | null;
+  accountName?: string;
   contactId?: string | null;
   contactName?: string;
   assignedTo?: string | null;
@@ -145,7 +163,12 @@ export async function createDeal(params: {
     value: params.value,
     stage,
     status,
+    dealType: params.dealType ?? 'new_business',
+    nextStep: (params.nextStep ?? '').trim(),
+    leadSource: params.leadSource ?? 'inbound',
     expectedCloseDate: params.expectedCloseDate ?? '',
+    accountId: params.accountId ?? null,
+    accountName: (params.accountName ?? '').trim(),
     contactId: params.contactId ?? null,
     contactName: params.contactName ?? '',
     assignedTo: params.assignedTo ?? null,
@@ -165,7 +188,12 @@ export async function createDeal(params: {
     value: params.value,
     stage,
     status,
+    dealType: params.dealType ?? 'new_business',
+    nextStep: (params.nextStep ?? '').trim(),
+    leadSource: params.leadSource ?? 'inbound',
     expectedCloseDate: params.expectedCloseDate ?? '',
+    accountId: params.accountId ?? null,
+    accountName: (params.accountName ?? '').trim(),
     contactId: params.contactId ?? null,
     contactName: params.contactName ?? '',
     assignedTo: params.assignedTo ?? null,
@@ -221,7 +249,19 @@ export async function updateDeal(
   updates: Partial<
     Pick<
       CrmDeal,
-      'title' | 'value' | 'expectedCloseDate' | 'contactId' | 'contactName' | 'assignedTo' | 'outcomeNote' | 'notes'
+      | 'title'
+      | 'value'
+      | 'dealType'
+      | 'nextStep'
+      | 'leadSource'
+      | 'expectedCloseDate'
+      | 'accountId'
+      | 'accountName'
+      | 'contactId'
+      | 'contactName'
+      | 'assignedTo'
+      | 'outcomeNote'
+      | 'notes'
     >
   >
 ): Promise<void> {
@@ -229,6 +269,8 @@ export async function updateDeal(
   await updateDoc(doc(db, COLLECTIONS.CRM_DEALS, dealId), {
     ...updates,
     ...(updates.title !== undefined ? { title: updates.title.trim() } : {}),
+    ...(updates.nextStep !== undefined ? { nextStep: updates.nextStep.trim() } : {}),
+    ...(updates.accountName !== undefined ? { accountName: updates.accountName.trim() } : {}),
     ...(updates.notes !== undefined ? { notes: updates.notes.trim() } : {}),
     ...(updates.outcomeNote !== undefined ? { outcomeNote: updates.outcomeNote.trim() } : {}),
     updatedAt: serverTimestamp(),
@@ -236,7 +278,7 @@ export async function updateDeal(
 }
 
 /**
- * Deletes a deal and unlinks referencing CRM tasks cleanly inside a single batch.
+ * Deletes a deal and unlinks referencing CRM tasks & meetings cleanly inside a single batch.
  */
 export async function deleteDeal(dealId: string, workspaceId?: string): Promise<void> {
   const db = requireFirebaseDb();
@@ -250,15 +292,27 @@ export async function deleteDeal(dealId: string, workspaceId?: string): Promise<
 
   const batch = writeBatch(db);
   if (wsId) {
-    const linkedTasksSnap = await getDocs(
-      query(
-        collection(db, COLLECTIONS.CRM_TASKS),
-        where('workspaceId', '==', wsId),
-        where('dealId', '==', dealId)
-      )
-    );
+    const [linkedTasksSnap, linkedMeetingsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_TASKS),
+          where('workspaceId', '==', wsId),
+          where('dealId', '==', dealId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, COLLECTIONS.CRM_MEETINGS),
+          where('workspaceId', '==', wsId),
+          where('dealId', '==', dealId)
+        )
+      ),
+    ]);
     for (const t of linkedTasksSnap.docs) {
       batch.update(t.ref, { dealId: null, updatedAt: serverTimestamp() });
+    }
+    for (const m of linkedMeetingsSnap.docs) {
+      batch.update(m.ref, { dealId: null, updatedAt: serverTimestamp() });
     }
   }
 

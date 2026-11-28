@@ -14,6 +14,7 @@ import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
 import type { CreateWorkspaceInput, Workspace } from '@/lib/types/workspace';
 import type { Role } from '@/lib/types/member';
 import { generateSlug } from '@/lib/utils/validation';
+import { upsertOrganizationMember } from '@/lib/services/member-service';
 
 function toDate(value: unknown): Date {
   if (value && typeof value === 'object' && 'toDate' in value && typeof (value as Timestamp).toDate === 'function') {
@@ -83,6 +84,19 @@ export async function createWorkspace(
   });
 
   await batch.commit();
+
+  await upsertOrganizationMember({
+    organizationId: input.organizationId,
+    organizationName: input.organizationName,
+    workspaceId: wsRef.id,
+    userId: owner.uid,
+    role: ownerRole,
+    displayName: owner.displayName,
+    email: owner.email,
+    photoURL: owner.photoURL ?? null,
+  }).catch(() => {
+    // Non-fatal org member sync
+  });
 
   const created = await getWorkspaceById(wsRef.id);
   if (!created) {

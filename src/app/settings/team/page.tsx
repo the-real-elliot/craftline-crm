@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
+import { WordLoader } from '@/components/ui/word-loader';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
@@ -370,7 +371,9 @@ export default function TeamSettingsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-cl-text-secondary py-4">Loading members…</p>
+            <div className="py-6 flex justify-center">
+              <WordLoader size="sm" />
+            </div>
           ) : members.length === 0 ? (
             <EmptyState
               icon={Users}
@@ -448,7 +451,9 @@ export default function TeamSettingsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-sm text-cl-text-secondary py-2">Loading invitations…</p>
+            <div className="py-4 flex justify-center">
+              <WordLoader size="sm" />
+            </div>
           ) : invitations.length === 0 ? (
             <EmptyState
               icon={MailPlus}

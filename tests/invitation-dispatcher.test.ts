@@ -63,12 +63,12 @@ async function signJwt(
 
 function makeEnv(pem: string, overrides: Partial<WorkerEnv> = {}): WorkerEnv {
   return {
-    FIREBASE_PROJECT_ID: 'craftline-65861',
+    FIREBASE_PROJECT_ID: 'craftline-64762',
     APP_BASE_URL: 'https://craftline.site',
-    ALLOWED_ORIGINS: 'https://craftline.site,https://craftline-65861.web.app',
+    ALLOWED_ORIGINS: 'https://craftline.site,https://craftline-64762.web.app',
     RESEND_FROM_EMAIL: 'Craftline Invitations <invitations@craftline.site>',
     STALE_LOCK_MS: '120000',
-    FIREBASE_SERVICE_ACCOUNT_EMAIL: 'dispatcher@craftline-65861.iam.gserviceaccount.com',
+    FIREBASE_SERVICE_ACCOUNT_EMAIL: 'dispatcher@craftline-64762.iam.gserviceaccount.com',
     FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY: pem,
     RESEND_API_KEY: 're_test_secret_key_do_not_expose',
     ...overrides,
@@ -176,8 +176,8 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       keyPair.privateKey,
       { alg: 'RS256', kid: 'test-firebase-kid-1' },
       {
-        aud: 'craftline-65861',
-        iss: 'https://securetoken.google.com/craftline-65861',
+        aud: 'craftline-64762',
+        iss: 'https://securetoken.google.com/craftline-64762',
         sub: 'owner_uid_1',
         email: 'owner@craftline.site',
         email_verified: true,
@@ -223,7 +223,7 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       if (url.endsWith('/documents/invitations/inv_existing_1')) {
         return new Response(
           JSON.stringify({
-            name: 'projects/craftline-65861/databases/(default)/documents/invitations/inv_existing_1',
+            name: 'projects/craftline-64762/databases/(default)/documents/invitations/inv_existing_1',
             updateTime: currentUpdateTime,
             fields: Object.fromEntries(
               Object.entries(invitationFields).map(([k, v]) => [k, encodeFirestoreValue(v)])
@@ -235,7 +235,7 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       if (url.endsWith('/documents/workspaceMembers/ws_1_owner_uid_1')) {
         return new Response(
           JSON.stringify({
-            name: 'projects/craftline-65861/databases/(default)/documents/workspaceMembers/ws_1_owner_uid_1',
+            name: 'projects/craftline-64762/databases/(default)/documents/workspaceMembers/ws_1_owner_uid_1',
             updateTime: '2026-11-25T10:00:00.000000Z',
             fields: {
               userId: encodeFirestoreValue('owner_uid_1'),
@@ -274,7 +274,7 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
         currentUpdateTime = `2026-11-25T12:00:0${resendCalls.length + 1}.000000Z`;
         return new Response(
           JSON.stringify({
-            name: 'projects/craftline-65861/databases/(default)/documents/invitations/inv_existing_1',
+            name: 'projects/craftline-64762/databases/(default)/documents/invitations/inv_existing_1',
             updateTime: currentUpdateTime,
             fields: parsedBody.fields,
           }),
@@ -343,8 +343,8 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       keyPair.privateKey,
       { alg: 'RS256', kid: 'test-firebase-kid-1' },
       {
-        aud: 'craftline-65861',
-        iss: 'https://securetoken.google.com/craftline-65861',
+        aud: 'craftline-64762',
+        iss: 'https://securetoken.google.com/craftline-64762',
         sub: 'admin_uid_1',
         email: 'admin@craftline.site',
         email_verified: true,
@@ -387,7 +387,7 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       if (url.endsWith('/documents/invitations/inv_retry_1')) {
         return new Response(
           JSON.stringify({
-            name: 'projects/craftline-65861/databases/(default)/documents/invitations/inv_retry_1',
+            name: 'projects/craftline-64762/databases/(default)/documents/invitations/inv_retry_1',
             updateTime: currentUpdateTime,
             fields: Object.fromEntries(
               Object.entries(invitationFields).map(([k, v]) => [k, encodeFirestoreValue(v)])
@@ -399,7 +399,7 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       if (url.endsWith('/documents/workspaceMembers/ws_2_admin_uid_1')) {
         return new Response(
           JSON.stringify({
-            name: 'projects/craftline-65861/databases/(default)/documents/workspaceMembers/ws_2_admin_uid_1',
+            name: 'projects/craftline-64762/databases/(default)/documents/workspaceMembers/ws_2_admin_uid_1',
             updateTime: '2026-11-25T10:00:00.000000Z',
             fields: {
               userId: encodeFirestoreValue('admin_uid_1'),
@@ -492,8 +492,8 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       keyPair.privateKey,
       { alg: 'RS256', kid: 'test-firebase-kid-1' },
       {
-        aud: 'craftline-65861',
-        iss: 'https://securetoken.google.com/craftline-65861',
+        aud: 'craftline-64762',
+        iss: 'https://securetoken.google.com/craftline-64762',
         sub: 'owner_1',
         email: 'owner@craftline.site',
         email_verified: true,
@@ -507,8 +507,8 @@ describe('Worker Send-Invitation Security & Recovery Orchestration', () => {
       keyPair.privateKey,
       { alg: 'RS256', kid: 'test-firebase-kid-1' },
       {
-        aud: 'craftline-65861',
-        iss: 'https://securetoken.google.com/craftline-65861',
+        aud: 'craftline-64762',
+        iss: 'https://securetoken.google.com/craftline-64762',
         sub: 'owner_1',
         email: 'owner@craftline.site',
         email_verified: false,

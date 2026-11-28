@@ -2,7 +2,35 @@ rules_version = '2';
 
 // CRAFTLINE — Multi-Tenant Firestore Security Rules (Hardened CRM & Platform)
 // Enforces authentication, organization/workspace isolation, role-based access
-// control, immutable audit fields, and schema validation.
+// control, immutable audit fields, and strict schema validation.
+//
+// ===============================================================
+// Assumed Data Model (Collections & Document ID Patterns)
+// ===============================================================
+//
+// 1. users/{userId}: Owner-only user profile documents.
+// 2. userPreferences/{userId}: Owner-only user preference documents.
+// 3. organizations/{orgId}: Owner-isolated organization records (ownerId immutable).
+// 4. workspaces/{workspaceId}: Workspace records scoped to organization & membership.
+// 5. workspaceMembers/{workspaceId}_{userId}: Workspace RBAC membership records.
+// 6. invitations/{invitationId}: Multi-tenant verified-email workspace invitations.
+// 7. workspaceModules/{workspaceId}_{moduleId}: Active module toggles per workspace.
+// 8. notifications/{notificationId}: Workspace & invitation alerts per recipient.
+// 9. activityLogs/{logId}: Append-only workspace audit trail.
+// 10. CRM Module Collections (workspace-isolated, org-verified, crm module-gated):
+//     - crmAccounts/{accountId}: B2B account records (tier, status, revenue, tags).
+//     - crmContacts/{contactId}: Contacts with optional account link & originLeadId.
+//     - crmLeads/{leadId}: Leads with rating, estimatedValue, conversion integrity.
+//     - crmDeals/{dealId}: Deals with stage/status consistency & transition guards.
+//     - crmTasks/{taskId}: Tasks linked optionally to account/lead/contact/deal/ticket.
+//     - crmInteractions/{interactionId}: Append-only interactions on CRM entities.
+//     - crmMeetings/{meetingId}: Calendar meetings (endAt > startAt, bounded attendees).
+//     - crmTickets/{ticketId}: Support tickets with immutable ticketNumber & SLA fields.
+//     - crmActivities/{activityId}: Append-only CRM activity timeline (actorId == uid).
+//     - crmPipelines/{workspaceId}: Admin-configured pipeline stages (2..12 stages).
+//     - crmSettings/{workspaceId}: Admin-configured currency, SLA hours, custom catalogs.
+// 11. organizationMembers/{organizationId}_{userId}: Org-level RBAC directory records.
+// ===============================================================
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -292,19 +320,496 @@ service cloud.firestore {
       return status in ['open', 'won', 'lost'];
     }
 
+    function isValidDealStageTransition(fromStage, toStage) {
+      return fromStage == toStage
+        || (fromStage == 'new' && toStage in ['contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost'])
+        || (fromStage == 'contacted' && toStage in ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'])
+        || (fromStage == 'qualified' && toStage in ['contacted', 'proposal', 'negotiation', 'won', 'lost'])
+        || (fromStage == 'proposal' && toStage in ['qualified', 'negotiation', 'won', 'lost'])
+        || (fromStage == 'negotiation' && toStage in ['proposal', 'won', 'lost'])
+        || (fromStage == 'won' && toStage in ['negotiation'])
+        || (fromStage == 'lost' && toStage in ['new', 'contacted', 'qualified']);
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNullableBoundedString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || isBoundedString(data[field], maxLen);
+    }
+
+    function isOptionalNullableBoundedString(data, field, maxLen) {
+      return !(field in data) || isNullableBoundedString(data[field], maxLen);
+    }
+
+    function isNonNegativeNumber(val) {
+      return val is number && val >= 0;
+    }
+
+    function isNullableNonNegativeNumber(val) {
+      return val == null || (val is number && val >= 0);
+    }
+
+    function isValidHttpOrEmptyUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.lower().matches('^https?://.+'));
+    }
+
+    function isValidCrmSource(source) {
+      return source in ['website', 'referral', 'inbound', 'outbound', 'event', 'partner', 'other'];
+    }
+
+    function isBoundedStringAt(arr, idx, minLen, maxLen) {
+      return arr[idx] is string && arr[idx].size() >= minLen && arr[idx].size() <= maxLen;
+    }
+
+    // Bounded-expression list validators (stay safely under Firestore's 1,000-expression limit per eval)
+    function isValidSampledStringList(arr, maxItems, minLen, maxLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || isBoundedStringAt(arr, 0, minLen, maxLen))
+        && (arr.size() <= 1 || isBoundedStringAt(arr, 1, minLen, maxLen))
+        && (arr.size() <= 2 || isBoundedStringAt(arr, 2, minLen, maxLen))
+        && (arr.size() <= 3 || isBoundedStringAt(arr, arr.size() - 1, minLen, maxLen))
+        && (arr.size() <= 4 || isBoundedStringAt(arr, arr.size() / 2, minLen, maxLen));
+    }
+
+    function isValidCompactStringList(arr, maxItems, minLen, maxLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || isBoundedStringAt(arr, 0, minLen, maxLen))
+        && (arr.size() <= 1 || isBoundedStringAt(arr, arr.size() - 1, minLen, maxLen))
+        && (arr.size() <= 2 || isBoundedStringAt(arr, arr.size() / 2, minLen, maxLen));
+    }
+
+    function isValidHistoryList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0
+          || (arr[0] is map
+            && arr[arr.size() - 1] is map
+            && arr[arr.size() - 1].keys().size() <= 8));
+    }
+
+    function isValidCrmAccount(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'name', 'industry', 'website', 'phone',
+          'email', 'billingAddress', 'city', 'country', 'employeeCount',
+          'annualRevenue', 'accountTier', 'status', 'assignedTo', 'tags',
+          'description', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'name', 'industry', 'website', 'phone',
+          'email', 'billingAddress', 'city', 'country', 'employeeCount',
+          'annualRevenue', 'accountTier', 'status', 'assignedTo', 'tags',
+          'description', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.name, 2, 180)
+        && isBoundedString(data.industry, 120)
+        && isValidHttpOrEmptyUrl(data.website, 500)
+        && isBoundedString(data.phone, 40)
+        && isBoundedString(data.email, 320)
+        && (data.email == '' || data.email.size() >= 3)
+        && isBoundedString(data.billingAddress, 500)
+        && isBoundedString(data.city, 120)
+        && isBoundedString(data.country, 120)
+        && isNullableNonNegativeNumber(data.employeeCount)
+        && (data.employeeCount == null || data.employeeCount <= 100000000)
+        && isNullableNonNegativeNumber(data.annualRevenue)
+        && data.accountTier in ['enterprise', 'mid_market', 'smb', 'startup']
+        && data.status in ['prospect', 'customer', 'partner', 'churned', 'inactive']
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isValidSampledStringList(data.tags, 20, 1, 64)
+        && isBoundedString(data.description, 5000)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmContact(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'fullName', 'email', 'phone',
+          'company', 'jobTitle', 'source', 'tags', 'status', 'assignedTo',
+          'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'fullName', 'email', 'phone',
+          'company', 'accountId', 'accountName', 'department', 'linkedinUrl',
+          'jobTitle', 'source', 'tags', 'status', 'assignedTo', 'originLeadId',
+          'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.fullName, 2, 160)
+        && isBoundedString(data.email, 320)
+        && (data.email == '' || data.email.size() >= 3)
+        && isBoundedString(data.phone, 40)
+        && isBoundedString(data.company, 180)
+        && isOptionalNullableBoundedString(data, 'accountId', 128)
+        && isOptionalBoundedString(data, 'accountName', 180)
+        && isOptionalBoundedString(data, 'department', 120)
+        && (!('linkedinUrl' in data) || isValidHttpOrEmptyUrl(data.linkedinUrl, 500))
+        && isBoundedString(data.jobTitle, 120)
+        && isValidCrmSource(data.source)
+        && isValidSampledStringList(data.tags, 20, 1, 64)
+        && data.status in ['active', 'inactive', 'archived']
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isOptionalNullableBoundedString(data, 'originLeadId', 128)
+        && isBoundedString(data.notes, 5000)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmLead(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'fullName', 'email', 'phone',
+          'company', 'jobTitle', 'source', 'status', 'assignedTo', 'notes',
+          'convertedContactId', 'convertedAt', 'history',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'fullName', 'email', 'phone',
+          'company', 'jobTitle', 'source', 'status', 'rating', 'estimatedValue',
+          'assignedTo', 'notes', 'convertedContactId', 'convertedAccountId',
+          'convertedDealId', 'convertedAt', 'history',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.fullName, 2, 160)
+        && isNonEmptyString(data.email, 3, 320)
+        && isBoundedString(data.phone, 40)
+        && isBoundedString(data.company, 180)
+        && isBoundedString(data.jobTitle, 120)
+        && isValidCrmSource(data.source)
+        && data.status in ['new', 'contacted', 'qualified', 'unqualified', 'converted']
+        && (!('rating' in data) || data.rating in ['hot', 'warm', 'cold'])
+        && (!('estimatedValue' in data) || isNonNegativeNumber(data.estimatedValue))
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isBoundedString(data.notes, 5000)
+        && isNullableBoundedString(data.convertedContactId, 128)
+        && isOptionalNullableBoundedString(data, 'convertedAccountId', 128)
+        && isOptionalNullableBoundedString(data, 'convertedDealId', 128)
+        && (data.convertedAt == null || data.convertedAt is timestamp)
+        && isValidHistoryList(data.history, 100)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmDeal(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'title', 'value', 'stage', 'status',
+          'expectedCloseDate', 'contactId', 'contactName', 'assignedTo',
+          'notes', 'history', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'title', 'value', 'stage', 'status',
+          'dealType', 'nextStep', 'leadSource', 'expectedCloseDate', 'accountId',
+          'accountName', 'contactId', 'contactName', 'assignedTo', 'outcomeNote',
+          'notes', 'history', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.title, 2, 200)
+        && isNonNegativeNumber(data.value)
+        && isValidDealStage(data.stage)
+        && isValidDealStatus(data.status)
+        && ((data.stage == 'won' && data.status == 'won')
+          || (data.stage == 'lost' && data.status == 'lost')
+          || (!(data.stage in ['won', 'lost']) && data.status == 'open'))
+        && (!('dealType' in data) || data.dealType in ['new_business', 'expansion', 'renewal'])
+        && isOptionalBoundedString(data, 'nextStep', 500)
+        && (!('leadSource' in data) || isValidCrmSource(data.leadSource))
+        && data.expectedCloseDate is string
+        && data.expectedCloseDate.size() <= 20
+        && (data.expectedCloseDate == '' || data.expectedCloseDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        && isOptionalNullableBoundedString(data, 'accountId', 128)
+        && isOptionalBoundedString(data, 'accountName', 180)
+        && isNullableBoundedString(data.contactId, 128)
+        && isBoundedString(data.contactName, 160)
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isOptionalBoundedString(data, 'outcomeNote', 1000)
+        && isBoundedString(data.notes, 5000)
+        && isValidHistoryList(data.history, 100)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmTask(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'title', 'description', 'priority',
+          'dueDate', 'completed', 'completedAt', 'assignedTo',
+          'contactId', 'dealId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'title', 'description', 'priority',
+          'dueDate', 'completed', 'completedAt', 'assignedTo',
+          'accountId', 'leadId', 'contactId', 'dealId', 'ticketId',
+          'reminderSent', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.title, 2, 200)
+        && isBoundedString(data.description, 5000)
+        && data.priority in ['low', 'medium', 'high', 'urgent']
+        && data.dueDate is string
+        && data.dueDate.size() <= 20
+        && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.completed is bool
+        && (data.completedAt == null || data.completedAt is timestamp)
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isOptionalNullableBoundedString(data, 'accountId', 128)
+        && isOptionalNullableBoundedString(data, 'leadId', 128)
+        && isNullableBoundedString(data.contactId, 128)
+        && isNullableBoundedString(data.dealId, 128)
+        && isOptionalNullableBoundedString(data, 'ticketId', 128)
+        && (!('reminderSent' in data) || data.reminderSent is bool)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmInteraction(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'entityType', 'entityId',
+          'entityName', 'type', 'summary', 'details',
+          'occurredAt', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'entityType', 'entityId',
+          'entityName', 'type', 'summary', 'details',
+          'occurredAt', 'createdBy', 'createdAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && data.entityType in ['contact', 'lead', 'deal', 'account', 'ticket']
+        && isNonEmptyString(data.entityId, 1, 128)
+        && isBoundedString(data.entityName, 250)
+        && data.type in ['call', 'meeting', 'email', 'note', 'other']
+        && isNonEmptyString(data.summary, 2, 300)
+        && isBoundedString(data.details, 5000)
+        && data.occurredAt is timestamp
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCrmMeeting(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'title', 'description', 'meetingType',
+          'status', 'startAt', 'endAt', 'locationOrUrl', 'attendeeIds',
+          'attendeeEmails', 'accountId', 'accountName', 'contactId',
+          'contactName', 'dealId', 'ticketId', 'assignedTo',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'title', 'description', 'meetingType',
+          'status', 'startAt', 'endAt', 'locationOrUrl', 'attendeeIds',
+          'attendeeEmails', 'accountId', 'accountName', 'contactId',
+          'contactName', 'dealId', 'ticketId', 'assignedTo',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.title, 2, 200)
+        && isBoundedString(data.description, 5000)
+        && data.meetingType in ['discovery', 'demo', 'follow_up', 'qbr', 'support', 'internal']
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt > data.startAt
+        && isBoundedString(data.locationOrUrl, 500)
+        && isValidSampledStringList(data.attendeeIds, 30, 1, 128)
+        && isValidSampledStringList(data.attendeeEmails, 30, 3, 320)
+        && isNullableBoundedString(data.accountId, 128)
+        && isBoundedString(data.accountName, 180)
+        && isNullableBoundedString(data.contactId, 128)
+        && isBoundedString(data.contactName, 160)
+        && isNullableBoundedString(data.dealId, 128)
+        && isNullableBoundedString(data.ticketId, 128)
+        && isNullableBoundedString(data.assignedTo, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmTicket(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'ticketNumber', 'subject',
+          'description', 'status', 'priority', 'category', 'channel',
+          'accountId', 'accountName', 'contactId', 'contactName', 'dealId',
+          'assignedTo', 'slaDueAt', 'resolvedAt', 'resolutionSummary',
+          'tags', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'ticketNumber', 'subject',
+          'description', 'status', 'priority', 'category', 'channel',
+          'accountId', 'accountName', 'contactId', 'contactName', 'dealId',
+          'assignedTo', 'slaDueAt', 'resolvedAt', 'resolutionSummary',
+          'tags', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.ticketNumber, 4, 32)
+        && isNonEmptyString(data.subject, 3, 200)
+        && isBoundedString(data.description, 8000)
+        && data.status in ['new', 'open', 'in_progress', 'waiting_on_customer', 'resolved', 'closed']
+        && data.priority in ['low', 'medium', 'high', 'urgent']
+        && data.category in ['technical', 'billing', 'onboarding', 'feature_request', 'account', 'other']
+        && data.channel in ['email', 'phone', 'portal', 'chat', 'internal']
+        && isNullableBoundedString(data.accountId, 128)
+        && isBoundedString(data.accountName, 180)
+        && isNullableBoundedString(data.contactId, 128)
+        && isBoundedString(data.contactName, 160)
+        && isNullableBoundedString(data.dealId, 128)
+        && isNullableBoundedString(data.assignedTo, 128)
+        && (data.slaDueAt == null || data.slaDueAt is timestamp)
+        && (data.resolvedAt == null || data.resolvedAt is timestamp)
+        && isBoundedString(data.resolutionSummary, 5000)
+        && isValidSampledStringList(data.tags, 20, 1, 64)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmActivity(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'activityType', 'entityType',
+          'entityId', 'entityName', 'subject', 'details',
+          'actorId', 'actorName', 'occurredAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'activityType', 'entityType',
+          'entityId', 'entityName', 'subject', 'details',
+          'actorId', 'actorName', 'occurredAt', 'createdAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && data.activityType in [
+          'call', 'email', 'meeting', 'note', 'task',
+          'deal_stage', 'lead_converted', 'ticket_update', 'account_update'
+        ]
+        && data.entityType in ['account', 'contact', 'lead', 'deal', 'ticket', 'meeting', 'task']
+        && isNonEmptyString(data.entityId, 1, 128)
+        && isBoundedString(data.entityName, 250)
+        && isNonEmptyString(data.subject, 2, 250)
+        && isBoundedString(data.details, 3000)
+        && isNonEmptyString(data.actorId, 1, 128)
+        && isBoundedString(data.actorName, 160)
+        && data.occurredAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPipelineStage(stage) {
+      return stage is map
+        && stage.keys().hasAll(['id', 'label', 'order'])
+        && stage.keys().hasOnly(['id', 'label', 'order', 'probability'])
+        && isValidDealStage(stage.id)
+        && isNonEmptyString(stage.label, 2, 60)
+        && stage.order is number
+        && stage.order >= 0
+        && stage.order <= 100
+        && (!('probability' in stage)
+          || (stage.probability is number && stage.probability >= 0 && stage.probability <= 100));
+    }
+
+    function isValidCrmPipeline(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'organizationId', 'stages', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'organizationId', 'stages', 'updatedAt'])
+        && data.workspaceId == workspaceId
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.stages is list
+        && data.stages.size() >= 2
+        && data.stages.size() <= 12
+        && isValidPipelineStage(data.stages[0])
+        && isValidPipelineStage(data.stages[1])
+        && (data.stages.size() <= 2 || isValidPipelineStage(data.stages[2]))
+        && (data.stages.size() <= 3 || isValidPipelineStage(data.stages[data.stages.size() - 1]))
+        && (data.stages.size() <= 4 || isValidPipelineStage(data.stages[data.stages.size() - 2]))
+        && (data.stages.size() <= 5 || isValidPipelineStage(data.stages[data.stages.size() / 2]))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlaHoursMap(sla) {
+      return sla is map
+        && sla.keys().hasAll(['urgent', 'high', 'medium', 'low'])
+        && sla.keys().hasOnly(['urgent', 'high', 'medium', 'low'])
+        && sla.urgent is number && sla.urgent > 0 && sla.urgent <= 720
+        && sla.high is number && sla.high > 0 && sla.high <= 720
+        && sla.medium is number && sla.medium > 0 && sla.medium <= 720
+        && sla.low is number && sla.low > 0 && sla.low <= 720;
+    }
+
+    function isValidCrmSettings(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'organizationId', 'currency', 'fiscalYearStartMonth',
+          'defaultDealCloseDays', 'autoScoreLeads', 'slaHours',
+          'customLeadSources', 'customIndustries', 'customTicketCategories',
+          'customTags', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'organizationId', 'currency', 'fiscalYearStartMonth',
+          'defaultDealCloseDays', 'autoScoreLeads', 'slaHours',
+          'customLeadSources', 'customIndustries', 'customTicketCategories',
+          'customTags', 'updatedBy', 'updatedAt'
+        ])
+        && data.workspaceId == workspaceId
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD']
+        && data.fiscalYearStartMonth is int
+        && data.fiscalYearStartMonth >= 1
+        && data.fiscalYearStartMonth <= 12
+        && data.defaultDealCloseDays is int
+        && data.defaultDealCloseDays >= 1
+        && data.defaultDealCloseDays <= 365
+        && data.autoScoreLeads is bool
+        && isValidSlaHoursMap(data.slaHours)
+        && isValidCompactStringList(data.customLeadSources, 30, 1, 80)
+        && isValidCompactStringList(data.customIndustries, 30, 1, 80)
+        && isValidCompactStringList(data.customTicketCategories, 30, 1, 80)
+        && isValidCompactStringList(data.customTags, 30, 1, 80)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    match /crmAccounts/{accountId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidCrmAccount(request.resource.data);
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && immutableCrmAuditFields()
+        && isValidCrmAccount(request.resource.data);
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
     match /crmContacts/{contactId} {
       allow read: if canReadCrm(resource.data.workspaceId);
       allow create: if canWriteCrm(request.resource.data.workspaceId)
         && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() >= 2
-        && request.resource.data.status in ['active', 'inactive', 'archived'];
+        && isValidCrmContact(request.resource.data);
       allow update: if canWriteCrm(resource.data.workspaceId)
         && immutableCrmAuditFields()
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() >= 2
-        && request.resource.data.status in ['active', 'inactive', 'archived'];
+        && isValidCrmContact(request.resource.data)
+        && (!('originLeadId' in resource.data)
+          || resource.data.originLeadId == null
+          || request.resource.data.originLeadId == resource.data.originLeadId);
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
@@ -313,14 +818,43 @@ service cloud.firestore {
       allow create: if canWriteCrm(request.resource.data.workspaceId)
         && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() >= 2
-        && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified', 'converted'];
+        && isValidCrmLead(request.resource.data)
+        && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified']
+        && request.resource.data.convertedContactId == null
+        && (!('convertedAccountId' in request.resource.data) || request.resource.data.convertedAccountId == null)
+        && (!('convertedDealId' in request.resource.data) || request.resource.data.convertedDealId == null)
+        && request.resource.data.convertedAt == null;
       allow update: if canWriteCrm(resource.data.workspaceId)
         && immutableCrmAuditFields()
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() >= 2
-        && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified', 'converted'];
+        && isValidCrmLead(request.resource.data)
+        && (
+          // Already-converted leads are locked except contact deletion unlinking convertedContactId
+          (
+            resource.data.status == 'converted'
+            && canDeleteCrm(resource.data.workspaceId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['convertedContactId', 'updatedAt'])
+            && request.resource.data.convertedContactId == null
+          )
+          ||
+          // Converting a qualified lead into a converted lead
+          (
+            resource.data.status == 'qualified'
+            && request.resource.data.status == 'converted'
+            && request.resource.data.convertedContactId is string
+            && request.resource.data.convertedContactId.size() >= 1
+            && request.resource.data.convertedAt is timestamp
+          )
+          ||
+          // Standard updates & bulk status changes on non-converted leads
+          (
+            resource.data.status != 'converted'
+            && request.resource.data.status in ['new', 'contacted', 'qualified', 'unqualified']
+            && request.resource.data.convertedContactId == null
+            && (!('convertedAccountId' in request.resource.data) || request.resource.data.convertedAccountId == null)
+            && (!('convertedDealId' in request.resource.data) || request.resource.data.convertedDealId == null)
+            && request.resource.data.convertedAt == null
+          )
+        );
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
@@ -329,20 +863,11 @@ service cloud.firestore {
       allow create: if canWriteCrm(request.resource.data.workspaceId)
         && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 2
-        && request.resource.data.value is number
-        && request.resource.data.value >= 0
-        && isValidDealStage(request.resource.data.stage)
-        && isValidDealStatus(request.resource.data.status);
+        && isValidCrmDeal(request.resource.data);
       allow update: if canWriteCrm(resource.data.workspaceId)
         && immutableCrmAuditFields()
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 2
-        && request.resource.data.value is number
-        && request.resource.data.value >= 0
-        && isValidDealStage(request.resource.data.stage)
-        && isValidDealStatus(request.resource.data.status);
+        && isValidCrmDeal(request.resource.data)
+        && isValidDealStageTransition(resource.data.stage, request.resource.data.stage);
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
@@ -351,16 +876,10 @@ service cloud.firestore {
       allow create: if canWriteCrm(request.resource.data.workspaceId)
         && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 2
-        && request.resource.data.priority in ['low', 'medium', 'high', 'urgent']
-        && request.resource.data.completed is bool;
+        && isValidCrmTask(request.resource.data);
       allow update: if canWriteCrm(resource.data.workspaceId)
         && immutableCrmAuditFields()
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 2
-        && request.resource.data.priority in ['low', 'medium', 'high', 'urgent']
-        && request.resource.data.completed is bool;
+        && isValidCrmTask(request.resource.data);
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
@@ -369,20 +888,166 @@ service cloud.firestore {
       allow create: if canWriteCrm(request.resource.data.workspaceId)
         && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.entityType in ['contact', 'lead', 'deal']
-        && request.resource.data.type in ['call', 'meeting', 'email', 'note', 'other']
-        && request.resource.data.summary is string
-        && request.resource.data.summary.size() >= 2;
+        && isValidCrmInteraction(request.resource.data);
+      allow update: if false;
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmMeetings/{meetingId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidCrmMeeting(request.resource.data);
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && immutableCrmAuditFields()
+        && isValidCrmMeeting(request.resource.data);
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmTickets/{ticketId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidCrmTicket(request.resource.data);
+      allow update: if canWriteCrm(resource.data.workspaceId)
+        && immutableCrmAuditFields()
+        && request.resource.data.ticketNumber == resource.data.ticketNumber
+        && isValidCrmTicket(request.resource.data);
+      allow delete: if canDeleteCrm(resource.data.workspaceId);
+    }
+
+    match /crmActivities/{activityId} {
+      allow read: if canReadCrm(resource.data.workspaceId);
+      allow create: if canWriteCrm(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.actorId == request.auth.uid
+        && isValidCrmActivity(request.resource.data);
       allow update: if false;
       allow delete: if canDeleteCrm(resource.data.workspaceId);
     }
 
     match /crmPipelines/{workspaceId} {
       allow read: if canReadCrm(workspaceId);
-      allow create, update: if isWorkspaceAdminOrOwner(workspaceId)
+      allow create: if isWorkspaceAdminOrOwner(workspaceId)
         && isCrmActive(workspaceId)
-        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId);
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && isValidCrmPipeline(request.resource.data, workspaceId);
+      allow update: if isWorkspaceAdminOrOwner(workspaceId)
+        && isCrmActive(workspaceId)
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && isValidCrmPipeline(request.resource.data, workspaceId);
       allow delete: if false;
+    }
+
+    match /crmSettings/{workspaceId} {
+      allow read: if canReadCrm(workspaceId);
+      allow create: if isWorkspaceAdminOrOwner(workspaceId)
+        && isCrmActive(workspaceId)
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && isValidCrmSettings(request.resource.data, workspaceId);
+      allow update: if isWorkspaceAdminOrOwner(workspaceId)
+        && isCrmActive(workspaceId)
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && isValidCrmSettings(request.resource.data, workspaceId);
+      allow delete: if false;
+    }
+
+    // 11. Organization Members (deterministic ID {organizationId}_{userId})
+    function isOrgOwner(orgId) {
+      return isAuthenticated()
+        && orgId is string
+        && exists(/databases/$(database)/documents/organizations/$(orgId))
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidOrganizationMember(data, orgMemberId) {
+      return data.keys().hasAll([
+          'organizationId', 'userId', 'role', 'displayName',
+          'email', 'photoURL', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'organizationName', 'workspaceId', 'userId',
+          'role', 'displayName', 'email', 'photoURL', 'joinedAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.userId, 1, 128)
+        && orgMemberId == data.organizationId + '_' + data.userId
+        && isOptionalBoundedString(data, 'organizationName', 180)
+        && isOptionalBoundedString(data, 'workspaceId', 128)
+        && data.role in ['owner', 'admin', 'manager', 'member', 'accountant', 'viewer']
+        && isBoundedString(data.displayName, 160)
+        && isBoundedString(data.email, 320)
+        && isNullableBoundedString(data.photoURL, 2048)
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /organizationMembers/{orgMemberId} {
+      allow get: if isAuthenticated() && (
+        (resource == null
+          && orgMemberId.size() > request.auth.uid.size() + 1
+          && orgMemberId[orgMemberId.size() - request.auth.uid.size() - 1 : orgMemberId.size()] == '_' + request.auth.uid)
+        || (resource != null && (
+          resource.data.userId == request.auth.uid
+          || isOrgOwner(resource.data.organizationId)
+          || exists(/databases/$(database)/documents/organizationMembers/$(resource.data.organizationId + '_' + request.auth.uid))
+        ))
+      );
+
+      allow list: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid
+        || isOrgOwner(resource.data.organizationId)
+        || exists(/databases/$(database)/documents/organizationMembers/$(resource.data.organizationId + '_' + request.auth.uid))
+      );
+
+      allow create: if isAuthenticated()
+        && isValidOrganizationMember(request.resource.data, orgMemberId)
+        && (
+          (
+            isOrgOwner(request.resource.data.organizationId)
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.role == 'owner'
+          )
+          ||
+          (
+            request.resource.data.userId == request.auth.uid
+            && request.resource.data.workspaceId is string
+            && request.resource.data.workspaceId.size() >= 1
+            && exists(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid))
+            && get(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid)).data.organizationId == request.resource.data.organizationId
+            && get(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid)).data.role == request.resource.data.role
+          )
+        );
+
+      allow update: if isAuthenticated()
+        && isValidOrganizationMember(request.resource.data, orgMemberId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.joinedAt == resource.data.joinedAt
+        && (
+          isOrgOwner(resource.data.organizationId)
+          ||
+          (
+            resource.data.userId == request.auth.uid
+            && (
+              request.resource.data.role == resource.data.role
+              || (
+                request.resource.data.workspaceId is string
+                && request.resource.data.workspaceId.size() >= 1
+                && exists(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid))
+                && get(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid)).data.organizationId == resource.data.organizationId
+                && get(/databases/$(database)/documents/workspaceMembers/$(request.resource.data.workspaceId + '_' + request.auth.uid)).data.role == request.resource.data.role
+              )
+            )
+          )
+        );
+
+      allow delete: if isOrgOwner(resource.data.organizationId)
+        && resource.data.userId != request.auth.uid;
     }
 
     // Deny everything else by default

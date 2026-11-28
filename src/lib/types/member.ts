@@ -8,6 +8,19 @@ export const ROLE_HIERARCHY: Record<Role, number> = {
   viewer: 1,
 };
 
+export interface OrganizationMember {
+  id: string; // {organizationId}_{userId}
+  userId: string;
+  organizationId: string;
+  organizationName?: string;
+  role: Role;
+  displayName: string;
+  email: string;
+  photoURL: string | null;
+  joinedAt: Date;
+  updatedAt: Date;
+}
+
 export interface WorkspaceMember {
   id: string;
   userId: string;

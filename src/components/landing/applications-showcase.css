@@ -1,0 +1,94 @@
+/*
+ * Animated 3D layered wobble effect adapted from Uiverse.io by Thomas-Cabrit
+ * https://uiverse.io/Thomas-Cabrit/helpless-penguin-80 (MIT License)
+ */
+
+.cl-app-3d-wrap {
+  perspective: 750px;
+}
+
+.cl-app-3d-tile {
+  transform-style: preserve-3d;
+  animation: cl-app-3d-wobble 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.cl-app-3d-icon-back {
+  transform: translateZ(-18px);
+  opacity: 0.28;
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.cl-app-3d-icon-mid {
+  transform: translateZ(-8px);
+  opacity: 0.48;
+  filter: blur(0.4px);
+  pointer-events: none;
+}
+
+.cl-app-3d-icon-front {
+  transform: translateZ(24px);
+  filter: drop-shadow(0 10px 16px rgba(5, 3, 21, 0.22));
+}
+
+@keyframes cl-app-3d-wobble {
+  0% {
+    transform: rotateX(18deg) rotateY(-24deg) translateY(0px);
+  }
+  50% {
+    transform: rotateX(-10deg) rotateY(24deg) translateY(-5px);
+  }
+  100% {
+    transform: rotateX(18deg) rotateY(-24deg) translateY(0px);
+  }
+}
+
+/* Handwritten annotation styles for "Imagine without Craftline" */
+.cl-handwritten {
+  font-family: var(--font-handwriting), "Segoe Print", "Bradley Hand", cursive;
+  color: #2f27ce;
+}
+
+.cl-draw-path {
+  stroke-dasharray: var(--path-len, 220);
+  stroke-dashoffset: var(--path-len, 220);
+  transition:
+    stroke-dashoffset 560ms cubic-bezier(0.22, 1, 0.36, 1) var(--draw-delay, 0ms),
+    opacity 320ms ease-out var(--draw-delay, 0ms);
+  opacity: 0;
+}
+
+.cl-annotations-active .cl-draw-path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.cl-annotation-label {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) var(--label-delay, 120ms),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--label-delay, 120ms);
+}
+
+.cl-annotations-active .cl-annotation-label {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-app-3d-tile {
+    animation: none !important;
+  }
+
+  .cl-draw-path,
+  .cl-annotation-label {
+    transition: opacity 150ms ease !important;
+    transform: none !important;
+  }
+
+  .cl-annotations-active .cl-draw-path {
+    stroke-dashoffset: 0;
+  }
+}

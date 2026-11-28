@@ -13,10 +13,10 @@ Serverless dispatcher compatible with **Firebase Spark (Free)**, **Cloudflare Wo
 
 ## Least-Privilege GCP Service Account Setup
 
-1. In Google Cloud Console -> **IAM & Admin -> Service Accounts**, create a dedicated service account (e.g., `craftline-invite-dispatcher@craftline-65861.iam.gserviceaccount.com`).
+1. In Google Cloud Console -> **IAM & Admin -> Service Accounts**, create a dedicated service account (e.g., `craftline-invite-dispatcher@craftline-64762.iam.gserviceaccount.com`).
 2. Assign **only**:
-   - `roles/datastore.user` (Cloud Datastore User — read/write Firestore documents)
-   - `roles/firebaseauth.viewer` (Firebase Authentication Viewer — read-only `accounts:lookup` by email; cannot modify users or delete accounts)
+   - `roles/datastore.user` (Cloud Datastore User â€” read/write Firestore documents)
+   - `roles/firebaseauth.viewer` (Firebase Authentication Viewer â€” read-only `accounts:lookup` by email; cannot modify users or delete accounts)
 3. Generate a JSON key and keep it strictly offline / inside Cloudflare Worker secrets.
 
 ## Cloudflare Encrypted Secrets

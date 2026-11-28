@@ -9,6 +9,7 @@ let emulatorConnected = false;
 export const COLLECTIONS = {
   USERS: 'users',
   ORGANIZATIONS: 'organizations',
+  ORGANIZATION_MEMBERS: 'organizationMembers',
   WORKSPACES: 'workspaces',
   WORKSPACE_MEMBERS: 'workspaceMembers',
   INVITATIONS: 'invitations',
@@ -17,11 +18,16 @@ export const COLLECTIONS = {
   ACTIVITY_LOGS: 'activityLogs',
   USER_PREFERENCES: 'userPreferences',
   CRM_CONTACTS: 'crmContacts',
+  CRM_ACCOUNTS: 'crmAccounts',
   CRM_LEADS: 'crmLeads',
   CRM_DEALS: 'crmDeals',
   CRM_TASKS: 'crmTasks',
   CRM_INTERACTIONS: 'crmInteractions',
+  CRM_ACTIVITIES: 'crmActivities',
+  CRM_MEETINGS: 'crmMeetings',
+  CRM_TICKETS: 'crmTickets',
   CRM_PIPELINES: 'crmPipelines',
+  CRM_SETTINGS: 'crmSettings',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

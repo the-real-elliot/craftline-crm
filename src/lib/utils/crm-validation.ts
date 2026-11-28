@@ -1,13 +1,22 @@
-import { isValidStageTransition, type DealStage, type PipelineStageConfig } from '../types/crm.ts';
+import {
+  isValidStageTransition,
+  type CrmSettings,
+  type DealStage,
+  type PipelineStageConfig,
+} from '../types/crm.ts';
 import { validateEmail, type ValidationResult } from './validation.ts';
 
 export function validateContactInput(input: {
   fullName: string;
   email: string;
   phone?: string;
+  linkedinUrl?: string;
 }): ValidationResult {
   if (!input.fullName.trim() || input.fullName.trim().length < 2) {
     return { valid: false, error: 'Full name must be at least 2 characters.' };
+  }
+  if (input.fullName.trim().length > 140) {
+    return { valid: false, error: 'Full name must be 140 characters or less.' };
   }
   if (input.email.trim()) {
     const emailRes = validateEmail(input.email);
@@ -16,6 +25,56 @@ export function validateContactInput(input: {
   if (input.phone && input.phone.trim().length > 30) {
     return { valid: false, error: 'Phone number must be 30 characters or less.' };
   }
+  if (input.linkedinUrl && input.linkedinUrl.trim()) {
+    const url = input.linkedinUrl.trim();
+    if (!/^https?:\/\/.+/i.test(url)) {
+      return { valid: false, error: 'LinkedIn URL must start with http:// or https://.' };
+    }
+  }
+  return { valid: true };
+}
+
+export function validateAccountInput(input: {
+  name: string;
+  email?: string;
+  website?: string;
+  phone?: string;
+  employeeCount?: number | null;
+  annualRevenue?: number | null;
+}): ValidationResult {
+  const trimmed = input.name.trim();
+  if (!trimmed || trimmed.length < 2) {
+    return { valid: false, error: 'Account name must be at least 2 characters.' };
+  }
+  if (trimmed.length > 160) {
+    return { valid: false, error: 'Account name must be 160 characters or less.' };
+  }
+  if (input.email && input.email.trim()) {
+    const emailRes = validateEmail(input.email);
+    if (!emailRes.valid) return emailRes;
+  }
+  if (input.website && input.website.trim()) {
+    if (!/^https?:\/\/.+/i.test(input.website.trim())) {
+      return { valid: false, error: 'Website URL must start with http:// or https://.' };
+    }
+  }
+  if (input.phone && input.phone.trim().length > 30) {
+    return { valid: false, error: 'Phone number must be 30 characters or less.' };
+  }
+  if (
+    input.employeeCount !== undefined &&
+    input.employeeCount !== null &&
+    (!Number.isFinite(input.employeeCount) || input.employeeCount < 0)
+  ) {
+    return { valid: false, error: 'Employee count cannot be negative.' };
+  }
+  if (
+    input.annualRevenue !== undefined &&
+    input.annualRevenue !== null &&
+    (!Number.isFinite(input.annualRevenue) || input.annualRevenue < 0)
+  ) {
+    return { valid: false, error: 'Annual revenue cannot be negative.' };
+  }
   return { valid: true };
 }
 
@@ -23,6 +82,7 @@ export function validateLeadInput(input: {
   fullName: string;
   email: string;
   phone?: string;
+  estimatedValue?: number;
 }): ValidationResult {
   if (!input.fullName.trim() || input.fullName.trim().length < 2) {
     return { valid: false, error: 'Lead name must be at least 2 characters.' };
@@ -32,6 +92,12 @@ export function validateLeadInput(input: {
   }
   if (input.phone && input.phone.trim().length > 30) {
     return { valid: false, error: 'Phone number must be 30 characters or less.' };
+  }
+  if (
+    input.estimatedValue !== undefined &&
+    (!Number.isFinite(input.estimatedValue) || input.estimatedValue < 0)
+  ) {
+    return { valid: false, error: 'Estimated value must be zero or positive.' };
   }
   return validateEmail(input.email);
 }
@@ -109,6 +175,83 @@ export function validateInteractionInput(input: {
 }): ValidationResult {
   if (!input.summary.trim() || input.summary.trim().length < 2) {
     return { valid: false, error: 'Interaction summary must be at least 2 characters.' };
+  }
+  return { valid: true };
+}
+
+export function validateMeetingInput(input: {
+  title: string;
+  startAt: Date;
+  endAt: Date;
+  attendeeEmails?: string[];
+}): ValidationResult {
+  const title = input.title.trim();
+  if (!title || title.length < 2) {
+    return { valid: false, error: 'Meeting title must be at least 2 characters.' };
+  }
+  if (title.length > 160) {
+    return { valid: false, error: 'Meeting title must be 160 characters or less.' };
+  }
+  if (Number.isNaN(input.startAt.getTime()) || Number.isNaN(input.endAt.getTime())) {
+    return { valid: false, error: 'Valid start and end times are required.' };
+  }
+  if (input.endAt.getTime() <= input.startAt.getTime()) {
+    return { valid: false, error: 'Meeting end time must be after start time.' };
+  }
+  if (input.attendeeEmails) {
+    for (const email of input.attendeeEmails) {
+      const trimmed = email.trim();
+      if (!trimmed) continue;
+      const res = validateEmail(trimmed);
+      if (!res.valid) {
+        return { valid: false, error: `Invalid attendee email "${trimmed}".` };
+      }
+    }
+  }
+  return { valid: true };
+}
+
+export function validateTicketInput(input: {
+  subject: string;
+  description?: string;
+}): ValidationResult {
+  const subject = input.subject.trim();
+  if (!subject || subject.length < 3) {
+    return { valid: false, error: 'Ticket subject must be at least 3 characters.' };
+  }
+  if (subject.length > 200) {
+    return { valid: false, error: 'Ticket subject must be 200 characters or less.' };
+  }
+  if (input.description && input.description.trim().length > 8000) {
+    return { valid: false, error: 'Ticket description must be 8,000 characters or less.' };
+  }
+  return { valid: true };
+}
+
+export function validateCrmSettingsInput(input: {
+  fiscalYearStartMonth: number;
+  defaultDealCloseDays: number;
+  slaHours: CrmSettings['slaHours'];
+}): ValidationResult {
+  if (
+    !Number.isInteger(input.fiscalYearStartMonth) ||
+    input.fiscalYearStartMonth < 1 ||
+    input.fiscalYearStartMonth > 12
+  ) {
+    return { valid: false, error: 'Fiscal year start month must be between 1 and 12.' };
+  }
+  if (
+    !Number.isInteger(input.defaultDealCloseDays) ||
+    input.defaultDealCloseDays < 1 ||
+    input.defaultDealCloseDays > 365
+  ) {
+    return { valid: false, error: 'Default deal close window must be between 1 and 365 days.' };
+  }
+  const slaEntries = Object.entries(input.slaHours) as Array<[string, number]>;
+  for (const [key, hours] of slaEntries) {
+    if (!Number.isFinite(hours) || hours < 1 || hours > 720) {
+      return { valid: false, error: `SLA hours for "${key}" must be between 1 and 720.` };
+    }
   }
   return { valid: true };
 }
