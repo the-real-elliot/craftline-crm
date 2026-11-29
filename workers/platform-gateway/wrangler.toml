@@ -1,0 +1,9 @@
+name = "craftline-platform-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-01-15"
+
+# Required secrets (set ONLY via `wrangler secret put` on Cloudflare Workers Free tier — NEVER commit):
+# FIREBASE_PROJECT_ID
+# FIREBASE_SERVICE_ACCOUNT_EMAIL
+# FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
+# ALLOWED_ORIGINS (comma-separated allowed browser origins for console health probes)

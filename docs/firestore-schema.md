@@ -44,6 +44,20 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 | `webstudioDomainVerifications` | `{verificationId}` | Immutable DNS & SSL verification audit log (`domainId`, `domain`, `organizationId`, `workspaceId`, `websiteId`, `checkType`, `result`, `observedRecords[]`, `message`, `checkedBy`, `checkedAt`). |
 | `webstudioSitePublications` | `{websiteId}` | Multi-tenant hostname publication metadata (`websiteId`, `organizationId`, `workspaceId`, `websiteName`, `siteSlug`, `defaultSubdomain`, `primaryDomain`, `publicationStatus`, `pageCount`, `lastSyncedAt`, `updatedBy`, `createdAt`, `updatedAt`). |
 
+## Web Analytics, API Management & Backend Management Collections (Spark Plan)
+
+| Collection | Document ID | Key Fields & Relationships |
+| :--- | :--- | :--- |
+| `organizations/{orgId}/analyticsDaily` | `{websiteId}_{YYYY-MM-DD}` | Daily pre-aggregated totals (`organizationId`, `workspaceId`, `websiteId`, `websiteName`, `date`, `pageViews`, `sessions`, `bounces`, `totalDurationMs`, `conversions`, `uniqueVisitorHashes[]`, `estimatedUniqueVisitors`, map breakdowns). Server-written only via Gateway. |
+| `organizations/{orgId}/analyticsHourly` | `{websiteId}_{YYYY-MM-DDTHH}` | Compact hourly rollups (`organizationId`, `workspaceId`, `websiteId`, `hourBucket`, `pageViews`, `sessions`, `conversions`, `updatedAt`). |
+| `organizations/{orgId}/analyticsEvents` | `{eventId}` | Retention-bounded privacy-safe raw beacons (`websiteId`, `eventType`, `eventName`, `path`, `referrerHost`, `source`, `deviceType`, `browser`, `country`, `sessionId`, `visitorHash`, `durationMs`, `occurredAt`, `expiresAt`). |
+| `apiKeys` | `{keyId}` | Hashed API keys (`organizationId`, `workspaceId`, `name`, `description`, `keyPrefix`, `keyHashSha256` 64-char SHA-256 digest, `scopes[]`, `status`, `rateLimitPerMinute`, `expiresAt`, `lastUsedAt`, `totalRequests`, `rotatedFromKeyId`, `revokedAt`, `revokedBy`). Raw secret NEVER persisted. |
+| `apiLogs` | `{logId}` | Sanitized gateway audit logs (`organizationId`, `workspaceId`, `apiKeyId`, `keyPrefix`, `endpoint`, `method`, `statusCode`, `responseTimeMs`, `rateLimited`, `errorCode`, `timestamp`). Zero auth headers/secrets. |
+| `apiRateLimits` | `{keyId}` | Fixed-minute server-side Spark rate counter MVP (`organizationId`, `workspaceId`, `apiKeyId`, `windowKey`, `count`, `updatedAt`). |
+| `backendEndpoints` | `{workspaceId}_{endpointKey}` | Workspace endpoint registry & enable/disable toggle (`endpointKey`, `method`, `path`, `requiredScope`, `backingEntity`, `sparkStatus`, `enabled`, `totalCalls`, `errorCount`, `lastError`). |
+| `backendConfigs` | `{workspaceId}` | Public env config (`environmentLabel`, `gatewayBaseUrl`, `analyticsRetentionDays`, `defaultConsentRequired`, `publicVars`, `integrationSettings`). Private secrets blocked cleanly. |
+| `backendDiagnostics` | `{diagId}` | Append-only live health check probes (`serviceName`, `status`, `latencyMs`, `summary`, `checkedBy`, `checkedAt`). |
+
 ## Composite Indexes (`firestore.indexes.json`)
 
 1. `notifications`: `(userId ASC, workspaceId ASC, createdAt DESC)` and `(userId ASC, type ASC, createdAt DESC)`
@@ -64,3 +78,7 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 16. `webstudioDomains`: `(workspaceId ASC, createdAt DESC)`
 17. `webstudioDomainVerifications`: `(workspaceId ASC, checkedAt DESC)` and `(workspaceId ASC, domainId ASC, checkedAt DESC)`
 18. `webstudioSitePublications`: `(workspaceId ASC, updatedAt DESC)`
+19. `analyticsDaily` (COLLECTION_GROUP): `(workspaceId ASC, date DESC)`
+20. `apiKeys`: `(workspaceId ASC, createdAt DESC)`
+21. `apiLogs`: `(workspaceId ASC, timestamp DESC)`
+22. `backendDiagnostics`: `(workspaceId ASC, checkedAt DESC)`

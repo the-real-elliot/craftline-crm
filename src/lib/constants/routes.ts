@@ -8,6 +8,15 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   MODULES: '/modules',
   NOTIFICATIONS: '/notifications',
+  ANALYTICS: {
+    ROOT: '/analytics',
+  },
+  API_MANAGEMENT: {
+    ROOT: '/api-management',
+  },
+  BACKEND: {
+    ROOT: '/backend',
+  },
   WEBSTUDIO: {
     ROOT: '/webstudio',
     DOMAINS: '/webstudio/domains',

@@ -67,12 +67,16 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'web-analytics',
     name: 'Web Analytics',
-    description: 'Traffic analysis, user behavior tracking, and conversion insights.',
+    description: 'First-party privacy-safe traffic analytics, page performance, sessions, and conversion tracking.',
     icon: 'BarChart3',
-    status: 'coming_soon',
+    status: 'available',
     category: 'Analytics',
     dependencies: ['website-studio'],
     requiredRole: 'admin',
+    baseHref: ROUTES.ANALYTICS.ROOT,
+    navItems: [
+      { label: 'Overview & Reports', href: ROUTES.ANALYTICS.ROOT },
+    ],
   },
   {
     id: 'hosting',
@@ -87,22 +91,30 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'backend',
     name: 'Backend Management',
-    description: 'API endpoints, serverless functions, and backend services.',
+    description: 'Spark-safe backend service registry, endpoint toggles, environment config, and diagnostics.',
     icon: 'Database',
-    status: 'coming_soon',
+    status: 'available',
     category: 'Infrastructure',
     dependencies: [],
     requiredRole: 'owner',
+    baseHref: ROUTES.BACKEND.ROOT,
+    navItems: [
+      { label: 'Control Panel', href: ROUTES.BACKEND.ROOT },
+    ],
   },
   {
     id: 'api-management',
     name: 'API Management',
-    description: 'API gateway, documentation, rate limiting, and key management.',
+    description: 'Scoped API keys, cryptographic hashing, rate limiting, interactive docs, and sanitized logs.',
     icon: 'Webhook',
-    status: 'coming_soon',
+    status: 'available',
     category: 'Infrastructure',
     dependencies: ['backend'],
     requiredRole: 'owner',
+    baseHref: ROUTES.API_MANAGEMENT.ROOT,
+    navItems: [
+      { label: 'API Console', href: ROUTES.API_MANAGEMENT.ROOT },
+    ],
   },
 ];
 

@@ -27,6 +27,12 @@ Craftline enforces database-level multi-tenant isolation, RBAC permissions, modu
    - `webstudioDomains/{fqdn}` uses the normalized hostname as its deterministic document ID and enforces `!exists(...)` on `create` to guarantee atomic domain uniqueness across all organizations.
    - Domain mutations require `canManageWebStudioDomains(workspaceId)` (`owner`, `admin`, `manager` with active `website-studio` module) plus `websiteBelongsToTenant(websiteId, workspaceId, orgId)`, blocking cross-organization hijack attempts.
    - `webstudioDomains` locks `organizationId`, `workspaceId`, `websiteId`, `domain`, `kind`, `rootDomain`, `verificationRecordName`, `verificationToken`, `createdBy`, and `createdAt` after creation; `webstudioDomainVerifications` is strictly immutable (`allow update: if false;`).
+11. **Web Analytics, API Management & Backend Security (`analyticsDaily`, `analyticsHourly`, `analyticsEvents`, `apiKeys`, `apiLogs`, `apiRateLimits`, `backendEndpoints`, `backendConfigs`, `backendDiagnostics`)**:
+   - `organizations/{orgId}/analyticsDaily` & `analyticsHourly` disallow ALL client writes (`allow create, update, delete: if false;`), preventing client manipulation of analytics totals; reads require `isWorkspaceMember` + active `web-analytics` module.
+   - `organizations/{orgId}/analyticsEvents` allows client `delete` only for `owner`/`admin`/`manager` with `web-analytics` active so retention cleanup works on Spark without paid Blaze TTL/Cloud Functions.
+   - `apiKeys` enforces 64-character `keyHashSha256`, capped masked `keyPrefix` (`<= 30` chars), immutable key hash/scopes on update, no deletion (`allow delete: if false;`), and `owner`/`admin`/`manager` RBAC + `api-management` module gating.
+   - `apiLogs` and `apiRateLimits` deny all client writes (`apiRateLimits` denies all client reads & writes).
+   - `backendConfigs` blocks secret patterns (`ghp_`, `AIza`, `PRIVATE KEY`) and protects call counters on `backendEndpoints`; `backendDiagnostics` is strictly append-only.
 
 ## Validating & Deploying Rules
 

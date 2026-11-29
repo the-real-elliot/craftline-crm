@@ -37,6 +37,18 @@ rules_version = '2';
 //     - webstudioDomains/{domainId}: Deterministic FQDN domain/subdomain records (owner/admin/manager write).
 //     - webstudioDomainVerifications/{verificationId}: Append-only DNS/SSL check audit logs.
 //     - webstudioSitePublications/{websiteId}: Site publication & primary domain summary (ID == websiteId).
+// 13. Web Analytics Subcollections (under organizations/{orgId}; Service-Account written only, web-analytics gated):
+//     - organizations/{orgId}/analyticsDaily/{bucketId}: Precomputed daily rollups (client write disabled).
+//     - organizations/{orgId}/analyticsHourly/{bucketId}: Compact hourly rollups (client write disabled).
+//     - organizations/{orgId}/analyticsEvents/{eventId}: Bounded raw beacons (manager/admin/owner manual retention delete only).
+// 14. API Management Collections (top-level; owner/admin/manager RBAC + api-management gated):
+//     - apiKeys/{keyId}: Hashed API keys (64-char keyHashSha256, masked keyPrefix 8..30 chars; never raw secret).
+//     - apiLogs/{logId}: Sanitized gateway audit logs (Service-Account written only; readable by api-management or backend).
+//     - apiRateLimits/{limitId}: Fixed-minute gateway rate counters (Service-Account only; zero client access).
+// 15. Backend Management Collections (top-level; owner/admin/manager RBAC + backend gated):
+//     - backendEndpoints/{workspaceId}_{endpointKey}: Endpoint registry & enable/disable toggles (counters immutable to client).
+//     - backendConfigs/{workspaceId}: Public non-secret workspace runtime config (get readable by workspace members w/ active module).
+//     - backendDiagnostics/{diagId}: Append-only live health probe logs (owner/admin/manager create & read only).
 // ===============================================================
 
 service cloud.firestore {
@@ -70,6 +82,13 @@ service cloud.firestore {
       return hasWorkspaceRole(workspaceId, ['owner']);
     }
 
+    function isWorkspaceModuleActive(workspaceId, moduleId) {
+      return workspaceId is string
+        && moduleId is string
+        && exists(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_' + moduleId))
+        && get(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_' + moduleId)).data.isActive == true;
+    }
+
     // 1. User profiles (owner-only)
     match /users/{userId} {
       allow read, write: if isSelf(userId);
@@ -80,7 +99,7 @@ service cloud.firestore {
       allow read, write: if isSelf(userId);
     }
 
-    // 3. Organizations (owner-isolated)
+    // 3. Organizations (owner-isolated) & 13. Web Analytics subcollections
     match /organizations/{orgId} {
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
@@ -88,6 +107,46 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if false;
+
+      // 13a. Web Analytics Daily Aggregates (Gateway Service Account write only)
+      match /analyticsDaily/{bucketId} {
+        allow get: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId)
+          && resource.data.organizationId == orgId;
+        allow list: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId);
+        allow create, update, delete: if false;
+      }
+
+      // 13b. Web Analytics Hourly Aggregates (Gateway Service Account write only)
+      match /analyticsHourly/{bucketId} {
+        allow get: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId)
+          && resource.data.organizationId == orgId;
+        allow list: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId);
+        allow create, update, delete: if false;
+      }
+
+      // 13c. Web Analytics Raw Events (Gateway write only; Spark manual retention cleanup delete by owner/admin/manager)
+      match /analyticsEvents/{eventId} {
+        allow get: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId)
+          && resource.data.organizationId == orgId;
+        allow list: if isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId);
+        allow create, update: if false;
+        allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'web-analytics')
+          && workspaceMatchesOrg(resource.data.workspaceId, orgId)
+          && resource.data.organizationId == orgId;
+      }
     }
 
     // 4. Workspaces (scoped to organization & workspace membership)
@@ -1387,6 +1446,293 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid
         && isValidWebStudioSitePublication(request.resource.data, websiteId);
       allow delete: if canDeleteWebStudio(resource.data.workspaceId);
+    }
+
+    // ===============================================================
+    // 14. API Management Module Collections (api-management gated)
+    // ===============================================================
+    function isValidApiKey(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'name', 'description', 'keyPrefix',
+          'keyHashSha256', 'scopes', 'status', 'rateLimitPerMinute', 'expiresAt',
+          'lastUsedAt', 'totalRequests', 'rotatedFromKeyId', 'revokedAt',
+          'revokedBy', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'name', 'description', 'keyPrefix',
+          'keyHashSha256', 'scopes', 'status', 'rateLimitPerMinute', 'expiresAt',
+          'lastUsedAt', 'totalRequests', 'rotatedFromKeyId', 'revokedAt',
+          'revokedBy', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.name, 2, 120)
+        && isBoundedString(data.description, 500)
+        && isNonEmptyString(data.keyPrefix, 8, 30)
+        && data.keyHashSha256 is string
+        && data.keyHashSha256.size() == 64
+        && data.keyHashSha256.matches('^[0-9a-fA-F]{64}$')
+        && data.scopes is list
+        && data.scopes.size() >= 1
+        && isValidSampledStringList(data.scopes, 20, 1, 48)
+        && data.status in ['active', 'revoked']
+        && data.rateLimitPerMinute is int
+        && data.rateLimitPerMinute >= 1
+        && data.rateLimitPerMinute <= 1000
+        && (data.expiresAt == null || data.expiresAt is timestamp)
+        && (data.lastUsedAt == null || data.lastUsedAt is timestamp)
+        && data.totalRequests is int
+        && data.totalRequests >= 0
+        && (data.rotatedFromKeyId == null || isNonEmptyString(data.rotatedFromKeyId, 1, 128))
+        && (data.revokedAt == null || data.revokedAt is timestamp)
+        && (data.revokedBy == null || isNonEmptyString(data.revokedBy, 1, 128))
+        && (
+          (data.status == 'active' && data.revokedAt == null && data.revokedBy == null)
+          || (data.status == 'revoked' && data.revokedAt is timestamp && isNonEmptyString(data.revokedBy, 1, 128))
+        )
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /apiKeys/{keyId} {
+      allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'api-management');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'api-management')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.status == 'active'
+        && request.resource.data.totalRequests == 0
+        && request.resource.data.lastUsedAt == null
+        && request.resource.data.revokedAt == null
+        && request.resource.data.revokedBy == null
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidApiKey(request.resource.data);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'api-management')
+        && resource.data.status == 'active'
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.keyPrefix == resource.data.keyPrefix
+        && request.resource.data.keyHashSha256 == resource.data.keyHashSha256
+        && request.resource.data.scopes == resource.data.scopes
+        && request.resource.data.totalRequests == resource.data.totalRequests
+        && request.resource.data.lastUsedAt == resource.data.lastUsedAt
+        && request.resource.data.rotatedFromKeyId == resource.data.rotatedFromKeyId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && (request.resource.data.status == 'active' || request.resource.data.revokedBy == request.auth.uid)
+        && isValidApiKey(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /apiLogs/{logId} {
+      allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && (isWorkspaceModuleActive(resource.data.workspaceId, 'api-management')
+          || isWorkspaceModuleActive(resource.data.workspaceId, 'backend'));
+      allow write: if false;
+    }
+
+    match /apiRateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // 15. Backend Management Module Collections (backend gated)
+    // ===============================================================
+    function isValidBackendEndpoint(data, docId) {
+      return data.keys().hasAll([
+          'endpointKey', 'organizationId', 'workspaceId', 'method', 'path',
+          'description', 'requiredScope', 'backingEntity', 'sparkStatus',
+          'enabled', 'totalCalls', 'errorCount', 'lastError', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'endpointKey', 'organizationId', 'workspaceId', 'method', 'path',
+          'description', 'requiredScope', 'backingEntity', 'sparkStatus',
+          'enabled', 'totalCalls', 'errorCount', 'lastError', 'updatedBy', 'updatedAt'
+        ])
+        && isNonEmptyString(data.endpointKey, 2, 100)
+        && data.endpointKey.matches('^[a-zA-Z0-9_-]{2,100}$')
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && docId == data.workspaceId + '_' + data.endpointKey
+        && data.method in ['GET', 'POST', 'PUT', 'DELETE']
+        && isNonEmptyString(data.path, 2, 160)
+        && data.path.matches('^/.*')
+        && isBoundedString(data.description, 500)
+        && isNonEmptyString(data.requiredScope, 2, 64)
+        && isNonEmptyString(data.backingEntity, 2, 120)
+        && data.sparkStatus in ['live_crm_backed', 'live_analytics_gateway', 'foundation_pending_erp_module']
+        && data.enabled is bool
+        && data.totalCalls is int
+        && data.totalCalls >= 0
+        && data.errorCount is int
+        && data.errorCount >= 0
+        && isBoundedString(data.lastError, 300)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIntegrationSettings(settings) {
+      return settings is map
+        && settings.keys().hasAll([
+          'invitationWorkerConfigured',
+          'domainRouterConfigured',
+          'platformGatewayConfigured'
+        ])
+        && settings.keys().hasOnly([
+          'invitationWorkerConfigured',
+          'domainRouterConfigured',
+          'platformGatewayConfigured'
+        ])
+        && settings.invitationWorkerConfigured is bool
+        && settings.domainRouterConfigured is bool
+        && settings.platformGatewayConfigured is bool;
+    }
+
+    function isValidPublicVarEntry(publicVars, keys, idx) {
+      return keys.size() <= idx
+        || (
+          isNonEmptyString(keys[idx], 1, 48)
+          && !keys[idx].lower().matches('.*(secret|private|password|token|api_key|signing_key).*')
+          && publicVars[keys[idx]] is string
+          && publicVars[keys[idx]].size() <= 200
+          && !publicVars[keys[idx]].matches('(?s).*(ghp_|github_pat_|AIza|BEGIN .*PRIVATE KEY|cl_live_).*')
+          && !publicVars[keys[idx]].lower().matches('^bearer\\s+.*')
+        );
+    }
+
+    function isValidPublicVars(publicVars) {
+      return publicVars is map
+        && publicVars.size() <= 20
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 0)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 1)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 2)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 3)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 4)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 5)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 6)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 7)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 8)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 9)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 10)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 11)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 12)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 13)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 14)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 15)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 16)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 17)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 18)
+        && isValidPublicVarEntry(publicVars, publicVars.keys(), 19);
+    }
+
+    function isValidBackendConfig(data, workspaceId) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'environmentLabel', 'gatewayBaseUrl',
+          'analyticsRetentionDays', 'defaultConsentRequired', 'publicVars',
+          'integrationSettings', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'environmentLabel', 'gatewayBaseUrl',
+          'analyticsRetentionDays', 'defaultConsentRequired', 'publicVars',
+          'integrationSettings', 'updatedBy', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && workspaceId == data.workspaceId
+        && data.environmentLabel in ['development', 'staging', 'production']
+        && isValidHttpOrEmptyUrl(data.gatewayBaseUrl, 200)
+        && !data.gatewayBaseUrl.matches('(?s).*(ghp_|github_pat_|AIza|BEGIN .*PRIVATE KEY|cl_live_).*')
+        && data.analyticsRetentionDays is int
+        && data.analyticsRetentionDays >= 7
+        && data.analyticsRetentionDays <= 365
+        && data.defaultConsentRequired is bool
+        && isValidPublicVars(data.publicVars)
+        && isValidIntegrationSettings(data.integrationSettings)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackendDiagnostic(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'serviceName', 'status',
+          'latencyMs', 'summary', 'checkedBy', 'checkedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'serviceName', 'status',
+          'latencyMs', 'summary', 'checkedBy', 'checkedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.serviceName, 1, 100)
+        && data.status in ['healthy', 'degraded', 'unavailable']
+        && data.latencyMs is int
+        && data.latencyMs >= 0
+        && data.latencyMs <= 120000
+        && isBoundedString(data.summary, 300)
+        && data.checkedBy == request.auth.uid
+        && data.checkedAt is timestamp;
+    }
+
+    match /backendEndpoints/{docId} {
+      allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'backend');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'backend')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.totalCalls == 0
+        && request.resource.data.errorCount == 0
+        && request.resource.data.lastError == ''
+        && isValidBackendEndpoint(request.resource.data, docId);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'backend')
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.endpointKey == resource.data.endpointKey
+        && request.resource.data.method == resource.data.method
+        && request.resource.data.path == resource.data.path
+        && request.resource.data.requiredScope == resource.data.requiredScope
+        && request.resource.data.backingEntity == resource.data.backingEntity
+        && request.resource.data.sparkStatus == resource.data.sparkStatus
+        && request.resource.data.totalCalls == resource.data.totalCalls
+        && request.resource.data.errorCount == resource.data.errorCount
+        && request.resource.data.lastError == resource.data.lastError
+        && isValidBackendEndpoint(request.resource.data, docId);
+      allow delete: if false;
+    }
+
+    match /backendConfigs/{workspaceId} {
+      allow get: if isWorkspaceMember(workspaceId)
+        && (isWorkspaceModuleActive(workspaceId, 'backend')
+          || isWorkspaceModuleActive(workspaceId, 'web-analytics')
+          || isWorkspaceModuleActive(workspaceId, 'api-management'))
+        && (resource == null || resource.data.workspaceId == workspaceId);
+      allow list: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'backend');
+      allow create: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'backend')
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && isValidBackendConfig(request.resource.data, workspaceId);
+      allow update: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'backend')
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && isValidBackendConfig(request.resource.data, workspaceId);
+      allow delete: if false;
+    }
+
+    match /backendDiagnostics/{diagId} {
+      allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'backend');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'backend')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && isValidBackendDiagnostic(request.resource.data);
+      allow update, delete: if false;
     }
 
     // Deny everything else by default

@@ -69,16 +69,25 @@ describe('Input Validation Utilities', () => {
 });
 
 describe('Module Registry', () => {
-  it('contains all 8 initial modules with CRM and Website Studio available', () => {
+  it('contains all 8 initial modules with CRM, Website Studio, Web Analytics, Backend, and API Management available', () => {
     assert.equal(MODULE_REGISTRY.length, 8);
     const crm = getModuleById('crm');
     const studio = getModuleById('website-studio');
+    const analytics = getModuleById('web-analytics');
+    const apiMgmt = getModuleById('api-management');
+    const backend = getModuleById('backend');
     assert.ok(crm);
     assert.ok(studio);
+    assert.ok(analytics);
+    assert.ok(apiMgmt);
+    assert.ok(backend);
     assert.equal(crm.status, 'available');
     assert.equal(studio.status, 'available');
+    assert.equal(analytics.status, 'available');
+    assert.equal(apiMgmt.status, 'available');
+    assert.equal(backend.status, 'available');
     const available = getAvailableModules().map((m) => m.id).sort();
-    assert.deepEqual(available, ['crm', 'website-studio']);
+    assert.deepEqual(available, ['api-management', 'backend', 'crm', 'web-analytics', 'website-studio']);
     assert.ok(studio.navItems);
     assert.deepEqual(
       studio.navItems.map((n) => n.href),

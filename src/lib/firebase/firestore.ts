@@ -34,6 +34,15 @@ export const COLLECTIONS = {
   WEBSTUDIO_DOMAINS: 'webstudioDomains',
   WEBSTUDIO_DOMAIN_VERIFICATIONS: 'webstudioDomainVerifications',
   WEBSTUDIO_SITE_PUBLICATIONS: 'webstudioSitePublications',
+  ANALYTICS_EVENTS: 'analyticsEvents',
+  ANALYTICS_DAILY: 'analyticsDaily',
+  ANALYTICS_HOURLY: 'analyticsHourly',
+  API_KEYS: 'apiKeys',
+  API_LOGS: 'apiLogs',
+  API_RATE_LIMITS: 'apiRateLimits',
+  BACKEND_ENDPOINTS: 'backendEndpoints',
+  BACKEND_CONFIGS: 'backendConfigs',
+  BACKEND_DIAGNOSTICS: 'backendDiagnostics',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
