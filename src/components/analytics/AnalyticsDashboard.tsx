@@ -9,7 +9,6 @@ import {
   Code2,
   Copy,
   Eye,
-  FlaskConical,
   Globe,
   MousePointerClick,
   RefreshCw,
@@ -20,7 +19,6 @@ import {
   Users,
 } from 'lucide-react';
 import { PlatformShell } from '@/components/layout/platform-shell';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -31,11 +29,6 @@ import { useToast } from '@/components/feedback/toast';
 import { usePermissions } from '@/lib/hooks/use-permissions';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { ROUTES } from '@/lib/constants/routes';
-import {
-  buildDemoAnalyticsSummary,
-  enumerateIsoDates,
-  getDateRangeBounds,
-} from '@/lib/analytics/analytics-core';
 import {
   fetchWorkspaceAnalyticsSummary,
   purgeExpiredAnalyticsEvents,
@@ -187,7 +180,6 @@ export function AnalyticsDashboard() {
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
   const [chartMetric, setChartMetric] = useState<ChartMetric>('pageViews');
-  const [demoMode, setDemoMode] = useState(false);
 
   const [liveSummary, setLiveSummary] = useState<AnalyticsSummaryMetrics | null>(null);
   const [hourlyBuckets, setHourlyBuckets] = useState<AnalyticsHourlyAggregate[]>([]);
@@ -281,13 +273,7 @@ export function AnalyticsDashboard() {
     };
   }, [workspaceId, organizationId, loadAnalyticsBundle]);
 
-  const displayedSummary = useMemo(() => {
-    if (demoMode) {
-      const bounds = getDateRangeBounds(preset, customStart, customEnd);
-      return buildDemoAnalyticsSummary(enumerateIsoDates(bounds.startDate, bounds.endDate));
-    }
-    return liveSummary;
-  }, [demoMode, liveSummary, preset, customStart, customEnd]);
+  const displayedSummary = liveSummary;
 
   const targetSiteForSnippet = useMemo(() => {
     if (selectedSiteId !== 'all') {
@@ -340,7 +326,7 @@ export function AnalyticsDashboard() {
     }
   };
 
-  if (loading && !demoMode) {
+  if (loading) {
     return (
       <PlatformShell>
         <LoadingScreen message="Loading Web Analytics aggregates…" />
@@ -348,20 +334,11 @@ export function AnalyticsDashboard() {
     );
   }
 
-  if (error && !demoMode) {
+  if (error) {
     return (
       <PlatformShell>
-        <div className="max-w-4xl mx-auto p-6 space-y-4">
+        <div className="max-w-4xl mx-auto p-6">
           <ErrorState title="Unable to Load Analytics" message={error} onRetry={() => void refreshData()} />
-          <div className="flex justify-center">
-            <Button
-              variant="secondary"
-              icon={<FlaskConical className="h-4 w-4" />}
-              onClick={() => setDemoMode(true)}
-            >
-              Open Demo Preview Mode (In-Memory Sample)
-            </Button>
-          </div>
         </div>
       </PlatformShell>
     );
@@ -375,26 +352,15 @@ export function AnalyticsDashboard() {
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
-                Web Analytics
-              </h1>
-              {demoMode && <Badge variant="warning">DEMO PREVIEW DATA</Badge>}
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
+              Web Analytics
+            </h1>
             <p className="text-sm text-cl-text-secondary">
               Traffic analytics, page performance, sessions, and conversion tracking for your websites.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={demoMode ? 'primary' : 'outline'}
-              size="sm"
-              icon={<FlaskConical className="h-3.5 w-3.5" />}
-              onClick={() => setDemoMode((prev) => !prev)}
-            >
-              {demoMode ? 'Exit Demo Mode' : 'Demo Preview'}
-            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -403,7 +369,7 @@ export function AnalyticsDashboard() {
             >
               Tracking Script
             </Button>
-            {canManage && !demoMode && (
+            {canManage && (
               <Button
                 variant="outline"
                 size="sm"
@@ -425,32 +391,8 @@ export function AnalyticsDashboard() {
           </div>
         </div>
 
-        {/* Demo Mode Explicit Banner */}
-        {demoMode && (
-          <Card padding="sm" className="border-cl-warning/50 bg-cl-warning-10/35">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-start sm:items-center gap-2 text-cl-text-primary">
-                <FlaskConical className="h-4 w-4 text-cl-warning shrink-0 mt-0.5 sm:mt-0" />
-                <span>
-                  <strong>Sample Preview Mode:</strong> Displaying simulated traffic
-                  metrics for previewing charts and breakdowns. Live workspace metrics
-                  are unaffected.
-                </span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="shrink-0 whitespace-nowrap self-start sm:self-auto"
-                onClick={() => setDemoMode(false)}
-              >
-                Return to Live Data
-              </Button>
-            </div>
-          </Card>
-        )}
-
-        {/* Gateway Configuration Notice (only when live & unconfigured) */}
-        {!demoMode && !gatewayUrl && (
+        {/* Gateway Configuration Notice */}
+        {!gatewayUrl && (
           <Card padding="sm" className="border-cl-primary/35 bg-cl-primary-10/25">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-start gap-2 text-cl-text-secondary">

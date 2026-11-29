@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowRightLeft,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FileText,
   FolderLock,
@@ -75,6 +76,7 @@ type PortalAdminTab =
   | 'purchase_orders'
   | 'messages'
   | 'documents'
+  | 'activity'
   | 'settings';
 
 interface PortalBundleState {
@@ -491,6 +493,7 @@ export function PortalAdminConsole() {
             { id: 'purchase_orders', label: 'Vendor POs', icon: ArrowRightLeft },
             { id: 'messages', label: 'Messages & Support', icon: MessageSquare },
             { id: 'documents', label: 'Shared Documents', icon: FolderLock },
+            { id: 'activity', label: 'Activity Log', icon: Clock },
             { id: 'settings', label: 'Branding & Notices', icon: Settings2 },
           ].map((item) => {
             const Icon = item.icon;
@@ -878,6 +881,43 @@ export function PortalAdminConsole() {
                 </div>
               ) : (
                 <p className="text-xs text-cl-text-secondary py-6 text-center">No shared documents uploaded yet.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {tab === 'activity' && (
+          <Card padding="md">
+            <CardHeader>
+              <CardTitle>Portal Activity Log</CardTitle>
+              <CardDescription>Recent internal and external partner portal activity</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {bundle && bundle.activity.length > 0 ? (
+                <div className="divide-y divide-cl-border text-xs">
+                  {bundle.activity.map((entry) => (
+                    <div key={entry.id} className="py-2.5 flex items-start justify-between gap-4">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant={entry.actorRole === 'staff' ? 'default' : entry.actorRole === 'vendor' ? 'warning' : 'primary'}>
+                            {entry.actorRole}
+                          </Badge>
+                          <span className="font-mono text-[11px] text-cl-text-secondary">
+                            {entry.action}
+                          </span>
+                        </div>
+                        <p className="font-medium text-cl-text-primary">{entry.summary}</p>
+                      </div>
+                      <span className="text-[11px] text-cl-text-secondary shrink-0 tabular-nums">
+                        {entry.timestamp.toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-cl-text-secondary py-6 text-center">
+                  No portal activity logged yet.
+                </p>
               )}
             </CardContent>
           </Card>

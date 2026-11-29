@@ -676,12 +676,12 @@ export function BackendConsole() {
                 </div>
 
                 <Input
-                  label="Platform Gateway Worker Base URL (Public)"
-                  placeholder="https://craftline-platform-gateway.your-subdomain.workers.dev"
+                  label="API & Analytics Gateway Base URL"
+                  placeholder="https://gateway.example.com"
                   disabled={!canManageBackend}
                   value={gatewayBaseUrl}
                   onChange={(e) => setGatewayBaseUrl(e.target.value)}
-                  hint="Overrides NEXT_PUBLIC_PLATFORM_GATEWAY_URL for this workspace."
+                  hint="Optional custom gateway base URL used for workspace API routing and tracking."
                 />
 
                 <label className="flex items-center gap-2 text-xs text-cl-text-primary cursor-pointer">

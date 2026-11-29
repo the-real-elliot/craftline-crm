@@ -587,7 +587,7 @@ export function ApiManagementConsole() {
           </div>
         )}
 
-        {/* Tab 2: Interactive Docs & Spark Rate Limiting */}
+        {/* Tab 2: Interactive Docs & Rate Limiting */}
         {activeTab === 'docs' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-5 space-y-3">
@@ -635,13 +635,7 @@ export function ApiManagementConsole() {
                         </span>
                         <span className="font-mono truncate">{ep.path}</span>
                       </span>
-                      <Badge
-                        variant={
-                          ep.sparkStatus === 'live_crm_backed' ? 'success' : 'default'
-                        }
-                      >
-                        {ep.sparkStatus === 'live_crm_backed' ? 'Live' : 'Planned'}
-                      </Badge>
+                      <Badge variant="success">Live</Badge>
                     </button>
                   ))}
                 </div>
@@ -720,7 +714,7 @@ export function ApiManagementConsole() {
                       <div><code>401</code> Missing, invalid, or revoked API key</div>
                       <div><code>403</code> Insufficient permission scope or disabled route</div>
                       <div><code>429</code> Per-key minute rate limit exceeded</div>
-                      <div><code>501</code> Reserved ERP module (e.g. Products/Inventory)</div>
+                      <div><code>404</code> Unknown or unsupported endpoint route</div>
                     </div>
                   </div>
                 </CardContent>

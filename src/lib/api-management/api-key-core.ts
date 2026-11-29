@@ -268,34 +268,6 @@ export const API_ENDPOINT_DOCS: ApiEndpointDocItem[] = [
       2
     ),
   },
-  {
-    endpointKey: 'v1-products-foundation',
-    method: 'GET',
-    path: '/v1/products',
-    title: 'List Products (Foundation)',
-    description: 'Reserved endpoint until the Craftline ERP Products/Inventory module is released. Returns structured HTTP 501 notice rather than mock data.',
-    requiredScope: 'products:read',
-    sparkStatus: 'foundation_pending_erp_module',
-    responseExample: JSON.stringify(
-      { ok: false, code: 'erp/module_not_enabled', error: 'Products catalog module is not implemented yet on this workspace.' },
-      null,
-      2
-    ),
-  },
-  {
-    endpointKey: 'v1-inventory-foundation',
-    method: 'GET',
-    path: '/v1/inventory',
-    title: 'List Inventory (Foundation)',
-    description: 'Reserved endpoint until ERP Inventory launches. Returns HTTP 501 rather than simulated stock counts.',
-    requiredScope: 'inventory:read',
-    sparkStatus: 'foundation_pending_erp_module',
-    responseExample: JSON.stringify(
-      { ok: false, code: 'erp/module_not_enabled', error: 'Inventory module is not implemented yet on this workspace.' },
-      null,
-      2
-    ),
-  },
 ];
 
 function bytesToHex(bytes: Uint8Array): string {
