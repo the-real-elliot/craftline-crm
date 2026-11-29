@@ -23,6 +23,10 @@ Craftline enforces database-level multi-tenant isolation, RBAC permissions, modu
    - All `webstudioProjects`, `webstudioVersions`, and `webstudioAssets` reads/writes require `workspaceModules/{workspaceId}_website-studio` with `isActive == true`.
    - Write access grants `owner`, `admin`, `manager`, and `member` edit capabilities (`canWriteWebStudio`), while project/version deletion is restricted to `owner`, `admin`, and `manager` (`canDeleteWebStudio`); creators can also delete their own assets.
    - `webstudioVersions` snapshots are strictly immutable after creation (`allow update: if false;`), and all `snapshotJson` payloads are bounded to `900,000` characters (`urlOrData` to `480,000` chars) to remain strictly compatible with Firebase Spark Plan Firestore limits.
+10. **WebStudio Domain Uniqueness, Ownership & Anti-Takeover (`webstudioDomains`, `webstudioDomainVerifications`, `webstudioSitePublications`)**:
+   - `webstudioDomains/{fqdn}` uses the normalized hostname as its deterministic document ID and enforces `!exists(...)` on `create` to guarantee atomic domain uniqueness across all organizations.
+   - Domain mutations require `canManageWebStudioDomains(workspaceId)` (`owner`, `admin`, `manager` with active `website-studio` module) plus `websiteBelongsToTenant(websiteId, workspaceId, orgId)`, blocking cross-organization hijack attempts.
+   - `webstudioDomains` locks `organizationId`, `workspaceId`, `websiteId`, `domain`, `kind`, `rootDomain`, `verificationRecordName`, `verificationToken`, `createdBy`, and `createdAt` after creation; `webstudioDomainVerifications` is strictly immutable (`allow update: if false;`).
 
 ## Validating & Deploying Rules
 

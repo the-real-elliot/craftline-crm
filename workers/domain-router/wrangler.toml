@@ -1,0 +1,9 @@
+name = "craftline-domain-router"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "craftline-64762"
+PLATFORM_ROOT_DOMAIN = "craftline.site"
+PLATFORM_ORIGIN = "https://craftline-64762.web.app"
+ALLOWED_ORIGINS = "https://craftline.site,https://craftline-64762.web.app,https://craftline-64762.firebaseapp.com"

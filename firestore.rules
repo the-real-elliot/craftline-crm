@@ -34,6 +34,9 @@ rules_version = '2';
 //     - webstudioProjects/{projectId}: Website project metadata & serialized JSON snapshot.
 //     - webstudioVersions/{versionId}: Immutable version snapshots for a WebStudio project.
 //     - webstudioAssets/{assetId}: Media/font/SVG asset metadata & inline/URL/IDB payload.
+//     - webstudioDomains/{domainId}: Deterministic FQDN domain/subdomain records (owner/admin/manager write).
+//     - webstudioDomainVerifications/{verificationId}: Append-only DNS/SSL check audit logs.
+//     - webstudioSitePublications/{websiteId}: Site publication & primary domain summary (ID == websiteId).
 // ===============================================================
 
 service cloud.firestore {
@@ -1189,6 +1192,201 @@ service cloud.firestore {
         && isValidWebStudioAsset(request.resource.data);
       allow delete: if canDeleteWebStudio(resource.data.workspaceId)
         || (canWriteWebStudio(resource.data.workspaceId) && resource.data.createdBy == request.auth.uid);
+    }
+
+    // WebStudio Domain, Verification & Publication Helpers & Rules (Section 12 continued)
+    function canManageWebStudioDomains(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWebStudioActive(workspaceId);
+    }
+
+    function matchesProjectTenant(projectData, workspaceId, orgId) {
+      return projectData.workspaceId == workspaceId
+        && projectData.organizationId == orgId;
+    }
+
+    function websiteBelongsToTenant(websiteId, workspaceId, orgId) {
+      let projectPath = /databases/$(database)/documents/webstudioProjects/$(websiteId);
+      return exists(projectPath)
+        && matchesProjectTenant(get(projectPath).data, workspaceId, orgId);
+    }
+
+    function immutableWebStudioDomainFields() {
+      return immutableWebStudioAuditFields()
+        && request.resource.data.websiteId == resource.data.websiteId
+        && request.resource.data.domain == resource.data.domain
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.rootDomain == resource.data.rootDomain
+        && request.resource.data.verificationRecordName == resource.data.verificationRecordName
+        && request.resource.data.verificationToken == resource.data.verificationToken;
+    }
+
+    function isValidWebStudioDomain(data, domainId) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'websiteId', 'websiteName', 'domain',
+          'kind', 'subdomainLabel', 'rootDomain', 'isPrimary', 'status',
+          'ownershipStatus', 'dnsStatus', 'sslStatus', 'verificationRecordName',
+          'verificationToken', 'expectedDnsTarget', 'expectedARecords',
+          'lastCheckedAt', 'lastError', 'verifiedAt',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'websiteId', 'websiteName', 'domain',
+          'kind', 'subdomainLabel', 'rootDomain', 'isPrimary', 'status',
+          'ownershipStatus', 'dnsStatus', 'sslStatus', 'verificationRecordName',
+          'verificationToken', 'expectedDnsTarget', 'expectedARecords',
+          'lastCheckedAt', 'lastError', 'verifiedAt',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.websiteId, 1, 128)
+        && isNonEmptyString(data.websiteName, 1, 140)
+        && isNonEmptyString(data.domain, 3, 253)
+        && domainId == data.domain
+        && data.kind in ['subdomain', 'custom']
+        && isNullableBoundedString(data.subdomainLabel, 128)
+        && isNonEmptyString(data.rootDomain, 3, 253)
+        && data.isPrimary is bool
+        && data.status in [
+          'domain_added', 'ownership_verification_pending',
+          'dns_configuration_pending', 'dns_verifying',
+          'ssl_provisioning_pending', 'connected', 'error'
+        ]
+        && data.ownershipStatus in ['pending', 'verified', 'failed']
+        && data.dnsStatus in ['pending', 'configured', 'mismatch', 'not_configured']
+        && data.sslStatus in ['not_provisioned', 'pending', 'active', 'error']
+        && isNonEmptyString(data.verificationRecordName, 3, 300)
+        && isNonEmptyString(data.verificationToken, 8, 128)
+        && isBoundedString(data.expectedDnsTarget, 255)
+        && isValidCompactStringList(data.expectedARecords, 8, 7, 45)
+        && (data.lastCheckedAt == null || data.lastCheckedAt is timestamp)
+        && isBoundedString(data.lastError, 500)
+        && (data.verifiedAt == null || data.verifiedAt is timestamp)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebStudioDomainVerification(data) {
+      return data.keys().hasAll([
+          'domainId', 'domain', 'organizationId', 'workspaceId', 'websiteId',
+          'checkType', 'result', 'observedRecords', 'message', 'checkedBy', 'checkedAt'
+        ])
+        && data.keys().hasOnly([
+          'domainId', 'domain', 'organizationId', 'workspaceId', 'websiteId',
+          'checkType', 'result', 'observedRecords', 'message', 'checkedBy', 'checkedAt'
+        ])
+        && isNonEmptyString(data.domainId, 3, 253)
+        && isNonEmptyString(data.domain, 3, 253)
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.websiteId, 1, 128)
+        && data.checkType in ['ownership_txt', 'dns_records', 'ssl_status']
+        && data.result in ['passed', 'pending', 'failed', 'infra_unconfigured']
+        && isValidCompactStringList(data.observedRecords, 10, 1, 512)
+        && isBoundedString(data.message, 500)
+        && isNonEmptyString(data.checkedBy, 1, 128)
+        && data.checkedAt is timestamp;
+    }
+
+    function isValidWebStudioSitePublication(data, websiteId) {
+      return data.keys().hasAll([
+          'websiteId', 'organizationId', 'workspaceId', 'websiteName', 'siteSlug',
+          'defaultSubdomain', 'primaryDomain', 'publicationStatus', 'pageCount',
+          'lastSyncedAt', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'websiteId', 'organizationId', 'workspaceId', 'websiteName', 'siteSlug',
+          'defaultSubdomain', 'primaryDomain', 'publicationStatus', 'pageCount',
+          'lastSyncedAt', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.websiteId, 1, 128)
+        && websiteId == data.websiteId
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.websiteName, 1, 140)
+        && isNonEmptyString(data.siteSlug, 1, 128)
+        && isNonEmptyString(data.defaultSubdomain, 3, 253)
+        && isNonEmptyString(data.primaryDomain, 3, 253)
+        && data.publicationStatus in ['draft_only', 'infra_pending', 'ready']
+        && data.pageCount is int
+        && data.pageCount >= 1
+        && data.pageCount <= 50
+        && data.lastSyncedAt is timestamp
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /webstudioDomains/{domainId} {
+      // Allow authenticated availability probes for unclaimed domain IDs (resource == null);
+      // existing domain docs remain strictly scoped to workspace members with WebStudio active.
+      allow get: if isAuthenticated()
+        && (resource == null || canReadWebStudio(resource.data.workspaceId));
+      allow list: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canManageWebStudioDomains(request.resource.data.workspaceId)
+        && domainId == request.resource.data.domain
+        && !exists(/databases/$(database)/documents/webstudioDomains/$(domainId))
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && websiteBelongsToTenant(
+          request.resource.data.websiteId,
+          request.resource.data.workspaceId,
+          request.resource.data.organizationId
+        )
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioDomain(request.resource.data, domainId);
+      allow update: if canManageWebStudioDomains(resource.data.workspaceId)
+        && immutableWebStudioDomainFields()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioDomain(request.resource.data, domainId);
+      allow delete: if canManageWebStudioDomains(resource.data.workspaceId);
+    }
+
+    match /webstudioDomainVerifications/{verificationId} {
+      allow read: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canManageWebStudioDomains(request.resource.data.workspaceId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.checkedBy == request.auth.uid
+        && isValidWebStudioDomainVerification(request.resource.data);
+      allow update: if false;
+      allow delete: if canDeleteWebStudio(resource.data.workspaceId);
+    }
+
+    match /webstudioSitePublications/{websiteId} {
+      // Allow get when document does not yet exist only if the parent webstudioProjects/{websiteId}
+      // belongs to an active WebStudio workspace the caller is a member of.
+      allow get: if (resource != null && canReadWebStudio(resource.data.workspaceId))
+        || (resource == null
+          && exists(/databases/$(database)/documents/webstudioProjects/$(websiteId))
+          && canReadWebStudio(get(/databases/$(database)/documents/webstudioProjects/$(websiteId)).data.workspaceId));
+      allow list: if canReadWebStudio(resource.data.workspaceId);
+      allow create: if canManageWebStudioDomains(request.resource.data.workspaceId)
+        && websiteId == request.resource.data.websiteId
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && websiteBelongsToTenant(
+          websiteId,
+          request.resource.data.workspaceId,
+          request.resource.data.organizationId
+        )
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioSitePublication(request.resource.data, websiteId);
+      allow update: if canManageWebStudioDomains(resource.data.workspaceId)
+        && websiteId == request.resource.data.websiteId
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.websiteId == resource.data.websiteId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && websiteBelongsToTenant(
+          websiteId,
+          resource.data.workspaceId,
+          resource.data.organizationId
+        )
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidWebStudioSitePublication(request.resource.data, websiteId);
+      allow delete: if canDeleteWebStudio(resource.data.workspaceId);
     }
 
     // Deny everything else by default

@@ -10,6 +10,8 @@ export const ROUTES = {
   NOTIFICATIONS: '/notifications',
   WEBSTUDIO: {
     ROOT: '/webstudio',
+    DOMAINS: '/webstudio/domains',
+    SITE: '/site',
   },
   CRM: {
     ROOT: '/crm',

@@ -31,6 +31,9 @@ export const COLLECTIONS = {
   WEBSTUDIO_PROJECTS: 'webstudioProjects',
   WEBSTUDIO_VERSIONS: 'webstudioVersions',
   WEBSTUDIO_ASSETS: 'webstudioAssets',
+  WEBSTUDIO_DOMAINS: 'webstudioDomains',
+  WEBSTUDIO_DOMAIN_VERIFICATIONS: 'webstudioDomainVerifications',
+  WEBSTUDIO_SITE_PUBLICATIONS: 'webstudioSitePublications',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];

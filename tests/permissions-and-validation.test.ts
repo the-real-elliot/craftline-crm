@@ -79,5 +79,18 @@ describe('Module Registry', () => {
     assert.equal(studio.status, 'available');
     const available = getAvailableModules().map((m) => m.id).sort();
     assert.deepEqual(available, ['crm', 'website-studio']);
+    assert.ok(studio.navItems);
+    assert.deepEqual(
+      studio.navItems.map((n) => n.href),
+      ['/webstudio', '/webstudio/domains']
+    );
+  });
+
+  it('restricts module/domain configuration permission to owner, admin, and manager', () => {
+    assert.equal(hasPermission('owner', 'modules:configure'), true);
+    assert.equal(hasPermission('admin', 'modules:configure'), true);
+    assert.equal(hasPermission('manager', 'modules:configure'), true);
+    assert.equal(hasPermission('member', 'modules:configure'), false);
+    assert.equal(hasPermission('viewer', 'modules:configure'), false);
   });
 });

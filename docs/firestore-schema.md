@@ -40,6 +40,9 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 | `webstudioProjects` | `{projectId}` | `organizationId`, `workspaceId`, `name`, `description`, `templateId`, `pageCount` (1..50), `snapshotJson` (multi-page nodes, reusable components, designSystem, globalSettings up to 900 KB), `createdBy`, `updatedBy`, `createdAt`, `updatedAt`. |
 | `webstudioVersions` | `{versionId}` | Immutable milestone snapshots (`projectId`, `workspaceId`, `organizationId`, `label`, `summary`, `snapshotJson`, `createdBy`, `createdAt`). |
 | `webstudioAssets` | `{assetId}` | `organizationId`, `workspaceId`, `projectId` (nullable), `name`, `kind` (`image`/`svg`/`video`/`font`), `mimeType`, `urlOrData` (inline compressed Data URL, sanitized SVG URL, external URL, or `idb://<blobId>` local blob ref), `width`, `height`, `sizeBytes`, `altText`, `tags[]`, `createdBy`, `createdAt`, `updatedAt`. |
+| `webstudioDomains` | `{fqdn}` | Deterministic FQDN document ID guaranteeing atomic uniqueness (`organizationId`, `workspaceId`, `websiteId`, `websiteName`, `domain`, `kind`, `subdomainLabel`, `rootDomain`, `isPrimary`, `status`, `ownershipStatus`, `dnsStatus`, `sslStatus`, `verificationRecordName`, `verificationToken`, `expectedDnsTarget`, `expectedARecords[]`, `lastCheckedAt`, `lastError`, `verifiedAt`, `createdBy`, `updatedBy`, `createdAt`, `updatedAt`). |
+| `webstudioDomainVerifications` | `{verificationId}` | Immutable DNS & SSL verification audit log (`domainId`, `domain`, `organizationId`, `workspaceId`, `websiteId`, `checkType`, `result`, `observedRecords[]`, `message`, `checkedBy`, `checkedAt`). |
+| `webstudioSitePublications` | `{websiteId}` | Multi-tenant hostname publication metadata (`websiteId`, `organizationId`, `workspaceId`, `websiteName`, `siteSlug`, `defaultSubdomain`, `primaryDomain`, `publicationStatus`, `pageCount`, `lastSyncedAt`, `updatedBy`, `createdAt`, `updatedAt`). |
 
 ## Composite Indexes (`firestore.indexes.json`)
 
@@ -58,3 +61,6 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 13. `webstudioProjects`: `(workspaceId ASC, updatedAt DESC)`
 14. `webstudioVersions`: `(workspaceId ASC, projectId ASC, createdAt DESC)`
 15. `webstudioAssets`: `(workspaceId ASC, updatedAt DESC)`
+16. `webstudioDomains`: `(workspaceId ASC, createdAt DESC)`
+17. `webstudioDomainVerifications`: `(workspaceId ASC, checkedAt DESC)` and `(workspaceId ASC, domainId ASC, checkedAt DESC)`
+18. `webstudioSitePublications`: `(workspaceId ASC, updatedAt DESC)`

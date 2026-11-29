@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   CopyPlus,
   ExternalLink,
   FolderUp,
+  Globe,
   Layout,
   Plus,
   Search,
@@ -23,6 +25,7 @@ import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { usePermissions } from '@/lib/hooks/use-permissions';
+import { ROUTES } from '@/lib/constants/routes';
 import type { WebStudioProject } from '@/lib/types/webstudio';
 import { STARTER_TEMPLATES, TEMPLATE_CATEGORIES } from '@/lib/webstudio/catalog-templates';
 import {
@@ -180,16 +183,24 @@ export function ProjectHub({
             </p>
           </div>
 
-          {canCreate && (
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="md"
-                icon={<FolderUp className="h-4 w-4" />}
-                onClick={() => importInputRef.current?.click()}
-              >
-                Import JSON
-              </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href={ROUTES.WEBSTUDIO.DOMAINS}
+              className="inline-flex items-center justify-center h-9 px-4 text-sm gap-2 font-medium rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-primary shadow-cl-sm hover:bg-cl-primary-10/60 hover:border-cl-primary/40 transition-colors"
+            >
+              <Globe className="h-4 w-4" />
+              Manage Domains
+            </Link>
+            {canCreate && (
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="md"
+                  icon={<FolderUp className="h-4 w-4" />}
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  Import JSON
+                </Button>
               <input
                 ref={importInputRef}
                 type="file"
@@ -211,6 +222,7 @@ export function ProjectHub({
               </Button>
             </div>
           )}
+          </div>
         </div>
 
         {/* Filter Bar */}
@@ -269,14 +281,23 @@ export function ProjectHub({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-3 border-t border-cl-border">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon={<ExternalLink className="h-3.5 w-3.5" />}
-                    onClick={() => onOpenProject(proj)}
-                  >
-                    Open Studio
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<ExternalLink className="h-3.5 w-3.5" />}
+                      onClick={() => onOpenProject(proj)}
+                    >
+                      Open Studio
+                    </Button>
+                    <Link
+                      href={`${ROUTES.WEBSTUDIO.DOMAINS}?websiteId=${encodeURIComponent(proj.id)}`}
+                      className="inline-flex items-center justify-center h-8 px-2.5 text-xs gap-1 font-medium rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60 transition-colors"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      Domains
+                    </Link>
+                  </div>
 
                   <div className="flex items-center gap-1">
                     {canCreate && (

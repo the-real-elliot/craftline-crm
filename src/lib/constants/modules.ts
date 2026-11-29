@@ -59,7 +59,10 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     dependencies: [],
     requiredRole: 'admin',
     baseHref: ROUTES.WEBSTUDIO.ROOT,
-    navItems: [{ label: 'WebStudio Editor', href: ROUTES.WEBSTUDIO.ROOT }],
+    navItems: [
+      { label: 'WebStudio Projects', href: ROUTES.WEBSTUDIO.ROOT },
+      { label: 'Domains', href: ROUTES.WEBSTUDIO.DOMAINS },
+    ],
   },
   {
     id: 'web-analytics',

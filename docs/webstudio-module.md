@@ -2,10 +2,15 @@
 
 Craftline WebStudio is a modular drag-and-drop visual website builder integrated cleanly at `/webstudio`, isolated inside `src/components/webstudio/*` and `src/lib/webstudio/*`, and engineered for Firebase **Spark Free Plan** compatibility.
 
-## Phase 1 Scope
+## Phase 1 Scope & Domain Management Foundation
 
 - **Design-Only & Client-Side Export**: Multi-page visual website creation, interactive preview, and full HTML/CSS/JS + assets ZIP export.
-- **No Hosting Features**: Zero domain purchasing/DNS/SSL, server provisioning, publishing flows, or hosting billing exist in Phase 1.
+- **Website Studio Domains (`/webstudio/domains`)**:
+  - Automatic default subdomain reservation (`{website-slug}.craftline.site`) plus optional nested subdomains (`shop.{slug}.craftline.site`) with reserved-label protection and atomic global uniqueness (`webstudioDomains/{fqdn}`).
+  - Guided Custom Domain connection (`acme.com`, `www.acme.com`, `shop.acme.com`) generating `_craftline-verify.{domain}` TXT ownership tokens and reading A/CNAME DNS targets strictly from hosting infrastructure environment variables (`NEXT_PUBLIC_WEBSTUDIO_HOSTING_A_RECORDS`, `NEXT_PUBLIC_WEBSTUDIO_HOSTING_CNAME_TARGET`, `NEXT_PUBLIC_WEBSTUDIO_SUBDOMAIN_ROUTING_ACTIVE`, `NEXT_PUBLIC_WEBSTUDIO_SSL_PROVISIONING_ENABLED`) without inventing placeholder IPs.
+  - Strict 7-step lifecycle (`domain_added`, `ownership_verification_pending`, `dns_configuration_pending`, `dns_verifying`, `ssl_provisioning_pending`, `connected`, `error`) with live DNS-over-HTTPS / Verifier Worker checks logged to immutable `webstudioDomainVerifications` records.
+  - Isolated hostname router at `/site`, pure Next.js middleware helper (`src/lib/webstudio/next-middleware-handler.ts`), and Cloudflare edge router worker (`workers/domain-router/`) enforcing multi-tenant isolation (`organizationId`, `workspaceId`, `websiteId`) and blocking unverified custom domains.
+  - Note: Public DNS routing, wildcard `*.craftline.site` edge records, and automated TLS provisioning remain inactive until hosting infrastructure env vars and DNS/Worker bindings are configured; no Firebase deployment is triggered from client code.
 
 ## Core Architecture
 

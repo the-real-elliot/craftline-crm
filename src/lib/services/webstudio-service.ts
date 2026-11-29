@@ -23,6 +23,7 @@ import {
   snapshotFromProject,
   validateProjectName,
 } from '@/lib/webstudio/project-serializer';
+import { ensureDefaultWebsiteSubdomain } from '@/lib/services/webstudio-domains-service';
 import { AppError } from '@/lib/utils/errors';
 
 const MAX_PROJECT_JSON_BYTES = 850_000;
@@ -125,7 +126,7 @@ export async function createWebStudioProject(params: {
   await setDoc(ref, payload);
 
   const now = new Date();
-  return {
+  const createdProject: WebStudioProject = {
     id: ref.id,
     organizationId: params.organizationId,
     workspaceId: params.workspaceId,
@@ -142,6 +143,16 @@ export async function createWebStudioProject(params: {
     createdAt: now,
     updatedAt: now,
   };
+
+  // Non-blocking provisioning of `{slug}.craftline.site` default subdomain for managers+
+  await ensureDefaultWebsiteSubdomain({
+    organizationId: params.organizationId,
+    workspaceId: params.workspaceId,
+    website: createdProject,
+    actorId: params.createdBy,
+  }).catch(() => {});
+
+  return createdProject;
 }
 
 export async function saveWebStudioProjectSnapshot(params: {
