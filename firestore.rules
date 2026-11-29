@@ -447,7 +447,7 @@ service cloud.firestore {
         && (arr.size() <= 1 || isBoundedStringAt(arr, 1, minLen, maxLen))
         && (arr.size() <= 2 || isBoundedStringAt(arr, 2, minLen, maxLen))
         && (arr.size() <= 3 || isBoundedStringAt(arr, arr.size() - 1, minLen, maxLen))
-        && (arr.size() <= 4 || isBoundedStringAt(arr, arr.size() / 2, minLen, maxLen));
+        && (arr.size() <= 4 || isBoundedStringAt(arr, int(arr.size() / 2), minLen, maxLen));
     }
 
     function isValidCompactStringList(arr, maxItems, minLen, maxLen) {
@@ -455,7 +455,7 @@ service cloud.firestore {
         && arr.size() <= maxItems
         && (arr.size() == 0 || isBoundedStringAt(arr, 0, minLen, maxLen))
         && (arr.size() <= 1 || isBoundedStringAt(arr, arr.size() - 1, minLen, maxLen))
-        && (arr.size() <= 2 || isBoundedStringAt(arr, arr.size() / 2, minLen, maxLen));
+        && (arr.size() <= 2 || isBoundedStringAt(arr, int(arr.size() / 2), minLen, maxLen));
     }
 
     function isValidHistoryList(arr, maxItems) {
@@ -806,7 +806,7 @@ service cloud.firestore {
         && (data.stages.size() <= 2 || isValidPipelineStage(data.stages[2]))
         && (data.stages.size() <= 3 || isValidPipelineStage(data.stages[data.stages.size() - 1]))
         && (data.stages.size() <= 4 || isValidPipelineStage(data.stages[data.stages.size() - 2]))
-        && (data.stages.size() <= 5 || isValidPipelineStage(data.stages[data.stages.size() / 2]))
+        && (data.stages.size() <= 5 || isValidPipelineStage(data.stages[int(data.stages.size() / 2)]))
         && data.updatedAt is timestamp;
     }
 
@@ -1759,10 +1759,6 @@ service cloud.firestore {
     //   - portalDocuments/{docId}: Spark-safe (<= 480 KB) role/user/entity-scoped portal files.
     //   - portalActivity/{actId}: Append-only portal audit log.
 
-    function isPositiveNumber(val) {
-      return val is number && val > 0;
-    }
-
     function isValidDataOrHttpUrl(val, maxLen) {
       return val is string
         && val.size() <= maxLen
@@ -1770,155 +1766,148 @@ service cloud.firestore {
     }
 
     function isValidFinanceSettings(data, workspaceId) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 14
+        && k.hasAll([
           'organizationId', 'workspaceId', 'currency', 'countryCode', 'stateCode',
           'gstin', 'defaultTaxMode', 'defaultGstRate', 'invoicePrefix',
           'fiscalYearStartMonth', 'brandTagline', 'paymentInstructions',
           'updatedBy', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'currency', 'countryCode', 'stateCode',
-          'gstin', 'defaultTaxMode', 'defaultGstRate', 'invoicePrefix',
-          'fiscalYearStartMonth', 'brandTagline', 'paymentInstructions',
-          'updatedBy', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
         && data.workspaceId == workspaceId
-        && isNonEmptyString(data.currency, 1, 10)
-        && isNonEmptyString(data.countryCode, 1, 8)
-        && isNonEmptyString(data.stateCode, 1, 10)
-        && isBoundedString(data.gstin, 20)
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.countryCode is string && data.countryCode.size() >= 1 && data.countryCode.size() <= 8
+        && data.stateCode is string && data.stateCode.size() >= 1 && data.stateCode.size() <= 10
+        && data.gstin is string && data.gstin.size() <= 20
         && data.defaultTaxMode in ['exclusive', 'inclusive']
         && data.defaultGstRate is number && data.defaultGstRate >= 0 && data.defaultGstRate <= 50
-        && isNonEmptyString(data.invoicePrefix, 1, 20)
+        && data.invoicePrefix is string && data.invoicePrefix.size() >= 1 && data.invoicePrefix.size() <= 20
         && data.fiscalYearStartMonth is int && data.fiscalYearStartMonth >= 1 && data.fiscalYearStartMonth <= 12
-        && isBoundedString(data.brandTagline, 200)
-        && isBoundedString(data.paymentInstructions, 500)
-        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.brandTagline is string && data.brandTagline.size() <= 200
+        && data.paymentInstructions is string && data.paymentInstructions.size() <= 500
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp;
     }
 
     function isValidChartOfAccount(data, accId) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 12
+        && k.hasAll([
           'organizationId', 'workspaceId', 'code', 'name', 'accountType',
           'category', 'openingBalance', 'isSystem', 'isActive',
           'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'code', 'name', 'accountType',
-          'category', 'openingBalance', 'isSystem', 'isActive',
-          'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.code, 1, 20)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
         && accId == data.workspaceId + '_' + data.code
-        && isNonEmptyString(data.name, 2, 120)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
         && data.accountType in ['asset', 'liability', 'equity', 'revenue', 'expense']
-        && isNonEmptyString(data.category, 1, 80)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.openingBalance is number
         && data.openingBalance >= -1000000000
         && data.openingBalance <= 1000000000
         && data.isSystem is bool
         && data.isActive is bool
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidJournalLine(line) {
+    function isValidJournalLineAt(lines, idx) {
+      let line = lines[idx];
+      let k = line.keys();
       return line is map
-        && line.keys().hasAll(['accountId', 'accountCode', 'accountName', 'accountType', 'debit', 'credit', 'memo'])
-        && line.keys().hasOnly(['accountId', 'accountCode', 'accountName', 'accountType', 'debit', 'credit', 'memo'])
-        && isNonEmptyString(line.accountId, 1, 160)
-        && isNonEmptyString(line.accountCode, 1, 20)
-        && isNonEmptyString(line.accountName, 1, 140)
+        && k.size() == 7
+        && k.hasAll(['accountId', 'accountCode', 'accountName', 'accountType', 'debit', 'credit', 'memo'])
+        && line.accountId is string && line.accountId.size() >= 1 && line.accountId.size() <= 160
+        && line.accountCode is string && line.accountCode.size() >= 1 && line.accountCode.size() <= 20
+        && line.accountName is string && line.accountName.size() >= 1 && line.accountName.size() <= 140
         && line.accountType in ['asset', 'liability', 'equity', 'revenue', 'expense']
-        && isNonNegativeNumber(line.debit)
-        && isNonNegativeNumber(line.credit)
-        && isBoundedString(line.memo, 250);
+        && line.debit is number && line.debit >= 0
+        && line.credit is number && line.credit >= 0
+        && line.memo is string && line.memo.size() <= 250;
     }
 
     function isValidJournalLinesList(lines) {
       return lines is list
         && lines.size() >= 1
         && lines.size() <= 30
-        && isValidJournalLine(lines[0])
-        && (lines.size() <= 1 || isValidJournalLine(lines[1]))
-        && (lines.size() <= 2 || isValidJournalLine(lines[lines.size() - 1]))
-        && (lines.size() <= 3 || isValidJournalLine(lines[lines.size() / 2]));
+        && isValidJournalLineAt(lines, 0)
+        && (lines.size() <= 1 || isValidJournalLineAt(lines, 1))
+        && (lines.size() <= 2 || isValidJournalLineAt(lines, lines.size() - 1))
+        && (lines.size() <= 3 || isValidJournalLineAt(lines, int(lines.size() / 2)));
     }
 
     function isValidJournalEntry(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 19
+        && k.hasAll([
           'organizationId', 'workspaceId', 'entryNumber', 'entryDate', 'description',
           'status', 'sourceType', 'sourceId', 'idempotencyKey', 'reversalOfEntryId',
           'reversedByEntryId', 'lines', 'totalDebit', 'totalCredit',
           'createdBy', 'postedBy', 'postedAt', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'entryNumber', 'entryDate', 'description',
-          'status', 'sourceType', 'sourceId', 'idempotencyKey', 'reversalOfEntryId',
-          'reversedByEntryId', 'lines', 'totalDebit', 'totalCredit',
-          'createdBy', 'postedBy', 'postedAt', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.entryNumber, 1, 80)
-        && isNonEmptyString(data.entryDate, 1, 20)
-        && isNonEmptyString(data.description, 1, 300)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.entryNumber is string && data.entryNumber.size() >= 1 && data.entryNumber.size() <= 80
+        && data.entryDate is string && data.entryDate.size() >= 1 && data.entryDate.size() <= 20
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
         && data.status in ['draft', 'posted', 'reversed']
         && data.sourceType in ['manual', 'invoice', 'payment', 'expense', 'credit_note', 'erp_order', 'reversal']
-        && isNonEmptyString(data.sourceId, 1, 160)
-        && isNonEmptyString(data.idempotencyKey, 1, 160)
-        && isNullableBoundedString(data.reversalOfEntryId, 128)
-        && isNullableBoundedString(data.reversedByEntryId, 128)
+        && data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 160
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 160
+        && (data.reversalOfEntryId == null || (data.reversalOfEntryId is string && data.reversalOfEntryId.size() <= 128))
+        && (data.reversedByEntryId == null || (data.reversedByEntryId is string && data.reversedByEntryId.size() <= 128))
         && isValidJournalLinesList(data.lines)
-        && isNonNegativeNumber(data.totalDebit)
-        && isNonNegativeNumber(data.totalCredit)
-        && isNonEmptyString(data.createdBy, 1, 128)
-        && isNullableBoundedString(data.postedBy, 128)
+        && data.totalDebit is number && data.totalDebit >= 0
+        && data.totalCredit is number && data.totalCredit >= 0
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && (data.postedBy == null || (data.postedBy is string && data.postedBy.size() <= 128))
         && (data.postedAt == null || data.postedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidInvoiceLineItem(item) {
+    function isValidInvoiceLineItemAt(items, idx) {
+      let item = items[idx];
+      let k = item.keys();
       return item is map
-        && item.keys().hasAll([
+        && k.hasAll([
           'id', 'description', 'hsnSacCode', 'quantity', 'unitPrice',
           'discountPercent', 'gstRate', 'taxableAmount', 'cgst', 'sgst', 'igst', 'lineTotal'
         ])
-        && item.keys().hasOnly([
-          'id', 'catalogItemId', 'description', 'hsnSacCode', 'quantity', 'unitPrice',
-          'discountPercent', 'gstRate', 'taxableAmount', 'cgst', 'sgst', 'igst', 'lineTotal'
-        ])
-        && isNonEmptyString(item.id, 1, 64)
-        && isOptionalNullableBoundedString(item, 'catalogItemId', 128)
-        && isBoundedString(item.description, 250)
-        && isBoundedString(item.hsnSacCode, 20)
-        && isNonNegativeNumber(item.quantity)
-        && isNonNegativeNumber(item.unitPrice)
+        && k.size() <= 13
+        && (k.size() == 12 || 'catalogItemId' in item)
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && (!('catalogItemId' in item) || item.catalogItemId == null || (item.catalogItemId is string && item.catalogItemId.size() <= 128))
+        && item.description is string && item.description.size() <= 250
+        && item.hsnSacCode is string && item.hsnSacCode.size() <= 20
+        && item.quantity is number && item.quantity >= 0
+        && item.unitPrice is number && item.unitPrice >= 0
         && item.discountPercent is number && item.discountPercent >= 0 && item.discountPercent <= 100
         && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50
-        && isNonNegativeNumber(item.taxableAmount)
-        && isNonNegativeNumber(item.cgst)
-        && isNonNegativeNumber(item.sgst)
-        && isNonNegativeNumber(item.igst)
-        && isNonNegativeNumber(item.lineTotal);
+        && item.taxableAmount is number && item.taxableAmount >= 0
+        && item.cgst is number && item.cgst >= 0
+        && item.sgst is number && item.sgst >= 0
+        && item.igst is number && item.igst >= 0
+        && item.lineTotal is number && item.lineTotal >= 0;
     }
 
     function isValidInvoiceLineItemsList(items) {
       return items is list
         && items.size() >= 1
         && items.size() <= 100
-        && isValidInvoiceLineItem(items[0])
-        && (items.size() <= 1 || isValidInvoiceLineItem(items[items.size() - 1]))
-        && (items.size() <= 2 || isValidInvoiceLineItem(items[items.size() / 2]));
+        && isValidInvoiceLineItemAt(items, 0)
+        && (items.size() <= 1 || isValidInvoiceLineItemAt(items, items.size() - 1))
+        && (items.size() <= 2 || isValidInvoiceLineItemAt(items, int(items.size() / 2)));
     }
 
     function isValidFinanceInvoice(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 38
+        && k.hasAll([
           'organizationId', 'workspaceId', 'invoiceNumber', 'customerId', 'customerName',
           'customerEmail', 'customerGstin', 'customerStateCode', 'workspaceStateCode',
           'status', 'issueDate', 'dueDate', 'paymentTerms', 'taxMode', 'currency',
@@ -1928,226 +1917,197 @@ service cloud.firestore {
           'portalVisible', 'notes', 'sourceOrderId', 'journalEntryId',
           'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'invoiceNumber', 'customerId', 'customerName',
-          'customerEmail', 'customerGstin', 'customerStateCode', 'workspaceStateCode',
-          'status', 'issueDate', 'dueDate', 'paymentTerms', 'taxMode', 'currency',
-          'lineItems', 'subtotal', 'discountTotal', 'taxableTotal', 'cgstTotal',
-          'sgstTotal', 'igstTotal', 'taxTotal', 'totalAmount', 'paidAmount', 'balanceDue',
-          'recurringEnabled', 'recurringFrequency', 'nextRecurringDate', 'deliveryStatus',
-          'portalVisible', 'notes', 'sourceOrderId', 'journalEntryId',
-          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.invoiceNumber, 1, 60)
-        && isNonEmptyString(data.customerId, 1, 128)
-        && isNonEmptyString(data.customerName, 1, 160)
-        && isBoundedString(data.customerEmail, 320)
-        && isBoundedString(data.customerGstin, 20)
-        && isBoundedString(data.customerStateCode, 10)
-        && isBoundedString(data.workspaceStateCode, 10)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60
+        && data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 160
+        && data.customerEmail is string && data.customerEmail.size() <= 320
+        && data.customerGstin is string && data.customerGstin.size() <= 20
+        && data.customerStateCode is string && data.customerStateCode.size() <= 10
+        && data.workspaceStateCode is string && data.workspaceStateCode.size() <= 10
         && data.status in ['draft', 'sent', 'viewed', 'partially_paid', 'paid', 'overdue', 'cancelled']
-        && isNonEmptyString(data.issueDate, 1, 20)
-        && isNonEmptyString(data.dueDate, 1, 20)
-        && isBoundedString(data.paymentTerms, 80)
+        && data.issueDate is string && data.issueDate.size() >= 1 && data.issueDate.size() <= 20
+        && data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 20
+        && data.paymentTerms is string && data.paymentTerms.size() <= 80
         && data.taxMode in ['exclusive', 'inclusive']
-        && isNonEmptyString(data.currency, 1, 10)
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
         && isValidInvoiceLineItemsList(data.lineItems)
-        && isNonNegativeNumber(data.subtotal)
-        && isNonNegativeNumber(data.discountTotal)
-        && isNonNegativeNumber(data.taxableTotal)
-        && isNonNegativeNumber(data.cgstTotal)
-        && isNonNegativeNumber(data.sgstTotal)
-        && isNonNegativeNumber(data.igstTotal)
-        && isNonNegativeNumber(data.taxTotal)
-        && isPositiveNumber(data.totalAmount)
-        && isNonNegativeNumber(data.paidAmount)
-        && data.paidAmount <= data.totalAmount
-        && isNonNegativeNumber(data.balanceDue)
-        && data.balanceDue <= data.totalAmount
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discountTotal is number && data.discountTotal >= 0
+        && data.taxableTotal is number && data.taxableTotal >= 0
+        && data.cgstTotal is number && data.cgstTotal >= 0
+        && data.sgstTotal is number && data.sgstTotal >= 0
+        && data.igstTotal is number && data.igstTotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.totalAmount is number && data.totalAmount > 0
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount
+        && data.balanceDue is number && data.balanceDue >= 0 && data.balanceDue <= data.totalAmount
         && data.recurringEnabled is bool
         && data.recurringFrequency in ['none', 'weekly', 'monthly', 'quarterly']
-        && isBoundedString(data.nextRecurringDate, 20)
+        && data.nextRecurringDate is string && data.nextRecurringDate.size() <= 20
         && data.deliveryStatus in ['not_sent', 'manual_link_shared', 'worker_sent']
         && data.portalVisible is bool
-        && isBoundedString(data.notes, 1000)
-        && isNullableBoundedString(data.sourceOrderId, 128)
-        && isNullableBoundedString(data.journalEntryId, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
-        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.notes is string && data.notes.size() <= 1000
+        && (data.sourceOrderId == null || (data.sourceOrderId is string && data.sourceOrderId.size() <= 128))
+        && (data.journalEntryId == null || (data.journalEntryId is string && data.journalEntryId.size() <= 128))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidFinanceCreditNote(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 16
+        && k.hasAll([
           'organizationId', 'workspaceId', 'creditNoteNumber', 'invoiceId',
           'invoiceNumber', 'customerId', 'customerName', 'reason', 'issueDate',
           'subtotal', 'taxTotal', 'totalAmount', 'status', 'journalEntryId',
           'createdBy', 'createdAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'creditNoteNumber', 'invoiceId',
-          'invoiceNumber', 'customerId', 'customerName', 'reason', 'issueDate',
-          'subtotal', 'taxTotal', 'totalAmount', 'status', 'journalEntryId',
-          'createdBy', 'createdAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.creditNoteNumber, 1, 60)
-        && isNonEmptyString(data.invoiceId, 1, 128)
-        && isNonEmptyString(data.invoiceNumber, 1, 60)
-        && isNonEmptyString(data.customerId, 1, 128)
-        && isNonEmptyString(data.customerName, 1, 160)
-        && isBoundedString(data.reason, 500)
-        && isNonEmptyString(data.issueDate, 1, 20)
-        && isNonNegativeNumber(data.subtotal)
-        && isNonNegativeNumber(data.taxTotal)
-        && isPositiveNumber(data.totalAmount)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.creditNoteNumber is string && data.creditNoteNumber.size() >= 1 && data.creditNoteNumber.size() <= 60
+        && data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60
+        && data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 160
+        && data.reason is string && data.reason.size() <= 500
+        && data.issueDate is string && data.issueDate.size() >= 1 && data.issueDate.size() <= 20
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.totalAmount is number && data.totalAmount > 0
         && data.status in ['draft', 'issued', 'applied']
-        && isNullableBoundedString(data.journalEntryId, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && (data.journalEntryId == null || (data.journalEntryId is string && data.journalEntryId.size() <= 128))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp;
     }
 
     function isValidFinanceExpense(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 26
+        && k.hasAll([
           'organizationId', 'workspaceId', 'expenseNumber', 'category', 'description',
           'vendorId', 'vendorName', 'amount', 'gstRate', 'taxAmount', 'totalAmount',
           'expenseDate', 'paymentMethod', 'hsnSacCode', 'receiptName', 'receiptDataOrUrl',
           'notes', 'status', 'approvedBy', 'approvedAt', 'journalEntryId',
           'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'expenseNumber', 'category', 'description',
-          'vendorId', 'vendorName', 'amount', 'gstRate', 'taxAmount', 'totalAmount',
-          'expenseDate', 'paymentMethod', 'hsnSacCode', 'receiptName', 'receiptDataOrUrl',
-          'notes', 'status', 'approvedBy', 'approvedAt', 'journalEntryId',
-          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.expenseNumber, 1, 60)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.expenseNumber is string && data.expenseNumber.size() >= 1 && data.expenseNumber.size() <= 60
         && data.category in [
           'rent', 'salaries', 'marketing', 'software', 'travel',
           'equipment', 'utilities', 'office_supplies', 'other'
         ]
-        && isNonEmptyString(data.description, 1, 300)
-        && isNonEmptyString(data.vendorId, 1, 128)
-        && isNonEmptyString(data.vendorName, 1, 160)
-        && isPositiveNumber(data.amount)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.vendorId is string && data.vendorId.size() >= 1 && data.vendorId.size() <= 128
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 160
+        && data.amount is number && data.amount > 0
         && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 50
-        && isNonNegativeNumber(data.taxAmount)
-        && isPositiveNumber(data.totalAmount)
-        && isNonEmptyString(data.expenseDate, 1, 20)
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.totalAmount is number && data.totalAmount > 0
+        && data.expenseDate is string && data.expenseDate.size() >= 1 && data.expenseDate.size() <= 20
         && data.paymentMethod in ['cash', 'bank_transfer', 'upi', 'card', 'other']
-        && isBoundedString(data.hsnSacCode, 20)
-        && isBoundedString(data.receiptName, 160)
+        && data.hsnSacCode is string && data.hsnSacCode.size() <= 20
+        && data.receiptName is string && data.receiptName.size() <= 160
         && isValidDataOrHttpUrl(data.receiptDataOrUrl, 490000)
-        && isBoundedString(data.notes, 500)
+        && data.notes is string && data.notes.size() <= 500
         && data.status in ['pending_approval', 'approved', 'rejected', 'paid']
-        && isNullableBoundedString(data.approvedBy, 128)
+        && (data.approvedBy == null || (data.approvedBy is string && data.approvedBy.size() <= 128))
         && (data.approvedAt == null || data.approvedAt is timestamp)
-        && isNullableBoundedString(data.journalEntryId, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
-        && isNonEmptyString(data.updatedBy, 1, 128)
+        && (data.journalEntryId == null || (data.journalEntryId is string && data.journalEntryId.size() <= 128))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidFinancePayment(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 21
+        && k.hasAll([
           'organizationId', 'workspaceId', 'paymentNumber', 'direction', 'entityType',
           'entityId', 'entityName', 'invoiceId', 'expenseId', 'poId', 'amount',
           'paymentDate', 'paymentMethod', 'referenceNumber', 'status',
           'verificationSource', 'idempotencyKey', 'notes', 'journalEntryId',
           'createdBy', 'createdAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'paymentNumber', 'direction', 'entityType',
-          'entityId', 'entityName', 'invoiceId', 'expenseId', 'poId', 'amount',
-          'paymentDate', 'paymentMethod', 'referenceNumber', 'status',
-          'verificationSource', 'idempotencyKey', 'notes', 'journalEntryId',
-          'createdBy', 'createdAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.paymentNumber, 1, 60)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.paymentNumber is string && data.paymentNumber.size() >= 1 && data.paymentNumber.size() <= 60
         && data.direction in ['inbound', 'outbound', 'refund']
         && data.entityType in ['customer', 'vendor']
-        && isNonEmptyString(data.entityId, 1, 128)
-        && isBoundedString(data.entityName, 160)
-        && isNullableBoundedString(data.invoiceId, 128)
-        && isNullableBoundedString(data.expenseId, 128)
-        && isNullableBoundedString(data.poId, 128)
-        && isPositiveNumber(data.amount)
-        && isNonEmptyString(data.paymentDate, 1, 20)
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.entityName is string && data.entityName.size() <= 160
+        && (data.invoiceId == null || (data.invoiceId is string && data.invoiceId.size() <= 128))
+        && (data.expenseId == null || (data.expenseId is string && data.expenseId.size() <= 128))
+        && (data.poId == null || (data.poId is string && data.poId.size() <= 128))
+        && data.amount is number && data.amount > 0
+        && data.paymentDate is string && data.paymentDate.size() >= 1 && data.paymentDate.size() <= 20
         && data.paymentMethod in ['cash', 'bank_transfer', 'upi', 'card', 'other']
-        && isBoundedString(data.referenceNumber, 120)
+        && data.referenceNumber is string && data.referenceNumber.size() <= 120
         && data.status in ['recorded', 'verified', 'refunded']
         && data.verificationSource in ['manual_finance_record', 'external_gateway_verified']
-        && isNonEmptyString(data.idempotencyKey, 1, 128)
-        && isBoundedString(data.notes, 500)
-        && isNullableBoundedString(data.journalEntryId, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128
+        && data.notes is string && data.notes.size() <= 500
+        && (data.journalEntryId == null || (data.journalEntryId is string && data.journalEntryId.size() <= 128))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp;
     }
 
     function isValidFinanceAuditLog(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 8
+        && k.hasAll([
           'organizationId', 'workspaceId', 'action', 'entityType',
           'entityId', 'summary', 'actorId', 'timestamp'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'action', 'entityType',
-          'entityId', 'summary', 'actorId', 'timestamp'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.action, 1, 80)
-        && isNonEmptyString(data.entityType, 1, 60)
-        && isNonEmptyString(data.entityId, 1, 128)
-        && isNonEmptyString(data.summary, 1, 400)
-        && isNonEmptyString(data.actorId, 1, 128)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128
         && data.timestamp is timestamp;
     }
 
     function isValidErpCatalogItem(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 13
+        && k.hasAll([
           'organizationId', 'workspaceId', 'sku', 'name', 'kind', 'hsnSacCode',
           'unitPrice', 'gstRate', 'stockQuantity', 'isActive',
           'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'sku', 'name', 'kind', 'hsnSacCode',
-          'unitPrice', 'gstRate', 'stockQuantity', 'isActive',
-          'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.sku, 1, 40)
-        && isNonEmptyString(data.name, 1, 160)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
         && data.kind in ['product', 'service']
-        && isBoundedString(data.hsnSacCode, 20)
-        && isNonNegativeNumber(data.unitPrice)
+        && data.hsnSacCode is string && data.hsnSacCode.size() <= 20
+        && data.unitPrice is number && data.unitPrice >= 0
         && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 50
         && data.stockQuantity is int && data.stockQuantity >= 0 && data.stockQuantity <= 100000000
         && data.isActive is bool
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidErpOrderItem(item) {
+    function isValidErpOrderItemAt(items, idx) {
+      let item = items[idx];
+      let k = item.keys();
       return item is map
-        && item.keys().hasAll(['catalogItemId', 'sku', 'name', 'quantity', 'unitPrice', 'gstRate'])
-        && item.keys().hasOnly(['catalogItemId', 'sku', 'name', 'quantity', 'unitPrice', 'gstRate'])
-        && isNonEmptyString(item.catalogItemId, 1, 128)
-        && isNonEmptyString(item.sku, 1, 40)
-        && isNonEmptyString(item.name, 1, 160)
-        && isPositiveNumber(item.quantity)
-        && isNonNegativeNumber(item.unitPrice)
+        && k.size() == 6
+        && k.hasAll(['catalogItemId', 'sku', 'name', 'quantity', 'unitPrice', 'gstRate'])
+        && item.catalogItemId is string && item.catalogItemId.size() >= 1 && item.catalogItemId.size() <= 128
+        && item.sku is string && item.sku.size() >= 1 && item.sku.size() <= 40
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 160
+        && item.quantity is number && item.quantity > 0
+        && item.unitPrice is number && item.unitPrice >= 0
         && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
     }
 
@@ -2155,41 +2115,37 @@ service cloud.firestore {
       return items is list
         && items.size() >= 1
         && items.size() <= 100
-        && isValidErpOrderItem(items[0])
-        && (items.size() <= 1 || isValidErpOrderItem(items[items.size() - 1]))
-        && (items.size() <= 2 || isValidErpOrderItem(items[items.size() / 2]));
+        && isValidErpOrderItemAt(items, 0)
+        && (items.size() <= 1 || isValidErpOrderItemAt(items, items.size() - 1))
+        && (items.size() <= 2 || isValidErpOrderItemAt(items, int(items.size() / 2)));
     }
 
     function isValidErpOrder(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 19
+        && k.hasAll([
           'organizationId', 'workspaceId', 'orderNumber', 'source', 'sourceRefId',
           'customerId', 'customerName', 'customerEmail', 'items', 'subtotal',
           'taxTotal', 'totalAmount', 'status', 'paymentStatus', 'invoiceId',
           'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'orderNumber', 'source', 'sourceRefId',
-          'customerId', 'customerName', 'customerEmail', 'items', 'subtotal',
-          'taxTotal', 'totalAmount', 'status', 'paymentStatus', 'invoiceId',
-          'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.orderNumber, 1, 60)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 60
         && data.source in ['crm_deal', 'webstudio_checkout', 'manual_erp']
-        && isNullableBoundedString(data.sourceRefId, 128)
-        && isNonEmptyString(data.customerId, 1, 128)
-        && isBoundedString(data.customerName, 160)
-        && isBoundedString(data.customerEmail, 320)
+        && (data.sourceRefId == null || (data.sourceRefId is string && data.sourceRefId.size() <= 128))
+        && data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 160
+        && data.customerEmail is string && data.customerEmail.size() <= 320
         && isValidErpOrderItemsList(data.items)
-        && isNonNegativeNumber(data.subtotal)
-        && isNonNegativeNumber(data.taxTotal)
-        && isPositiveNumber(data.totalAmount)
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.totalAmount is number && data.totalAmount > 0
         && data.status in ['pending', 'confirmed', 'fulfilled', 'cancelled']
         && data.paymentStatus in ['unpaid', 'partially_paid', 'paid']
-        && isNullableBoundedString(data.invoiceId, 128)
-        && isNonEmptyString(data.idempotencyKey, 1, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && (data.invoiceId == null || (data.invoiceId is string && data.invoiceId.size() <= 128))
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -2291,12 +2247,6 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'status', 'reversedByEntryId', 'updatedAt'
             ])
-            && request.resource.data.lines == resource.data.lines
-            && request.resource.data.totalDebit == resource.data.totalDebit
-            && request.resource.data.totalCredit == resource.data.totalCredit
-            && request.resource.data.entryDate == resource.data.entryDate
-            && request.resource.data.workspaceId == resource.data.workspaceId
-            && request.resource.data.organizationId == resource.data.organizationId
           )
         );
       allow delete: if false;
@@ -2357,15 +2307,11 @@ service cloud.firestore {
           resource.data.status == 'draft'
           || (
             request.resource.data.status != 'draft'
-            && request.resource.data.invoiceNumber == resource.data.invoiceNumber
-            && request.resource.data.customerId == resource.data.customerId
-            && request.resource.data.lineItems == resource.data.lineItems
-            && request.resource.data.subtotal == resource.data.subtotal
-            && request.resource.data.taxTotal == resource.data.taxTotal
-            && request.resource.data.totalAmount == resource.data.totalAmount
-            && request.resource.data.issueDate == resource.data.issueDate
-            && request.resource.data.sourceOrderId == resource.data.sourceOrderId
-            && request.resource.data.journalEntryId == resource.data.journalEntryId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'paidAmount', 'balanceDue', 'deliveryStatus',
+              'portalVisible', 'notes', 'dueDate', 'paymentTerms',
+              'updatedBy', 'updatedAt'
+            ])
           )
         );
       allow delete: if false;
@@ -2555,32 +2501,32 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.token.email is string;
     }
 
-    function isValidPortalAnnouncement(ann) {
+    function isValidPortalAnnouncementAt(listVal, idx) {
+      let ann = listVal[idx];
+      let k = ann.keys();
       return ann is map
-        && ann.keys().hasAll(['id', 'title', 'body', 'audience', 'publishedAt'])
-        && ann.keys().hasOnly(['id', 'title', 'body', 'audience', 'publishedAt'])
-        && isNonEmptyString(ann.id, 1, 64)
-        && isNonEmptyString(ann.title, 1, 160)
-        && isNonEmptyString(ann.body, 1, 1000)
+        && k.size() == 5
+        && k.hasAll(['id', 'title', 'body', 'audience', 'publishedAt'])
+        && ann.id is string && ann.id.size() >= 1 && ann.id.size() <= 64
+        && ann.title is string && ann.title.size() >= 1 && ann.title.size() <= 160
+        && ann.body is string && ann.body.size() >= 1 && ann.body.size() <= 1000
         && ann.audience in ['all', 'client', 'vendor']
-        && isNonEmptyString(ann.publishedAt, 1, 30);
+        && ann.publishedAt is string && ann.publishedAt.size() >= 1 && ann.publishedAt.size() <= 30;
     }
 
     function isValidPortalAnnouncementsList(listVal) {
       return listVal is list
         && listVal.size() <= 15
-        && (listVal.size() == 0 || isValidPortalAnnouncement(listVal[0]))
-        && (listVal.size() <= 1 || isValidPortalAnnouncement(listVal[listVal.size() - 1]))
-        && (listVal.size() <= 2 || isValidPortalAnnouncement(listVal[listVal.size() / 2]));
+        && (listVal.size() == 0 || isValidPortalAnnouncementAt(listVal, 0))
+        && (listVal.size() <= 1 || isValidPortalAnnouncementAt(listVal, listVal.size() - 1))
+        && (listVal.size() <= 2 || isValidPortalAnnouncementAt(listVal, int(listVal.size() / 2)));
     }
 
     function isValidPortalFeatures(f) {
+      let k = f.keys();
       return f is map
-        && f.keys().hasAll([
-          'invoices', 'quotations', 'orders',
-          'purchaseOrders', 'documents', 'supportMessages'
-        ])
-        && f.keys().hasOnly([
+        && k.size() == 6
+        && k.hasAll([
           'invoices', 'quotations', 'orders',
           'purchaseOrders', 'documents', 'supportMessages'
         ])
@@ -2593,75 +2539,61 @@ service cloud.firestore {
     }
 
     function isValidPortalSettings(data, workspaceId) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 11
+        && k.hasAll([
           'organizationId', 'workspaceId', 'portalName', 'welcomeMessage',
           'brandPrimaryColor', 'logoDataOrUrl', 'portalSlug', 'features',
           'announcements', 'updatedBy', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'portalName', 'welcomeMessage',
-          'brandPrimaryColor', 'logoDataOrUrl', 'portalSlug', 'features',
-          'announcements', 'updatedBy', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
         && data.workspaceId == workspaceId
-        && isNonEmptyString(data.portalName, 1, 140)
-        && isBoundedString(data.welcomeMessage, 600)
+        && data.portalName is string && data.portalName.size() >= 1 && data.portalName.size() <= 140
+        && data.welcomeMessage is string && data.welcomeMessage.size() <= 600
         && data.brandPrimaryColor is string
         && data.brandPrimaryColor.matches('^#[0-9a-fA-F]{6}$')
         && isValidDataOrHttpUrl(data.logoDataOrUrl, 120000)
-        && isNonEmptyString(data.portalSlug, 1, 80)
+        && data.portalSlug is string && data.portalSlug.size() >= 1 && data.portalSlug.size() <= 80
         && isValidPortalFeatures(data.features)
         && isValidPortalAnnouncementsList(data.announcements)
-        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp;
     }
 
     function isValidPortalUser(data, portalUserDocId) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 17
+        && k.hasAll([
           'userId', 'organizationId', 'workspaceId', 'role', 'email',
           'displayName', 'companyName', 'phone', 'address', 'gstin',
           'linkedEntityId', 'status', 'invitationId', 'lastLoginAt',
           'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'userId', 'organizationId', 'workspaceId', 'role', 'email',
-          'displayName', 'companyName', 'phone', 'address', 'gstin',
-          'linkedEntityId', 'status', 'invitationId', 'lastLoginAt',
-          'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.userId, 1, 128)
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
         && portalUserDocId == data.workspaceId + '_' + data.userId
         && data.role in ['client', 'vendor']
-        && isNonEmptyString(data.email, 3, 320)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
         && data.email == data.email.lower()
-        && isNonEmptyString(data.displayName, 1, 120)
-        && isBoundedString(data.companyName, 160)
-        && isBoundedString(data.phone, 40)
-        && isBoundedString(data.address, 400)
-        && isBoundedString(data.gstin, 20)
-        && isNonEmptyString(data.linkedEntityId, 1, 128)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.companyName is string && data.companyName.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.address is string && data.address.size() <= 400
+        && data.gstin is string && data.gstin.size() <= 20
+        && data.linkedEntityId is string && data.linkedEntityId.size() >= 1 && data.linkedEntityId.size() <= 128
         && data.status in ['active', 'suspended']
-        && isNullableBoundedString(data.invitationId, 128)
+        && (data.invitationId == null || (data.invitationId is string && data.invitationId.size() <= 128))
         && (data.lastLoginAt == null || data.lastLoginAt is timestamp)
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidPortalSelfEnrollment(data, portalUserDocId) {
-      let invPath = /databases/$(database)/documents/portalInvitations/$(data.invitationId);
+    function matchesPendingPortalInvite(data, invPath) {
       let inv = get(invPath).data;
       let invAfter = getAfter(invPath).data;
-      return request.auth.uid == data.userId
-        && portalUserDocId == data.workspaceId + '_' + request.auth.uid
-        && !exists(/databases/$(database)/documents/portalUsers/$(portalUserDocId))
-        && data.invitationId is string
-        && data.invitationId.size() >= 1
-        && exists(invPath)
-        && inv.status == 'pending'
+      return inv.status == 'pending'
         && inv.expiresAt > request.time
         && inv.workspaceId == data.workspaceId
         && inv.organizationId == data.organizationId
@@ -2676,48 +2608,56 @@ service cloud.firestore {
         && invAfter.acceptedBy == request.auth.uid;
     }
 
+    function isValidPortalSelfEnrollment(data, portalUserDocId) {
+      return request.auth.uid == data.userId
+        && portalUserDocId == data.workspaceId + '_' + request.auth.uid
+        && !exists(/databases/$(database)/documents/portalUsers/$(portalUserDocId))
+        && data.invitationId is string
+        && data.invitationId.size() >= 1
+        && exists(/databases/$(database)/documents/portalInvitations/$(data.invitationId))
+        && matchesPendingPortalInvite(data, /databases/$(database)/documents/portalInvitations/$(data.invitationId));
+    }
+
     function isValidPortalInvitation(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 17
+        && k.hasAll([
           'organizationId', 'workspaceId', 'portalName', 'email', 'displayName',
           'companyName', 'role', 'linkedEntityId', 'tokenHash', 'inviteTokenPreview',
           'status', 'emailDeliveryStatus', 'invitedBy', 'acceptedBy',
           'expiresAt', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'portalName', 'email', 'displayName',
-          'companyName', 'role', 'linkedEntityId', 'tokenHash', 'inviteTokenPreview',
-          'status', 'emailDeliveryStatus', 'invitedBy', 'acceptedBy',
-          'expiresAt', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.portalName, 1, 140)
-        && isNonEmptyString(data.email, 3, 320)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.portalName is string && data.portalName.size() >= 1 && data.portalName.size() <= 140
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
         && data.email == data.email.lower()
-        && isNonEmptyString(data.displayName, 1, 120)
-        && isBoundedString(data.companyName, 160)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.companyName is string && data.companyName.size() <= 160
         && data.role in ['client', 'vendor']
-        && isNonEmptyString(data.linkedEntityId, 1, 128)
+        && data.linkedEntityId is string && data.linkedEntityId.size() >= 1 && data.linkedEntityId.size() <= 128
         && data.tokenHash is string
         && data.tokenHash.size() == 64
         && data.tokenHash.matches('^[0-9a-fA-F]{64}$')
-        && isNonEmptyString(data.inviteTokenPreview, 4, 24)
+        && data.inviteTokenPreview is string && data.inviteTokenPreview.size() >= 4 && data.inviteTokenPreview.size() <= 24
         && data.status in ['pending', 'accepted', 'revoked', 'expired']
         && data.emailDeliveryStatus in ['manual_link', 'worker_sent', 'failed']
-        && isNonEmptyString(data.invitedBy, 1, 128)
-        && isNullableBoundedString(data.acceptedBy, 128)
+        && data.invitedBy is string && data.invitedBy.size() >= 1 && data.invitedBy.size() <= 128
+        && (data.acceptedBy == null || (data.acceptedBy is string && data.acceptedBy.size() <= 128))
         && data.expiresAt is timestamp
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidPortalQuoteLine(item) {
+    function isValidPortalQuoteLineAt(items, idx) {
+      let item = items[idx];
+      let k = item.keys();
       return item is map
-        && item.keys().hasAll(['description', 'quantity', 'unitPrice', 'gstRate'])
-        && item.keys().hasOnly(['description', 'quantity', 'unitPrice', 'gstRate'])
-        && isNonEmptyString(item.description, 1, 250)
-        && isNonNegativeNumber(item.quantity)
-        && isNonNegativeNumber(item.unitPrice)
+        && k.size() == 4
+        && k.hasAll(['description', 'quantity', 'unitPrice', 'gstRate'])
+        && item.description is string && item.description.size() >= 1 && item.description.size() <= 250
+        && item.quantity is number && item.quantity >= 0
+        && item.unitPrice is number && item.unitPrice >= 0
         && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
     }
 
@@ -2725,52 +2665,50 @@ service cloud.firestore {
       return items is list
         && items.size() >= 1
         && items.size() <= 100
-        && isValidPortalQuoteLine(items[0])
-        && (items.size() <= 1 || isValidPortalQuoteLine(items[items.size() - 1]))
-        && (items.size() <= 2 || isValidPortalQuoteLine(items[items.size() / 2]));
+        && isValidPortalQuoteLineAt(items, 0)
+        && (items.size() <= 1 || isValidPortalQuoteLineAt(items, items.size() - 1))
+        && (items.size() <= 2 || isValidPortalQuoteLineAt(items, int(items.size() / 2)));
     }
 
     function isValidPortalQuotation(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 19
+        && k.hasAll([
           'organizationId', 'workspaceId', 'quoteNumber', 'customerId', 'customerName',
           'customerEmail', 'validUntil', 'status', 'lineItems', 'subtotal',
           'taxTotal', 'totalAmount', 'notes', 'clientDecisionNote', 'decidedAt',
           'convertedInvoiceId', 'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'quoteNumber', 'customerId', 'customerName',
-          'customerEmail', 'validUntil', 'status', 'lineItems', 'subtotal',
-          'taxTotal', 'totalAmount', 'notes', 'clientDecisionNote', 'decidedAt',
-          'convertedInvoiceId', 'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.quoteNumber, 1, 60)
-        && isNonEmptyString(data.customerId, 1, 128)
-        && isBoundedString(data.customerName, 160)
-        && isBoundedString(data.customerEmail, 320)
-        && isBoundedString(data.validUntil, 20)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 60
+        && data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() <= 160
+        && data.customerEmail is string && data.customerEmail.size() <= 320
+        && data.validUntil is string && data.validUntil.size() <= 20
         && data.status in ['draft', 'sent', 'accepted', 'rejected', 'converted']
         && isValidPortalQuoteLinesList(data.lineItems)
-        && isNonNegativeNumber(data.subtotal)
-        && isNonNegativeNumber(data.taxTotal)
-        && isNonNegativeNumber(data.totalAmount)
-        && isBoundedString(data.notes, 1000)
-        && isBoundedString(data.clientDecisionNote, 500)
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.notes is string && data.notes.size() <= 1000
+        && data.clientDecisionNote is string && data.clientDecisionNote.size() <= 500
         && (data.decidedAt == null || data.decidedAt is timestamp)
-        && isNullableBoundedString(data.convertedInvoiceId, 128)
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && (data.convertedInvoiceId == null || (data.convertedInvoiceId is string && data.convertedInvoiceId.size() <= 128))
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidPortalPoLine(item) {
+    function isValidPortalPoLineAt(items, idx) {
+      let item = items[idx];
+      let k = item.keys();
       return item is map
-        && item.keys().hasAll(['description', 'quantity', 'unitCost', 'gstRate'])
-        && item.keys().hasOnly(['description', 'quantity', 'unitCost', 'gstRate'])
-        && isNonEmptyString(item.description, 1, 250)
-        && isNonNegativeNumber(item.quantity)
-        && isNonNegativeNumber(item.unitCost)
+        && k.size() == 4
+        && k.hasAll(['description', 'quantity', 'unitCost', 'gstRate'])
+        && item.description is string && item.description.size() >= 1 && item.description.size() <= 250
+        && item.quantity is number && item.quantity >= 0
+        && item.unitCost is number && item.unitCost >= 0
         && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
     }
 
@@ -2778,9 +2716,9 @@ service cloud.firestore {
       return items is list
         && items.size() >= 1
         && items.size() <= 100
-        && isValidPortalPoLine(items[0])
-        && (items.size() <= 1 || isValidPortalPoLine(items[items.size() - 1]))
-        && (items.size() <= 2 || isValidPortalPoLine(items[items.size() / 2]));
+        && isValidPortalPoLineAt(items, 0)
+        && (items.size() <= 1 || isValidPortalPoLineAt(items, items.size() - 1))
+        && (items.size() <= 2 || isValidPortalPoLineAt(items, int(items.size() / 2)));
     }
 
     function isValidVendorPoStatusTransition(fromStatus, toStatus) {
@@ -2795,129 +2733,117 @@ service cloud.firestore {
     }
 
     function isValidPortalPurchaseOrder(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 19
+        && k.hasAll([
           'organizationId', 'workspaceId', 'poNumber', 'vendorId', 'vendorName',
           'vendorEmail', 'expectedDeliveryDate', 'status', 'lineItems', 'subtotal',
           'taxTotal', 'totalAmount', 'deliveryTrackingNote', 'vendorInvoiceRef',
           'vendorDecisionNote', 'updatedByRole', 'createdBy', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'poNumber', 'vendorId', 'vendorName',
-          'vendorEmail', 'expectedDeliveryDate', 'status', 'lineItems', 'subtotal',
-          'taxTotal', 'totalAmount', 'deliveryTrackingNote', 'vendorInvoiceRef',
-          'vendorDecisionNote', 'updatedByRole', 'createdBy', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.poNumber, 1, 60)
-        && isNonEmptyString(data.vendorId, 1, 128)
-        && isBoundedString(data.vendorName, 160)
-        && isBoundedString(data.vendorEmail, 320)
-        && isBoundedString(data.expectedDeliveryDate, 20)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.poNumber is string && data.poNumber.size() >= 1 && data.poNumber.size() <= 60
+        && data.vendorId is string && data.vendorId.size() >= 1 && data.vendorId.size() <= 128
+        && data.vendorName is string && data.vendorName.size() <= 160
+        && data.vendorEmail is string && data.vendorEmail.size() <= 320
+        && data.expectedDeliveryDate is string && data.expectedDeliveryDate.size() <= 20
         && data.status in ['issued', 'accepted', 'rejected', 'in_transit', 'delivered', 'billed']
         && isValidPortalPoLinesList(data.lineItems)
-        && isNonNegativeNumber(data.subtotal)
-        && isNonNegativeNumber(data.taxTotal)
-        && isNonNegativeNumber(data.totalAmount)
-        && isBoundedString(data.deliveryTrackingNote, 500)
-        && isBoundedString(data.vendorInvoiceRef, 120)
-        && isBoundedString(data.vendorDecisionNote, 500)
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxTotal is number && data.taxTotal >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.deliveryTrackingNote is string && data.deliveryTrackingNote.size() <= 500
+        && data.vendorInvoiceRef is string && data.vendorInvoiceRef.size() <= 120
+        && data.vendorDecisionNote is string && data.vendorDecisionNote.size() <= 500
         && data.updatedByRole in ['staff', 'vendor']
-        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidPortalConversation(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 14
+        && k.hasAll([
           'organizationId', 'workspaceId', 'portalUserId', 'participantEntityId',
           'participantRole', 'participantName', 'participantEmail', 'subject',
           'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview',
           'lastMessageAt', 'createdAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'portalUserId', 'participantEntityId',
-          'participantRole', 'participantName', 'participantEmail', 'subject',
-          'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview',
-          'lastMessageAt', 'createdAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.portalUserId, 1, 128)
-        && isNonEmptyString(data.participantEntityId, 1, 128)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.portalUserId is string && data.portalUserId.size() >= 1 && data.portalUserId.size() <= 128
+        && data.participantEntityId is string && data.participantEntityId.size() >= 1 && data.participantEntityId.size() <= 128
         && data.participantRole in ['client', 'vendor']
-        && isBoundedString(data.participantName, 160)
-        && isBoundedString(data.participantEmail, 320)
-        && isNonEmptyString(data.subject, 1, 200)
+        && data.participantName is string && data.participantName.size() <= 160
+        && data.participantEmail is string && data.participantEmail.size() <= 320
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200
         && data.status in ['open', 'in_progress', 'waiting_for_response', 'resolved', 'closed']
         && data.unreadByStaff is bool
         && data.unreadByExternal is bool
-        && isBoundedString(data.lastMessagePreview, 200)
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200
         && data.lastMessageAt is timestamp
         && data.createdAt is timestamp;
     }
 
     function isValidPortalMessage(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 10
+        && k.hasAll([
           'threadId', 'organizationId', 'workspaceId', 'senderId', 'senderRole',
           'senderName', 'body', 'attachmentName', 'attachmentDataOrUrl', 'createdAt'
         ])
-        && data.keys().hasOnly([
-          'threadId', 'organizationId', 'workspaceId', 'senderId', 'senderRole',
-          'senderName', 'body', 'attachmentName', 'attachmentDataOrUrl', 'createdAt'
-        ])
-        && isNonEmptyString(data.threadId, 1, 128)
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.senderId, 1, 128)
+        && data.threadId is string && data.threadId.size() >= 1 && data.threadId.size() <= 128
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128
         && data.senderRole in ['staff', 'client', 'vendor']
-        && isBoundedString(data.senderName, 120)
-        && isNonEmptyString(data.body, 1, 2500)
-        && isBoundedString(data.attachmentName, 160)
+        && data.senderName is string && data.senderName.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2500
+        && data.attachmentName is string && data.attachmentName.size() <= 160
         && isValidDataOrHttpUrl(data.attachmentDataOrUrl, 490000)
         && data.createdAt is timestamp;
     }
 
-    function isValidPortalDocHistoryEntry(entry) {
+    function isValidPortalDocHistoryAt(hist, idx) {
+      let entry = hist[idx];
+      let k = entry.keys();
       return entry is map
-        && entry.keys().hasAll(['action', 'actorId', 'actorRole', 'at'])
-        && entry.keys().hasOnly(['action', 'actorId', 'actorRole', 'at'])
+        && k.size() == 4
+        && k.hasAll(['action', 'actorId', 'actorRole', 'at'])
         && entry.action in ['uploaded', 'downloaded']
-        && isNonEmptyString(entry.actorId, 1, 128)
+        && entry.actorId is string && entry.actorId.size() >= 1 && entry.actorId.size() <= 128
         && entry.actorRole in ['staff', 'client', 'vendor']
-        && isNonEmptyString(entry.at, 1, 40);
+        && entry.at is string && entry.at.size() >= 1 && entry.at.size() <= 40;
     }
 
     function isValidPortalDocHistoryList(hist) {
       return hist is list
         && hist.size() <= 50
-        && (hist.size() == 0 || isValidPortalDocHistoryEntry(hist[0]))
-        && (hist.size() <= 1 || isValidPortalDocHistoryEntry(hist[hist.size() - 1]));
+        && (hist.size() == 0 || isValidPortalDocHistoryAt(hist, 0))
+        && (hist.size() <= 1 || isValidPortalDocHistoryAt(hist, hist.size() - 1));
     }
 
     function isValidPortalDocument(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 17
+        && k.hasAll([
           'organizationId', 'workspaceId', 'title', 'category', 'targetRole',
           'assignedUserId', 'assignedEntityId', 'uploadedBy', 'uploadedByRole',
           'mimeType', 'sizeBytes', 'fileDataOrUrl', 'expiresAt', 'downloadCount',
           'history', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'title', 'category', 'targetRole',
-          'assignedUserId', 'assignedEntityId', 'uploadedBy', 'uploadedByRole',
-          'mimeType', 'sizeBytes', 'fileDataOrUrl', 'expiresAt', 'downloadCount',
-          'history', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.title, 1, 160)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && data.category in ['invoice', 'contract', 'tax', 'gst', 'registration', 'deliverable', 'other']
         && data.targetRole in ['all_portal', 'client', 'vendor']
-        && isBoundedString(data.assignedUserId, 128)
-        && isBoundedString(data.assignedEntityId, 128)
-        && isNonEmptyString(data.uploadedBy, 1, 128)
+        && data.assignedUserId is string && data.assignedUserId.size() <= 128
+        && data.assignedEntityId is string && data.assignedEntityId.size() <= 128
+        && data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128
         && data.uploadedByRole in ['staff', 'client', 'vendor']
-        && isNonEmptyString(data.mimeType, 1, 120)
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
         && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 480000
         && data.fileDataOrUrl is string
         && data.fileDataOrUrl.size() >= 1
@@ -2931,22 +2857,20 @@ service cloud.firestore {
     }
 
     function isValidPortalActivity(data) {
-      return data.keys().hasAll([
+      let k = data.keys();
+      return k.size() == 9
+        && k.hasAll([
           'organizationId', 'workspaceId', 'actorId', 'actorRole',
           'action', 'targetType', 'targetId', 'summary', 'timestamp'
         ])
-        && data.keys().hasOnly([
-          'organizationId', 'workspaceId', 'actorId', 'actorRole',
-          'action', 'targetType', 'targetId', 'summary', 'timestamp'
-        ])
-        && isNonEmptyString(data.organizationId, 1, 128)
-        && isNonEmptyString(data.workspaceId, 1, 128)
-        && isNonEmptyString(data.actorId, 1, 128)
+        && data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 128
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128
         && data.actorRole in ['staff', 'client', 'vendor']
-        && isNonEmptyString(data.action, 1, 80)
-        && isNonEmptyString(data.targetType, 1, 60)
-        && isNonEmptyString(data.targetId, 1, 128)
-        && isNonEmptyString(data.summary, 1, 400)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 60
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
         && data.timestamp is timestamp;
     }
 

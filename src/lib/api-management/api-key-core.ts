@@ -98,24 +98,6 @@ export const API_SCOPE_DEFINITIONS: ApiScopeDefinition[] = [
     description: 'List Website Studio projects & domain summaries.',
     backingModule: 'Website Studio',
   },
-  {
-    id: 'products:read',
-    label: 'products:read',
-    description: 'Reserved scope for upcoming ERP Catalog & Products module (returns 501 until active).',
-    backingModule: 'ERP Inventory Foundation',
-  },
-  {
-    id: 'products:write',
-    label: 'products:write',
-    description: 'Reserved write scope for upcoming ERP Products module.',
-    backingModule: 'ERP Inventory Foundation',
-  },
-  {
-    id: 'inventory:read',
-    label: 'inventory:read',
-    description: 'Reserved scope for upcoming ERP Warehouse Inventory module.',
-    backingModule: 'ERP Inventory Foundation',
-  },
 ];
 
 export interface ApiEndpointDocItem {

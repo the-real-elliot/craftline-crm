@@ -340,9 +340,9 @@ export async function runLiveBackendDiagnostics(params: {
   const domainUrl = process.env.NEXT_PUBLIC_WEBSTUDIO_DOMAIN_VERIFIER_URL?.trim() || null;
 
   const [gwProbe, invProbe, domProbe] = await Promise.all([
-    probeWorkerHealth('Platform Gateway Worker', gatewayUrl),
-    probeWorkerHealth('Invitation Dispatcher Worker', inviteUrl),
-    probeWorkerHealth('Domain Router Worker', domainUrl),
+    probeWorkerHealth('API & Analytics Gateway', gatewayUrl),
+    probeWorkerHealth('Invitation Email Service', inviteUrl),
+    probeWorkerHealth('Website Domain Router', domainUrl),
   ]);
 
   const rawProbes: Array<{
@@ -352,7 +352,7 @@ export async function runLiveBackendDiagnostics(params: {
     summary: string;
   }> = [
     {
-      serviceName: 'Cloud Firestore (Spark)',
+      serviceName: 'Workspace Data Store',
       status: fsOk ? 'healthy' : 'degraded',
       latencyMs: fsLatency,
       summary: fsOk
@@ -360,12 +360,12 @@ export async function runLiveBackendDiagnostics(params: {
         : 'Unable to read workspace module state.',
     },
     {
-      serviceName: 'Firebase Auth',
+      serviceName: 'Workspace Authentication',
       status: fbStatus.configured ? 'healthy' : 'unavailable',
       latencyMs: 0,
       summary: fbStatus.configured
-        ? `Project ${fbStatus.projectId} Auth configured cleanly.`
-        : 'Firebase project configuration missing.',
+        ? 'Workspace authentication service is active.'
+        : 'Authentication configuration missing.',
     },
     gwProbe,
     invProbe,
