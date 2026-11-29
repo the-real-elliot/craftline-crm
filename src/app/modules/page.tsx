@@ -21,7 +21,6 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { PlatformShell } from '@/components/layout/platform-shell';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { TiltCard } from '@/components/ui/tilt-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -216,11 +215,10 @@ function ModulesContent() {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          {/* Apple-style Segmented Control (status only, zero categories) */}
           <div
             role="group"
             aria-label="Filter modules by status"
-            className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#e3e8ee] shadow-[0_1px_1px_rgba(14,17,22,0.04),0_12px_24px_-16px_rgba(14,17,22,0.14)] max-w-full overflow-x-auto shrink-0"
+            className="inline-flex items-center gap-1 p-1 rounded-[var(--cl-radius-md)] bg-cl-bg border border-cl-border max-w-full overflow-x-auto shrink-0"
           >
             {(
               [
@@ -232,10 +230,10 @@ function ModulesContent() {
                 key={seg.id}
                 type="button"
                 onClick={() => setStatusFilter(seg.id)}
-                className={`inline-flex items-center justify-center h-7 px-3.5 rounded-full text-xs font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(137,207,240,0.45)] cursor-pointer ${
+                className={`inline-flex items-center justify-center h-7 px-3 rounded-[var(--cl-radius-sm)] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   statusFilter === seg.id
-                    ? 'bg-[#89CFF0] text-[#050315] shadow-[0_1px_1px_rgba(14,17,22,0.05),0_6px_14px_-6px_rgba(137,207,240,0.75)]'
-                    : 'text-[#5b6472] hover:text-[#050315]'
+                    ? 'bg-cl-surface text-cl-text-primary shadow-cl-sm'
+                    : 'text-cl-text-secondary hover:text-cl-text-primary'
                 }`}
               >
                 {seg.label}
@@ -282,12 +280,12 @@ function ModulesContent() {
             const isBusy = busyModuleId === mod.id;
 
             return (
-              <TiltCard key={mod.id} max={8} className="h-full">
                 <Card
+                  key={mod.id}
                   padding="md"
                   data-module-card
                   data-module-id={mod.id}
-                  className={`h-full flex flex-col justify-between gap-5 transition-[box-shadow,border-color] duration-150 ease-out hover:shadow-cl-md ${
+                  className={`h-full flex flex-col justify-between gap-5 transition-colors ${
                   isActive ? 'border-cl-primary/50' : ''
                 }`}
               >
@@ -379,7 +377,6 @@ function ModulesContent() {
                   )}
                 </div>
               </Card>
-              </TiltCard>
             );
           })}
         </div>

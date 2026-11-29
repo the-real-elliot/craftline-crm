@@ -92,7 +92,7 @@ export default function ProfileSettingsPage() {
             label="Profile image URL (optional)"
             type="url"
             placeholder="https://example.com/avatar.png"
-            hint="External image URL. File uploads are not enabled on the Spark plan."
+            hint="Enter an HTTPS image URL for your workspace avatar."
             value={photoURL}
             onChange={(e) => setPhotoURL(e.target.value)}
           />

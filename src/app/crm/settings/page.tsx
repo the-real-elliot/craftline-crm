@@ -95,7 +95,7 @@ function SettingsInner() {
       }).catch(() => {});
 
       setCrmSettings(saved);
-      addToast('success', 'CRM settings saved to Firestore.');
+      addToast('success', 'CRM settings saved.');
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Unable to save CRM settings.');
     } finally {
@@ -164,7 +164,7 @@ function SettingsInner() {
               General & SLA Configuration
             </CardTitle>
             <CardDescription>
-              Stored per workspace in Firestore (`crmSettings/{currentWorkspace?.id}`).
+              Configured for your active workspace.
             </CardDescription>
           </CardHeader>
           <CardContent>

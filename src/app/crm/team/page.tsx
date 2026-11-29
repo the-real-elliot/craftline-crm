@@ -325,7 +325,7 @@ function TeamInner() {
             Role-Based Access Control (RBAC) Matrix
           </CardTitle>
           <CardDescription>
-            Permissions enforced by both the CRM UI and Cloud Firestore Security Rules.
+            Permissions enforced by workspace role policies.
           </CardDescription>
         </CardHeader>
         <CardContent>

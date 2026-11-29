@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { toast } from 'sonner';
-import { Building2, CheckCircle2, Eye, EyeOff, Lock, Mail, ShieldCheck, Users } from 'lucide-react';
+import { Building2, Eye, EyeOff, Lock, Mail, ShieldCheck, Users } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
 import { useAuthMotion } from '@/components/auth/auth-motion';
 import { ROUTES } from '@/lib/constants/routes';
@@ -152,31 +152,19 @@ function LoginForm() {
         className="hidden lg:flex lg:col-span-6 relative overflow-hidden rounded-3xl p-8 xl:p-10 min-h-[540px] flex-col justify-between bg-gradient-to-br from-[#dedcff] via-[#efeeff] to-[#fbfbfe] text-[#050315] ring-1 ring-inset ring-[#2f27ce]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_20px_48px_-16px_rgba(47,39,206,0.12)]"
         data-auth-enter
       >
-        {/* Subtle architectural grid overlay */}
+        {/* Subtle background pattern */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(to_right,rgba(47,39,206,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(47,39,206,0.06)_1px,transparent_1px)] [background-size:36px_36px]"
-        />
-
-        {/* Floating abstract Apple-material glass shapes */}
-        <div
-          aria-hidden="true"
-          data-login-float="primary"
-          className="pointer-events-none absolute -top-14 -right-12 h-64 w-64 rounded-full bg-gradient-to-br from-[#433bff]/20 via-[#dedcff]/60 to-transparent blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          data-login-float="secondary"
-          className="pointer-events-none absolute -bottom-16 -left-12 h-60 w-60 rounded-full bg-gradient-to-tr from-[#2f27ce]/15 via-[#dedcff]/70 to-transparent blur-2xl"
+          className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,rgba(47,39,206,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(47,39,206,0.05)_1px,transparent_1px)] [background-size:36px_36px]"
         />
 
         <div className="relative z-10 space-y-4">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/75 px-3 py-1 text-[11px] font-medium tracking-[0.01em] text-[#2f27ce] ring-1 ring-inset ring-[#2f27ce]/15 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[11px] font-medium text-[#2f27ce] border border-[#2f27ce]/15">
             <Lock className="h-3 w-3 text-[#2f27ce]" aria-hidden="true" />
-            End-to-end workspace isolation
+            Multi-tenant workspace security
           </span>
 
-          <h2 className="text-[30px] font-semibold tracking-[-0.03em] leading-[1.12] text-[#050315]">
+          <h2 className="text-[28px] font-semibold tracking-[-0.025em] leading-[1.15] text-[#050315]">
             Your workspace, ready where you left it
           </h2>
           <p className="text-[13.5px] text-[#050315]/70 leading-relaxed max-w-md">
@@ -185,7 +173,6 @@ function LoginForm() {
           </p>
         </div>
 
-        {/* Layered Glass Feature Stack */}
         <div className="relative z-10 flex flex-col gap-3 my-6">
           {WORKSPACE_HIGHLIGHTS.map((item) => {
             const Icon = item.icon;
@@ -193,9 +180,9 @@ function LoginForm() {
               <div
                 key={item.title}
                 data-auth-stagger
-                className="flex items-start gap-3.5 rounded-2xl bg-white/70 p-3.5 backdrop-blur-xl ring-1 ring-inset ring-[#2f27ce]/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_16px_-6px_rgba(47,39,206,0.08)]"
+                className="flex items-start gap-3.5 rounded-xl bg-white/90 p-3.5 border border-cl-border shadow-cl-sm"
               >
-                <span className="h-9 w-9 rounded-xl bg-[#dedcff]/75 ring-1 ring-inset ring-[#2f27ce]/15 flex items-center justify-center shrink-0">
+                <span className="h-9 w-9 rounded-lg bg-[#dedcff]/60 border border-[#2f27ce]/15 flex items-center justify-center shrink-0">
                   <Icon className="h-4 w-4 text-[#2f27ce]" strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -209,24 +196,8 @@ function LoginForm() {
           })}
         </div>
 
-        {/* Floating Status Bar */}
-        <div
-          data-auth-stagger
-          className="relative z-10 rounded-2xl bg-white/80 px-4 py-3 backdrop-blur-xl ring-1 ring-inset ring-[#2f27ce]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_6px_18px_-6px_rgba(47,39,206,0.1)] flex items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-xs font-mono font-medium text-[#050315] truncate">
-                org/acme/main-workspace
-              </p>
-              <p className="text-[11px] text-[#050315]/60">CRM active · Sample workspace</p>
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-[#2f27ce] tabular-nums shrink-0">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-            $118,400
-          </span>
+        <div className="relative z-10 text-xs text-[#050315]/60">
+          Craftline Business Operating Platform
         </div>
       </div>
 

@@ -269,7 +269,7 @@ export function ExternalPortalLoginView() {
         </Card>
 
         <div className="text-center text-[11px] text-cl-text-secondary">
-          Craftline Business Portals · Strictly Isolated Session ·{' '}
+          Craftline Partner Portal ·{' '}
           <Link href={ROUTES.LOGIN} className="hover:underline">
             Internal Staff Login
           </Link>

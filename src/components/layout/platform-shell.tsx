@@ -447,55 +447,54 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Floating Glassmorphism Pill Topbar */}
-        <div className="sticky top-4 z-30 px-4 sm:px-6 pt-3">
-          <header className="h-14 rounded-full bg-gradient-to-b from-white/55 to-[#dedcff]/25 backdrop-blur-md backdrop-saturate-[180%] border border-[#2f27ce]/12 shadow-[inset_2px_2px_5px_-2px_rgba(255,255,255,0.7),inset_-2px_-2px_5px_2px_rgba(255,255,255,0.5),inset_0_-2px_0_rgba(255,255,255,0.3),0_10px_30px_rgba(47,39,206,0.08)] px-4 sm:px-5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary"
-                aria-label="Open navigation"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
+        {/* Clean Sticky Header */}
+        <header className="sticky top-0 z-30 h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-secondary"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
 
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm truncate">
-                {breadcrumbs.map((crumb, idx) => (
-                  <span key={crumb.href} className="flex items-center gap-1.5 truncate">
-                    {idx > 0 && <span className="text-cl-text-secondary">/</span>}
-                    <Link
-                      href={crumb.href}
-                      className={
-                        idx === breadcrumbs.length - 1
-                          ? 'font-medium text-cl-text-primary truncate'
-                          : 'text-cl-text-secondary hover:text-cl-text-primary truncate'
-                      }
-                    >
-                      {crumb.label}
-                    </Link>
-                  </span>
-                ))}
-              </nav>
-            </div>
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm truncate">
+              {breadcrumbs.map((crumb, idx) => (
+                <span key={crumb.href} className="flex items-center gap-1.5 truncate">
+                  {idx > 0 && <span className="text-cl-text-secondary">/</span>}
+                  <Link
+                    href={crumb.href}
+                    className={
+                      idx === breadcrumbs.length - 1
+                        ? 'font-medium text-cl-text-primary truncate'
+                        : 'text-cl-text-secondary hover:text-cl-text-primary truncate'
+                    }
+                  >
+                    {crumb.label}
+                  </Link>
+                </span>
+              ))}
+            </nav>
+          </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="h-8 px-2.5 inline-flex items-center gap-2 rounded-xl border border-cl-border/70 bg-cl-surface/65 text-xs text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface active:scale-[0.97] transition-[background-color,color,transform] duration-100 ease-out cursor-pointer"
-                aria-label="Global search"
-              >
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Search</span>
-                <kbd className="hidden md:inline-flex items-center rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-bg/70 px-1.5 py-0.5 font-mono text-[10px] text-cl-text-secondary">
-                  ⌘K
-                </kbd>
-              </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="h-8 px-2.5 inline-flex items-center gap-2 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg text-xs text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors cursor-pointer"
+              aria-label="Global search"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden md:inline-flex items-center rounded-[var(--cl-radius-sm)] border border-cl-border bg-cl-surface px-1.5 py-0.5 font-mono text-[10px] text-cl-text-secondary">
+                ⌘K
+              </kbd>
+            </button>
 
               <Link
                 href={ROUTES.NOTIFICATIONS}
-                className="relative h-8 w-8 inline-flex items-center justify-center rounded-full border border-cl-border/70 bg-cl-surface/65 text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors"
+                className="relative h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-surface transition-colors"
                 aria-label={
                   unreadNotificationsCount > 0
                     ? `Notifications (${unreadNotificationsCount} unread)`
@@ -516,7 +515,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               <Link
                 href={ROUTES.SETTINGS.PROFILE}
                 aria-label="Open profile settings"
-                className="ml-0.5 rounded-full ring-1 ring-inset ring-cl-border/70 dark:ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_2px_6px_-1px_rgba(15,23,42,0.12)] hover:ring-cl-primary/50 active:scale-[0.95] transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                className="ml-0.5 rounded-full ring-1 ring-inset ring-cl-border hover:ring-cl-primary/60 transition-colors"
               >
                 <Avatar
                   src={profile?.photoURL ?? user?.photoURL}
@@ -526,7 +525,6 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               </Link>
             </div>
           </header>
-        </div>
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>

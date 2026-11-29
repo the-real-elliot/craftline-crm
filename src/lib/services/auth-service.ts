@@ -73,7 +73,7 @@ export async function registerWithEmail(
     const code = extractFirebaseCode(error);
     if (code === 'permission-denied') {
       throw new AppError(
-        'Account created, but Firestore profile creation was denied by Security Rules. Deploy firestore.rules and sign in again.',
+        'Account created, but workspace profile setup is restricted by permissions. Please try again or contact your administrator.',
         code,
         403
       );
@@ -201,7 +201,7 @@ export async function updateAccountProfile(updates: {
         const healCode = extractFirebaseCode(healError);
         throw new AppError(
           healCode === 'permission-denied'
-            ? 'Unable to save profile in Firestore due to Security Rules (permission-denied). Deploy firestore.rules to your Firebase project and try again.'
+            ? 'Unable to save profile due to permission restrictions. Please try again or contact your administrator.'
             : getFirestoreErrorMessage(healCode),
           healCode,
           healCode === 'permission-denied' ? 403 : 500
@@ -211,7 +211,7 @@ export async function updateAccountProfile(updates: {
 
     if (code === 'permission-denied') {
       throw new AppError(
-        'Unable to save profile in Firestore due to Security Rules (permission-denied). Deploy firestore.rules to your Firebase project and try again.',
+        'Unable to save profile due to permission restrictions. Please try again or contact your administrator.',
         code,
         403
       );

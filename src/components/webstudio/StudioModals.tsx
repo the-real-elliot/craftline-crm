@@ -205,7 +205,7 @@ export function VersionHistoryModal({
       open={open}
       onClose={onClose}
       title="Version History & Named Snapshots"
-      description="Create Spark-compatible milestone snapshots and restore earlier website designs anytime."
+      description="Create version snapshots and restore earlier website designs anytime."
       maxWidth="lg"
     >
       <div className="space-y-4 text-xs">

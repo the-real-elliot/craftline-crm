@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  CheckCircle2,
   Cpu,
   Database,
   Lock,
@@ -32,8 +31,8 @@ import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { getFirebaseConfigStatus } from '@/lib/firebase/config';
 import {
   DEFAULT_BACKEND_ENDPOINTS,
-  SPARK_COMPATIBILITY_AUDIT,
   buildBackendServiceMatrix,
+  type ServiceStatusCard,
 } from '@/lib/backend/spark-audit';
 import { getWorkspaceApiLogs } from '@/lib/services/api-management-service';
 import {
@@ -51,34 +50,68 @@ import type {
   BackendEndpointConfig,
   BackendEnvironmentLabel,
   BackendRuntimeStatus,
-  SparkAuditItem,
 } from '@/lib/types/platform-modules';
 
-type BackendTab =
-  | 'overview'
-  | 'endpoints'
-  | 'workers'
-  | 'env'
-  | 'diagnostics'
-  | 'audit';
+type BackendTab = 'overview' | 'endpoints' | 'workers' | 'env' | 'diagnostics';
 
 function getRuntimeStatusBadge(
   status: BackendRuntimeStatus
 ): { label: string; variant: BadgeVariant } {
-  if (status === 'operational_local') return { label: 'Operational (Spark)', variant: 'success' };
-  if (status === 'configured') return { label: 'Configured (External Free)', variant: 'primary' };
-  if (status === 'unavailable_on_spark') return { label: 'Requires Blaze', variant: 'error' };
+  if (status === 'operational_local') return { label: 'Operational', variant: 'success' };
+  if (status === 'configured') return { label: 'Configured', variant: 'primary' };
+  if (status === 'unavailable_on_spark') return { label: 'Unavailable', variant: 'error' };
   return { label: 'Not Configured', variant: 'warning' };
 }
 
-function getAuditStateBadge(
-  state: SparkAuditItem['implementationState']
-): { label: string; variant: BadgeVariant } {
-  if (state === 'fully_functional') return { label: 'Fully Functional (Spark)', variant: 'success' };
-  if (state === 'spark_mvp_limited') return { label: 'Spark MVP (Limited)', variant: 'warning' };
-  if (state === 'external_free_worker_required')
-    return { label: 'External Free Worker', variant: 'primary' };
-  return { label: 'Blocked (Blaze Only)', variant: 'error' };
+function presentServiceCard(svc: ServiceStatusCard): {
+  name: string;
+  layer: string;
+  details: string;
+} {
+  switch (svc.id) {
+    case 'firebase-auth':
+      return {
+        name: 'Workspace Authentication',
+        layer: 'Identity & Access',
+        details: svc.status === 'operational_local'
+          ? 'Email/password sign-in and verified session access control active.'
+          : 'Authentication configuration missing.',
+      };
+    case 'cloud-firestore':
+      return {
+        name: 'Workspace Data Store',
+        layer: 'Database',
+        details: svc.status === 'operational_local'
+          ? 'Connected with organization and workspace tenant isolation.'
+          : 'Database configuration missing.',
+      };
+    case 'platform-gateway-worker':
+      return {
+        name: 'API & Analytics Gateway',
+        layer: 'Integration Service',
+        details: svc.endpointUrl
+          ? 'Configured gateway handling API requests and analytics event collection.'
+          : 'Set your Gateway Base URL in Environment Config to enable HTTP API endpoints and live site analytics.',
+      };
+    case 'invitation-worker':
+      return {
+        name: 'Invitation Email Dispatcher',
+        layer: 'Notifications',
+        details: svc.endpointUrl
+          ? 'External email delivery integration configured for team invitations.'
+          : 'Optional email dispatcher URL not configured; invite links remain copyable directly.',
+      };
+    case 'domain-router-worker':
+      return {
+        name: 'Website Domain Router & DNS',
+        layer: 'Domains',
+        details: svc.endpointUrl
+          ? 'Custom domain DNS verification and routing endpoint active.'
+          : 'Uses standard DNS lookups for domain ownership checks.',
+      };
+    default:
+      return { name: svc.name, layer: svc.layer, details: svc.details };
+  }
 }
 
 export function BackendConsole() {
@@ -172,7 +205,7 @@ export function BackendConsole() {
       const msg = err instanceof Error ? err.message : 'Unable to load Backend Management.';
       if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
         setRulesNotice(
-          'Live Firestore backend rules in firestore.rules are local-only (not deployed yet). Service status, Endpoint specs, Free Workers, Live Health Probes, and Spark Compatibility Audit remain inspectable; writes/toggles unlock after deploying rules.'
+          'Backend configuration edits require administrator permissions in this workspace. Service status and endpoint specs remain available.'
         );
         setEndpoints(
           DEFAULT_BACKEND_ENDPOINTS.map((seed) => ({
@@ -230,7 +263,7 @@ export function BackendConsole() {
         const msg = err instanceof Error ? err.message : 'Unable to load Backend Management.';
         if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
           setRulesNotice(
-            'Live Firestore backend rules in firestore.rules are local-only (not deployed yet). Service status, Endpoint specs, Free Workers, Live Health Probes, and Spark Compatibility Audit remain inspectable; writes/toggles unlock after deploying rules.'
+            'Backend configuration edits require administrator permissions in this workspace. Service status and endpoint specs remain available.'
           );
           setEndpoints(
             DEFAULT_BACKEND_ENDPOINTS.map((seed) => ({
@@ -303,7 +336,7 @@ export function BackendConsole() {
         publicVars: varsMap,
         actorId,
       });
-      addToast('success', 'Public backend configuration saved cleanly to Firestore.');
+      addToast('success', 'Environment configuration saved.');
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Unable to save configuration.');
     } finally {
@@ -323,7 +356,7 @@ export function BackendConsole() {
         persistLog: canManageBackend && !rulesNotice,
       });
       setDiagnostics((prev) => [...results, ...prev].slice(0, 40));
-      addToast('success', 'Completed live Firestore, Auth, and Edge Worker health probes.');
+      addToast('success', 'Health checks completed across workspace services.');
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Diagnostics failed.');
     } finally {
@@ -334,7 +367,7 @@ export function BackendConsole() {
   if (loading) {
     return (
       <PlatformShell>
-        <LoadingScreen message="Inspecting Craftline backend services & Spark constraints…" />
+        <LoadingScreen message="Loading Backend Management…" />
       </PlatformShell>
     );
   }
@@ -359,16 +392,12 @@ export function BackendConsole() {
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
-                Backend Management
-              </h1>
-              <Badge variant="success">Firebase Spark Plan Enforced</Badge>
-              <Badge variant="outline">Env: {envLabel}</Badge>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
+              Backend Management
+            </h1>
             <p className="text-sm text-cl-text-secondary">
-              Manage workspace API routes, public config, free Cloudflare Workers, live diagnostics,
-              and Spark Free Plan boundaries — with zero Blaze dependencies.
+              Manage workspace API routes, integration endpoints, environment configuration, and
+              service health checks.
             </p>
           </div>
 
@@ -380,7 +409,7 @@ export function BackendConsole() {
               loading={runningDiag}
               onClick={() => void handleRunDiagnostics()}
             >
-              Run Health Probes
+              Run Health Checks
             </Button>
             <Button
               variant="outline"
@@ -407,26 +436,26 @@ export function BackendConsole() {
           <Card padding="sm">
             <div className="text-xs text-cl-text-secondary flex items-center gap-1.5">
               <Database className="h-3.5 w-3.5 text-cl-success" />
-              Database Mode
+              Workspace Data Store
             </div>
             <div className="text-lg font-bold text-cl-text-primary mt-1">
-              {fbStatus.configured ? 'Firestore Connected' : 'Unconfigured'}
+              {fbStatus.configured ? 'Connected' : 'Unconfigured'}
             </div>
-            <div className="text-[11px] text-cl-text-secondary">
-              Project: {fbStatus.projectId ?? 'none'} (Spark)
+            <div className="text-[11px] text-cl-text-secondary capitalize">
+              Environment: {envLabel}
             </div>
           </Card>
 
           <Card padding="sm">
             <div className="text-xs text-cl-text-secondary flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-cl-primary-deep" />
-              Auth Provider
+              Authentication
             </div>
             <div className="text-lg font-bold text-cl-text-primary mt-1">
-              {user ? 'Authenticated Session' : 'Signed Out'}
+              {user ? 'Active Session' : 'Signed Out'}
             </div>
             <div className="text-[11px] text-cl-text-secondary">
-              RBAC Tenant Isolated
+              Workspace Access Enforced
             </div>
           </Card>
 
@@ -439,7 +468,7 @@ export function BackendConsole() {
               {enabledEndpointsCount} / {endpoints.length} Active
             </div>
             <div className="text-[11px] text-cl-text-secondary">
-              Toggleable per workspace
+              Configurable per workspace
             </div>
           </Card>
 
@@ -452,7 +481,7 @@ export function BackendConsole() {
               {recentErrors.length}
             </div>
             <div className="text-[11px] text-cl-text-secondary">
-              Sanitized status ≥ 400
+              HTTP status ≥ 400
             </div>
           </Card>
         </div>
@@ -463,10 +492,9 @@ export function BackendConsole() {
             [
               { id: 'overview', label: 'Services Overview', icon: Server },
               { id: 'endpoints', label: `API Endpoints (${endpoints.length})`, icon: Terminal },
-              { id: 'workers', label: 'Functions & Free Workers', icon: Cpu },
+              { id: 'workers', label: 'Integration Services', icon: Cpu },
               { id: 'env', label: 'Environment Config', icon: Sliders },
               { id: 'diagnostics', label: 'Logs & Diagnostics', icon: Activity },
-              { id: 'audit', label: 'Spark Compatibility Audit', icon: CheckCircle2 },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -491,26 +519,29 @@ export function BackendConsole() {
         {/* Tab: Overview */}
         {tab === 'overview' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {serviceMatrix.map((svc) => {
-              const badge = getRuntimeStatusBadge(svc.status);
-              return (
-                <Card key={svc.id} padding="md" className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-cl-text-primary">{svc.name}</div>
-                      <div className="text-[11px] text-cl-text-secondary">{svc.layer}</div>
+            {serviceMatrix
+              .filter((svc) => svc.status !== 'unavailable_on_spark')
+              .map((svc) => {
+                const badge = getRuntimeStatusBadge(svc.status);
+                const view = presentServiceCard(svc);
+                return (
+                  <Card key={svc.id} padding="md" className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold text-cl-text-primary">{view.name}</div>
+                        <div className="text-[11px] text-cl-text-secondary">{view.layer}</div>
+                      </div>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
                     </div>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                  </div>
-                  <p className="text-xs text-cl-text-secondary leading-relaxed">{svc.details}</p>
-                  {svc.endpointUrl && (
-                    <div className="font-mono text-[11px] bg-cl-bg px-2.5 py-1.5 rounded border border-cl-border truncate">
-                      {svc.endpointUrl}
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
+                    <p className="text-xs text-cl-text-secondary leading-relaxed">{view.details}</p>
+                    {svc.endpointUrl && (
+                      <div className="font-mono text-[11px] bg-cl-bg px-2.5 py-1.5 rounded border border-cl-border truncate">
+                        {svc.endpointUrl}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
           </div>
         )}
 
@@ -583,44 +614,29 @@ export function BackendConsole() {
           </Card>
         )}
 
-        {/* Tab: Functions & Free Workers */}
+        {/* Tab: Integration Services */}
         {tab === 'workers' && (
-          <div className="space-y-4">
-            <Card padding="md" className="border-cl-error/35 bg-cl-error-10/20 space-y-2">
-              <div className="text-sm font-bold text-cl-text-primary flex items-center gap-2">
-                <Lock className="h-4 w-4 text-cl-error" />
-                Zero Firebase Cloud Functions Dependency (Spark Compliance)
-              </div>
-              <p className="text-xs text-cl-text-secondary leading-relaxed">
-                Firebase Cloud Functions and Firebase App Hosting SSR strictly require upgrading to
-                the paid Blaze plan. Craftline does <strong>not</strong> deploy or depend on
-                Firebase Cloud Functions. Server-side ingestion, DNS lookup, invitation emails, and
-                API gateway logic are cleanly separated into zero-cost Cloudflare Workers (`workers/`),
-                honestly shown as &ldquo;Not Configured&rdquo; until you deploy them yourself.
-              </p>
-            </Card>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {serviceMatrix
-                .filter((s) => s.layer === 'Cloudflare Free Worker')
-                .map((worker) => {
-                  const badge = getRuntimeStatusBadge(worker.status);
-                  return (
-                    <Card key={worker.id} padding="md" className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-sm text-cl-text-primary">
-                          {worker.name}
-                        </div>
-                        <Badge variant={badge.variant}>{badge.label}</Badge>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {serviceMatrix
+              .filter((s) => s.layer === 'Cloudflare Free Worker')
+              .map((worker) => {
+                const badge = getRuntimeStatusBadge(worker.status);
+                const view = presentServiceCard(worker);
+                return (
+                  <Card key={worker.id} padding="md" className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-semibold text-sm text-cl-text-primary">
+                        {view.name}
                       </div>
-                      <p className="text-xs text-cl-text-secondary">{worker.details}</p>
-                      <div className="font-mono text-[11px] bg-cl-bg px-2.5 py-2 rounded border border-cl-border break-all">
-                        {worker.endpointUrl ?? 'Not configured (0 requests served)'}
-                      </div>
-                    </Card>
-                  );
-                })}
-            </div>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </div>
+                    <p className="text-xs text-cl-text-secondary">{view.details}</p>
+                    <div className="font-mono text-[11px] bg-cl-bg px-2.5 py-2 rounded border border-cl-border break-all">
+                      {worker.endpointUrl ?? 'Not configured'}
+                    </div>
+                  </Card>
+                );
+              })}
           </div>
         )}
 
@@ -629,10 +645,10 @@ export function BackendConsole() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <Card className="lg:col-span-7 space-y-4">
               <CardHeader>
-                <CardTitle>Public Environment & Integration Configuration</CardTitle>
+                <CardTitle>Workspace Environment &amp; Integration Configuration</CardTitle>
                 <CardDescription>
-                  Stores non-sensitive configuration only. Secret values (`SECRET`, `TOKEN`, `AIza`,
-                  `ghp_`, `PRIVATE_KEY`) are automatically rejected before reaching Firestore.
+                  Stores public configuration values and integration URLs only. Sensitive keys and
+                  credentials are automatically blocked.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -766,21 +782,15 @@ export function BackendConsole() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Lock className="h-4 w-4 text-cl-warning" />
-                  Private Server Secrets Policy
+                  Credential Security Policy
                 </CardTitle>
                 <CardDescription>
-                  Spark does not include Firebase Secret Manager / Cloud Functions env. Manage
-                  private secrets strictly in your Edge Worker deployment provider.
+                  Keep private credentials and service tokens out of browser configuration fields.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3 text-xs text-cl-text-secondary">
-                <p>
-                  Never store Service Account keys, GitHub PATs, or Resend keys in Firestore or
-                  `.env.local` public variables. Configure them exclusively via CLI:
-                </p>
-                <pre className="p-3 rounded-lg bg-cl-bg border border-cl-border font-mono text-[11px] overflow-x-auto text-cl-text-primary">
-                  {`# Inside workers/platform-gateway:\nnpx wrangler secret put FIREBASE_PROJECT_ID\nnpx wrangler secret put FIREBASE_SERVICE_ACCOUNT_EMAIL\nnpx wrangler secret put FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY`}
-                </pre>
+              <CardContent className="text-xs text-cl-text-secondary leading-relaxed">
+                Store API gateway URLs and non-sensitive settings here. Private server secrets must
+                be configured securely on the server side only.
               </CardContent>
             </Card>
           </div>
@@ -792,24 +802,24 @@ export function BackendConsole() {
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Health Probe History</CardTitle>
+                  <CardTitle className="text-base">Health Check History</CardTitle>
                   <Button
                     size="sm"
                     variant="outline"
                     loading={runningDiag}
                     onClick={() => void handleRunDiagnostics()}
                   >
-                    Run Probes
+                    Run Checks
                   </Button>
                 </div>
                 <CardDescription>
-                  Real timed checks across Firestore, Firebase Auth, and configured Cloudflare Workers.
+                  Timed connectivity checks across workspace services and configured endpoints.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {diagnostics.length === 0 ? (
                   <p className="text-xs text-cl-text-secondary py-4 text-center">
-                    Click &ldquo;Run Probes&rdquo; to inspect database & gateway health cleanly.
+                    Click &ldquo;Run Checks&rdquo; to inspect service health.
                   </p>
                 ) : (
                   <div className="divide-y divide-cl-border max-h-96 overflow-y-auto text-xs">
@@ -873,63 +883,6 @@ export function BackendConsole() {
           </div>
         )}
 
-        {/* Tab: Spark Audit */}
-        {tab === 'audit' && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Firebase Spark Plan Compatibility Audit</CardTitle>
-              <CardDescription>
-                Transparent service-by-service verification of Spark limits, external free workers,
-                and Blaze-only exclusions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-cl-border text-cl-text-secondary">
-                    <tr>
-                      <th className="py-2 pr-3 font-medium">Area / Capability</th>
-                      <th className="py-2 px-3 font-medium">Service & Spark Limits</th>
-                      <th className="py-2 px-3 font-medium">External Host?</th>
-                      <th className="py-2 px-3 font-medium">Paid Infra?</th>
-                      <th className="py-2 pl-3 font-medium">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-cl-border">
-                    {SPARK_COMPATIBILITY_AUDIT.map((row) => {
-                      const st = getAuditStateBadge(row.implementationState);
-                      return (
-                        <tr key={row.id} className="align-top">
-                          <td className="py-3 pr-3">
-                            <div className="font-semibold text-cl-text-primary">
-                              {row.area}: {row.capability}
-                            </div>
-                            <p className="text-[11px] text-cl-text-secondary mt-0.5">{row.notes}</p>
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="font-medium text-cl-text-primary">{row.serviceUsed}</div>
-                            <div className="text-[11px] text-cl-text-secondary mt-0.5">
-                              {row.sparkLimits}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            {row.requiresExternalHosting ? 'Yes (Free Worker)' : 'No'}
-                          </td>
-                          <td className="py-3 px-3">
-                            {row.requiresPaidInfrastructure ? 'Yes (Excluded)' : 'No ($0)'}
-                          </td>
-                          <td className="py-3 pl-3">
-                            <Badge variant={st.variant}>{st.label}</Badge>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
       </div>
     </PlatformShell>
   );

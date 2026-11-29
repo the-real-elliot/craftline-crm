@@ -22,7 +22,6 @@ import {
   Server,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -246,7 +245,7 @@ export function DomainManager() {
       const raw = err instanceof Error ? err.message : 'Unable to load Website Studio domains.';
       if (raw.toLowerCase().includes('permission') || raw.toLowerCase().includes('insufficient')) {
         setError(
-          'Firestore denied access to webstudioDomains. If testing against live Firebase before deploying updated local rules, run the Firebase Emulator Suite or deploy firestore.rules when authorized.'
+          'Domain management access is currently restricted for this workspace. Please contact your workspace administrator.'
         );
       } else {
         setError(raw);
@@ -274,7 +273,7 @@ export function DomainManager() {
         const raw = err instanceof Error ? err.message : 'Unable to load Website Studio domains.';
         if (raw.toLowerCase().includes('permission') || raw.toLowerCase().includes('insufficient')) {
           setError(
-            'Firestore denied access to webstudioDomains. If testing against live Firebase before deploying updated local rules, run the Firebase Emulator Suite or deploy firestore.rules when authorized.'
+            'Domain management access is currently restricted for this workspace. Please contact your workspace administrator.'
           );
         } else {
           setError(raw);
@@ -611,7 +610,7 @@ export function DomainManager() {
                 <Button
                   variant="outline"
                   size="sm"
-                  icon={<Sparkles className="h-3.5 w-3.5" />}
+                  icon={<Globe className="h-3.5 w-3.5" />}
                   onClick={openSubdomainModal}
                 >
                   Claim Subdomain
@@ -653,21 +652,19 @@ export function DomainManager() {
                 <div className="font-semibold text-cl-text-primary flex items-center gap-2 flex-wrap">
                   <span>
                     {infra.isConfigured && infra.subdomainRoutingActive
-                      ? 'Edge Hosting & Wildcard DNS Active'
-                      : 'Infrastructure Targets Pending Configuration'}
+                      ? 'Domain Routing Active'
+                      : 'Custom Domain DNS Pending Configuration'}
                   </span>
                   <Badge variant={infra.sslProvisioningEnabled ? 'success' : 'default'}>
-                    {infra.sslProvisioningEnabled ? 'Auto TLS Enabled' : 'TLS Edge Pending'}
+                    {infra.sslProvisioningEnabled ? 'SSL Active' : 'SSL Pending'}
                   </Badge>
                 </div>
                 <p className="text-xs text-cl-text-secondary leading-relaxed">
                   {infra.isConfigured
-                    ? `Configured DNS routing target: ${
+                    ? `Configured DNS target: ${
                         infra.cnameTarget ?? infra.aRecords.join(', ')
-                      }. TXT ownership lookups query public DNS-over-HTTPS${
-                        infra.verifierWorkerUrl ? ' and your configured Verifier Worker' : ''
                       }.`
-                    : `Craftline never fabricates placeholder IP addresses or marks domains "Connected" prematurely. You can reserve unique *.${infra.rootDomain} subdomains, generate anti-takeover TXT ownership records, and run live DNS checks today; A/CNAME routing verification and SSL activation activate once NEXT_PUBLIC_WEBSTUDIO_HOSTING_A_RECORDS or NEXT_PUBLIC_WEBSTUDIO_HOSTING_CNAME_TARGET are configured on your hosting edge.`}
+                    : `Reserve *.${infra.rootDomain} subdomains, generate ownership verification TXT records, and run DNS checks. Configure your hosting A/CNAME target to activate custom domain routing and SSL.`}
                 </p>
               </div>
             </div>
@@ -874,7 +871,7 @@ export function DomainManager() {
                               {domain.kind === 'custom' ? (
                                 <Globe className="h-4 w-4 text-cl-primary-deep shrink-0" />
                               ) : (
-                                <Sparkles className="h-4 w-4 text-cl-primary-deep shrink-0" />
+                                <ShieldCheck className="h-4 w-4 text-cl-primary-deep shrink-0" />
                               )}
                               <span className="font-mono text-base font-semibold text-cl-text-primary break-all">
                                 {domain.domain}

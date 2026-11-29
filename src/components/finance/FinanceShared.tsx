@@ -107,7 +107,7 @@ export function extractFirestorePermissionMessage(err: unknown, fallback: string
     msg.toLowerCase().includes('permission') ||
     msg.toLowerCase().includes('insufficient')
   ) {
-    return 'Local rules in firestore.rules awaiting deployment — live Firestore reads/writes for Finance collections are blocked until firestore.rules is deployed by your project owner.';
+    return 'Access to workspace financial records is restricted under current permissions. Contact your workspace administrator.';
   }
   return msg;
 }
@@ -133,7 +133,7 @@ export async function readFileAsSparkDataUrl(
   const dataUrl = await fileToDataUrl(file);
   if (dataUrl.length > SPARK_MAX_INLINE_DOC_BYTES) {
     throw new Error(
-      'File exceeds Spark Free plan 480 KB inline storage limit. Compress the file or provide a secure HTTPS URL instead.'
+      'File exceeds the 480 KB upload limit. Compress the file or attach a secure HTTPS link instead.'
     );
   }
   return { dataUrl, mimeType, sizeBytes: dataUrl.length };
@@ -162,7 +162,7 @@ function compressImageToDataUrl(file: File): Promise<string> {
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           URL.revokeObjectURL(objectUrl);
-          reject(new Error('Image canvas compression unavailable.'));
+          reject(new Error('Image compression unavailable.'));
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -171,7 +171,7 @@ function compressImageToDataUrl(file: File): Promise<string> {
         if (compressed.length > SPARK_MAX_INLINE_DOC_BYTES) {
           reject(
             new Error(
-              'Compressed receipt still exceeds 480 KB Spark limit. Attach an HTTPS link instead.'
+              'Compressed image still exceeds 480 KB. Attach an HTTPS link instead.'
             )
           );
           return;
@@ -199,7 +199,7 @@ export function SparkNoticeBanner({ permissionError }: { permissionError: string
     >
       <AlertTriangle className="h-4 w-4 text-cl-warning shrink-0 mt-0.5" aria-hidden="true" />
       <div className="space-y-0.5">
-        <p className="font-semibold">Firestore Rules Pending Deployment</p>
+        <p className="font-semibold">Access Restricted</p>
         <p className="text-cl-text-secondary">{permissionError}</p>
       </div>
     </div>

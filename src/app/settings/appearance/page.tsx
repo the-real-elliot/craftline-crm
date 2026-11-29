@@ -53,7 +53,7 @@ export default function AppearanceSettingsPage() {
       await updateUserPreferences(user.uid, { theme: nextTheme });
       addToast('success', 'Theme preference saved.');
     } catch {
-      addToast('warning', 'Theme applied locally; unable to sync to Firestore.');
+      addToast('warning', 'Theme applied locally; unable to sync preferences.');
     }
   }
 

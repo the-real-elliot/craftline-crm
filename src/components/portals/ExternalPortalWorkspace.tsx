@@ -751,7 +751,7 @@ export function ExternalPortalWorkspace() {
                   {activeMembership.role === 'vendor' ? 'Compliance, GST & Contract Files' : 'Shared Documents'}
                 </CardTitle>
                 <CardDescription>
-                  Role & user-scoped access; non-expired documents only (&lt;= 480 KB inline or HTTPS link)
+                  Documents shared with your account (up to 480 KB inline or HTTPS link)
                 </CardDescription>
               </div>
               <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setDocModalOpen(true)}>

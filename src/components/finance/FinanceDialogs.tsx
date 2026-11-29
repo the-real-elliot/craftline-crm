@@ -1254,7 +1254,7 @@ export function CreateExpenseDialog({
             label="Vendor / Supplier"
             value={vendorName}
             onChange={(e) => setVendorName(e.target.value)}
-            placeholder="Cloudflare / AWS / Office Landlord"
+            placeholder="Supplier or service provider"
           />
           <Input
             label="Description"
@@ -1290,7 +1290,7 @@ export function CreateExpenseDialog({
         <div className="space-y-2 rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-cl-text-primary">
-              Receipt Attachment (Spark-safe &lt;= 480 KB or HTTPS link)
+              Receipt Attachment (up to 480 KB or HTTPS link)
             </span>
             <label className="inline-flex items-center gap-1.5 text-xs font-medium text-cl-primary-deep cursor-pointer hover:underline">
               <Upload className="h-3.5 w-3.5" />

@@ -139,7 +139,7 @@ export function ApiManagementConsole() {
       const msg = err instanceof Error ? err.message : 'Unable to load API Management data.';
       if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
         setRulesNotice(
-          'Live Firestore apiKeys rules in firestore.rules are local-only (not deployed yet). Key generation and logs are disabled until rules deploy or Emulators run; Interactive API Documentation & Rate Limit Specs remain available.'
+          'API key management requires workspace access permissions to be enabled by your administrator. Interactive API documentation remains available below.'
         );
         setActiveTab('docs');
         setError(null);
@@ -173,7 +173,7 @@ export function ApiManagementConsole() {
         const msg = err instanceof Error ? err.message : 'Unable to load API Management data.';
         if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
           setRulesNotice(
-            'Live Firestore apiKeys rules in firestore.rules are local-only (not deployed yet). Key generation and logs are disabled until rules deploy or Emulators run; Interactive API Documentation & Rate Limit Specs remain available.'
+            'API key management requires workspace access permissions to be enabled by your administrator. Interactive API documentation remains available below.'
           );
           setActiveTab('docs');
           setError(null);
@@ -250,7 +250,7 @@ export function ApiManagementConsole() {
       setNewKeyName('');
       setNewKeyDesc('');
       setRevealedSecretOnce({ name: record.name, rawKeyOnce });
-      addToast('success', `Generated API key "${record.name}" (SHA-256 hash stored).`);
+      addToast('success', `Generated API key "${record.name}". Save your secret key now.`);
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Unable to generate API key.');
     } finally {
@@ -295,7 +295,7 @@ export function ApiManagementConsole() {
     }
   };
 
-  const effectiveBaseUrl = gatewayUrl || 'https://YOUR-PLATFORM-GATEWAY.workers.dev';
+  const effectiveBaseUrl = gatewayUrl || 'https://api.yourdomain.com';
   const curlSnippet = `curl -X ${selectedDocEndpoint.method} "${effectiveBaseUrl}${selectedDocEndpoint.path}${selectedDocEndpoint.queryParams ?? ''}" \\\n  -H "Authorization: Bearer cl_live_YOUR_API_SECRET" \\\n  -H "Content-Type: application/json"${
     selectedDocEndpoint.requestBodyExample
       ? ` \\\n  -d '${selectedDocEndpoint.requestBodyExample.replace(/\n\s*/g, ' ')}'`
@@ -324,15 +324,11 @@ export function ApiManagementConsole() {
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
-                API Management
-              </h1>
-              <Badge variant="primary">SHA-256 Hashed Keys • Spark Gateway</Badge>
-            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
+              API Management
+            </h1>
             <p className="text-sm text-cl-text-secondary">
-              Issue cryptographically random API keys with scoped ERP permissions, verify requests
-              server-side, and inspect sanitized telemetry.
+              Issue scoped API keys for workspace integrations and monitor request activity.
             </p>
           </div>
 
@@ -351,7 +347,6 @@ export function ApiManagementConsole() {
                 size="sm"
                 icon={<Plus className="h-3.5 w-3.5" />}
                 disabled={Boolean(rulesNotice)}
-                title={rulesNotice ? 'Deploy local firestore.rules to manage live API keys' : undefined}
                 onClick={() => setCreateOpen(true)}
               >
                 Generate API Key
@@ -380,9 +375,8 @@ export function ApiManagementConsole() {
                     Save Your Secret API Key Now — {revealedSecretOnce.name}
                   </div>
                   <p className="text-xs text-cl-text-secondary">
-                    For security, Craftline stores only a cryptographic SHA-256 hash and NEVER saves
-                    raw secrets in Firestore. Once you dismiss this notice, the full key cannot be
-                    retrieved again.
+                    For security, the full API key secret is displayed only once. Save it securely
+                    before closing this notice.
                   </p>
                 </div>
               </div>
@@ -512,7 +506,7 @@ export function ApiManagementConsole() {
                 <EmptyState
                   icon={KeyRound}
                   title="No API keys match your filter"
-                  description="Generate a scoped SHA-256 hashed API key to authenticate external integrations against your workspace CRM & WebStudio endpoints."
+                  description="Generate a scoped API key to authenticate external integrations against your workspace endpoints."
                   actionLabel={canManageKeys ? 'Generate API Key' : undefined}
                   onAction={canManageKeys ? () => setCreateOpen(true) : undefined}
                 />
@@ -606,17 +600,16 @@ export function ApiManagementConsole() {
                 </div>
                 {!gatewayUrl && (
                   <p className="text-[11px] text-cl-warning">
-                    Deploy <code>workers/platform-gateway</code> free on Cloudflare and configure it in{' '}
+                    Configure your Gateway Base URL in{' '}
                     <Link href={ROUTES.BACKEND.ROOT} className="underline font-medium">
                       Backend Management
                     </Link>{' '}
-                    to activate HTTP calls.
+                    to activate live HTTP calls.
                   </p>
                 )}
                 <div className="text-[11px] text-cl-text-secondary">
                   Send header <code>Authorization: Bearer cl_live_...</code> or{' '}
-                  <code>X-API-Key: cl_live_...</code>. Keys are hashed with SHA-256 and verified
-                  strictly server-side by the gateway.
+                  <code>X-API-Key: cl_live_...</code> with each request.
                 </div>
               </Card>
 
@@ -647,24 +640,21 @@ export function ApiManagementConsole() {
                           ep.sparkStatus === 'live_crm_backed' ? 'success' : 'default'
                         }
                       >
-                        {ep.sparkStatus === 'live_crm_backed' ? 'CRM Live' : '501 Planned'}
+                        {ep.sparkStatus === 'live_crm_backed' ? 'Live' : 'Planned'}
                       </Badge>
                     </button>
                   ))}
                 </div>
               </Card>
 
-              <Card padding="sm" className="border-cl-warning/40 bg-cl-warning-10/25 space-y-1.5 text-xs">
+              <Card padding="sm" className="space-y-1.5 text-xs">
                 <div className="font-semibold text-cl-text-primary flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-cl-warning" />
-                  Spark Rate Limiting Architecture (MVP)
+                  <ShieldCheck className="h-4 w-4 text-cl-primary-deep" />
+                  Rate Limiting &amp; Quotas
                 </div>
                 <p className="text-cl-text-secondary leading-relaxed">
-                  The free gateway enforces a two-stage limiter: (1) zero-write in-memory Cloudflare
-                  isolate burst limit, plus (2) a fixed-minute Firestore <code>apiRateLimits</code>{' '}
-                  document check (~1 write/sec contention ceiling on Spark). High-concurrency
-                  distributed rate limiting in production recommends Cloudflare Rate Limiting or
-                  Redis/Upstash.
+                  Each API key enforces a configurable per-minute request quota for your workspace.
+                  Requests exceeding the active limit return HTTP 429.
                 </p>
               </Card>
             </div>
@@ -807,7 +797,7 @@ export function ApiManagementConsole() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Generate Scoped API Key"
-        description="Generates a cryptographically random secret client-side and saves only its SHA-256 hash."
+        description="Generates a scoped secret key for your workspace integration."
         maxWidth="lg"
       >
         <div className="space-y-4">

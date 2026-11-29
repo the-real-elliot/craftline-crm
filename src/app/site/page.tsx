@@ -225,7 +225,7 @@ function IsolatedSiteRouterInner() {
             </div>
             <p className="text-sm text-cl-text-secondary">
               {state.accessRestricted
-                ? 'Public unauthenticated reads are locked down by Firestore Security Rules. Live custom-domain traffic must route through the deployed Edge Hostname Router (workers/domain-router) with verified server credentials, or be previewed while signed in as a workspace member.'
+                ? 'This published preview requires an active workspace sign-in or live custom-domain routing.'
                 : state.error
                   ? state.error
                   : state.resolution?.message}

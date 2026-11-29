@@ -14,7 +14,6 @@ import {
   MousePointerClick,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -241,7 +240,7 @@ export function AnalyticsDashboard() {
       const msg = err instanceof Error ? err.message : 'Unable to load Web Analytics.';
       setError(
         msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-          ? 'Firestore denied access to organization analytics collections. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
+          ? 'Analytics access is not enabled for this workspace yet. Please contact your workspace administrator.'
           : msg
       );
     } finally {
@@ -272,7 +271,7 @@ export function AnalyticsDashboard() {
         const msg = err instanceof Error ? err.message : 'Unable to load Web Analytics.';
         setError(
           msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-            ? 'Firestore denied access to organization analytics collections. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
+            ? 'Analytics access is not enabled for this workspace yet. Please contact your workspace administrator.'
             : msg
         );
         setLoading(false);
@@ -303,7 +302,7 @@ export function AnalyticsDashboard() {
       typeof window !== 'undefined' ? window.location.origin : 'https://craftline.site';
     const collectTarget = gatewayUrl
       ? `${gatewayUrl.replace(/\/+$/, '')}/v1/analytics/collect`
-      : 'https://YOUR-CLOUDFLARE-GATEWAY.workers.dev/v1/analytics/collect';
+      : 'https://api.yourdomain.com/v1/analytics/collect';
     return `<script\n  src="${scriptOrigin}/craftline.js"\n  data-site-id="${siteToken}"\n  data-endpoint="${collectTarget}"${respectDntFlag ? '\n  data-respect-dnt="true"' : ''}${consentRequiredFlag ? '\n  data-consent-required="true"' : ''}\n  defer>\n</script>`;
   }, [targetSiteForSnippet, gatewayUrl, respectDntFlag, consentRequiredFlag]);
 
@@ -380,12 +379,10 @@ export function AnalyticsDashboard() {
               <h1 className="text-2xl font-bold tracking-tight text-cl-text-primary">
                 Web Analytics
               </h1>
-              <Badge variant="primary">First-Party • Spark Optimized</Badge>
               {demoMode && <Badge variant="warning">DEMO PREVIEW DATA</Badge>}
             </div>
             <p className="text-sm text-cl-text-secondary">
-              Privacy-safe aggregate analytics for Website Studio properties without scanning raw
-              event streams.
+              Traffic analytics, page performance, sessions, and conversion tracking for your websites.
             </p>
           </div>
 
@@ -435,9 +432,9 @@ export function AnalyticsDashboard() {
               <div className="flex items-start sm:items-center gap-2 text-cl-text-primary">
                 <FlaskConical className="h-4 w-4 text-cl-warning shrink-0 mt-0.5 sm:mt-0" />
                 <span>
-                  <strong>Explicit Demo Environment:</strong> Displaying simulated in-memory traffic
-                  metrics for previewing charts and breakdowns. Live Firestore production aggregates
-                  are never altered by Demo Mode.
+                  <strong>Sample Preview Mode:</strong> Displaying simulated traffic
+                  metrics for previewing charts and breakdowns. Live workspace metrics
+                  are unaffected.
                 </span>
               </div>
               <Button
@@ -459,16 +456,12 @@ export function AnalyticsDashboard() {
               <div className="flex items-start gap-2 text-cl-text-secondary">
                 <ShieldCheck className="h-4 w-4 text-cl-primary-deep shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-cl-text-primary">Ingestion Worker Not Configured Yet:</strong>{' '}
-                  Analytics dashboard queries live Spark aggregates in{' '}
-                  <code>organizations/{organizationId}/analyticsDaily</code>. To ingest live beacons
-                  from public websites without Firebase Blaze Cloud Functions, deploy{' '}
-                  <code>workers/platform-gateway</code> on Cloudflare Workers Free tier and save its
-                  URL in{' '}
+                  <strong className="text-cl-text-primary">Tracking Endpoint Not Configured:</strong>{' '}
+                  Set your collection gateway URL in{' '}
                   <Link href={ROUTES.BACKEND.ROOT} className="text-cl-primary-deep underline">
                     Backend Management
-                  </Link>
-                  .
+                  </Link>{' '}
+                  to collect live visitor traffic from your published sites.
                 </span>
               </div>
               <Button
@@ -561,7 +554,7 @@ export function AnalyticsDashboard() {
 
               <Card padding="sm">
                 <div className="text-xs text-cl-text-secondary flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-cl-primary-deep" /> Unique Visitors
+                  <Users className="h-3.5 w-3.5 text-cl-primary-deep" /> Unique Visitors
                 </div>
                 <div className="text-xl font-bold text-cl-text-primary mt-1">
                   {metrics.uniqueVisitors.toLocaleString()}
@@ -626,7 +619,7 @@ export function AnalyticsDashboard() {
                       Traffic Trend
                     </CardTitle>
                     <CardDescription>
-                      Daily aggregated totals from precomputed Spark summary documents.
+                      Daily aggregated totals for the selected date range.
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-1">
@@ -687,9 +680,9 @@ export function AnalyticsDashboard() {
                 emptyLabel="No browser telemetry recorded yet."
               />
               <BreakdownCard
-                title="Countries (Edge CF-IPCountry)"
+                title="Countries"
                 items={metrics.countries}
-                emptyLabel="Country breakdown populates via Edge Gateway CF-IPCountry header."
+                emptyLabel="No country traffic data recorded yet."
               />
             </div>
 
@@ -704,17 +697,17 @@ export function AnalyticsDashboard() {
                 <CardHeader>
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Globe className="h-4 w-4 text-cl-primary-deep" />
-                    Recent Hourly Pulse (Live Buckets)
+                    Recent Hourly Traffic
                   </CardTitle>
                   <CardDescription>
-                    Compact hourly rollups (`analyticsHourly`) capped at latest 24 hours.
+                    Hourly traffic totals over the last 24 hours.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {hourlyBuckets.length === 0 ? (
                     <p className="text-xs text-cl-text-secondary py-4 text-center">
-                      No live hourly beacons received yet. Embed <code>/craftline.js</code> and
-                      configure the Platform Gateway Worker to stream real-time traffic.
+                      No hourly traffic recorded yet. Install the tracking script and configure your
+                      collection endpoint in Backend Management.
                     </p>
                   ) : (
                     <div className="divide-y divide-cl-border max-h-56 overflow-y-auto text-xs">
@@ -739,8 +732,8 @@ export function AnalyticsDashboard() {
       <Dialog
         open={snippetOpen}
         onClose={() => setSnippetOpen(false)}
-        title="Install First-Party Craftline Tracker"
-        description="Lightweight (<6 KB), asynchronous, privacy-conscious script with SPA & Next.js navigation support."
+        title="Install Website Tracking Script"
+        description="Lightweight, asynchronous analytics script with single-page navigation support."
         maxWidth="lg"
       >
         <div className="space-y-4">

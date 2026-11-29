@@ -100,7 +100,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'backend',
     name: 'Backend Management',
-    description: 'Spark-safe backend service registry, endpoint toggles, environment config, and diagnostics.',
+    description: 'Service endpoints, API configuration, environment settings, and system health diagnostics.',
     icon: 'Database',
     status: 'available',
     category: 'Infrastructure',
@@ -114,7 +114,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'api-management',
     name: 'API Management',
-    description: 'Scoped API keys, cryptographic hashing, rate limiting, interactive docs, and sanitized logs.',
+    description: 'Scoped API keys, usage quotas, documentation, and request activity logs.',
     icon: 'Webhook',
     status: 'available',
     category: 'Infrastructure',

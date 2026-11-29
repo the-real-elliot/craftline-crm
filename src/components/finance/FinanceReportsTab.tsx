@@ -219,16 +219,12 @@ export function FinanceReportsTab({
         <ShieldAlert className="h-4 w-4 text-cl-primary-deep shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-0.5">
           <p className="font-semibold text-cl-text-primary">
-            Configurable Tax Calculation & Accounting Statements (Spark-Compatible)
+            Tax Calculation & Financial Statements
           </p>
           <p className="text-cl-text-secondary">
-            Craftline computes CGST/SGST (intra-state) vs IGST (inter-state), output/input tax
-            credits, and double-entry statements from verified ledger transactions.{' '}
-            <strong>
-              Statutory e-Filing (GSTR-1 / GSTR-3B / GSTN portal submission) is not automatically
-              submitted by Craftline.
-            </strong>{' '}
-            Export CSV summaries for your CA or GST portal upload.
+            Computes CGST/SGST (intra-state) and IGST (inter-state), tax credits, and accounting
+            statements directly from your posted transactions. Export CSV summaries for tax filing
+            and external reporting.
           </p>
         </div>
       </div>

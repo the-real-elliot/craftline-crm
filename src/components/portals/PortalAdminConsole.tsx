@@ -428,10 +428,9 @@ export function PortalAdminConsole() {
               <h1 className="text-xl font-semibold tracking-tight text-cl-text-primary">
                 Business Portals
               </h1>
-              <Badge variant="outline">Client & Vendor Isolation</Badge>
             </div>
             <p className="text-sm text-cl-text-secondary mt-0.5">
-              Invite external customers & suppliers into isolated, role-scoped portals connected to CRM & Finance
+              Invite external customers & suppliers into dedicated portals connected to CRM & Finance
             </p>
           </div>
 
@@ -564,7 +563,7 @@ export function PortalAdminConsole() {
             <Card padding="md" className="lg:col-span-5">
               <CardHeader>
                 <CardTitle>Pending & Recent Invitations</CardTitle>
-                <CardDescription>Tokens are stored as SHA-256 hashes</CardDescription>
+                <CardDescription>Partner invitations expire after 7 days</CardDescription>
               </CardHeader>
               <CardContent>
                 {bundle && bundle.invitations.length > 0 ? (
@@ -845,8 +844,8 @@ export function PortalAdminConsole() {
           <Card padding="md">
             <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle>Scoped Shared Documents</CardTitle>
-                <CardDescription>Role & entity access control; Spark limit &lt;= 480 KB or restricted HTTPS links</CardDescription>
+                <CardTitle>Shared Documents</CardTitle>
+                <CardDescription>Files up to 480 KB or restricted HTTPS links with partner access control</CardDescription>
               </div>
               {canManage && (
                 <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setDocOpen(true)}>

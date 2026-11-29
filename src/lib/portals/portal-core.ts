@@ -90,7 +90,7 @@ export function validateSparkDocumentPayload(params: {
     return {
       valid: false,
       error:
-        'Firebase Cloud Storage requires Blaze plan. On Spark Free plan, inline portal/receipt files are capped at 480 KB (compress file or attach a restricted HTTPS link).',
+        'Direct file uploads are limited to 480 KB. Compress the file or attach an HTTPS link instead.',
     };
   }
   if (

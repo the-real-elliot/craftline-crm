@@ -599,7 +599,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => void refreshCrmData(true)}
               disabled={refreshing}
-              title="Refresh CRM data from Firestore"
+              title="Refresh CRM data"
               aria-label="Refresh CRM data"
               className="h-8 w-8 inline-flex items-center justify-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-surface text-cl-text-secondary hover:text-cl-text-primary cursor-pointer disabled:opacity-50"
             >

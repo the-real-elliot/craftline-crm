@@ -17,7 +17,6 @@ import {
   RefreshCw,
   RotateCcw,
   ShoppingBag,
-  Sparkles,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -321,10 +320,9 @@ export function FinanceWorkspace() {
               <h1 className="text-xl font-semibold tracking-tight text-cl-text-primary">
                 Finance & Accounting
               </h1>
-              <Badge variant="outline">Spark Free Edition</Badge>
             </div>
             <p className="text-sm text-cl-text-secondary mt-0.5">
-              Double-entry ledger, GST invoicing, expense approvals, recorded settlements & ERP checkout
+              Accounting ledger, invoicing, expense approvals, payments & order billing
             </p>
           </div>
 
@@ -334,7 +332,7 @@ export function FinanceWorkspace() {
                 variant="secondary"
                 size="sm"
                 loading={initializingCoa}
-                icon={<Sparkles className="h-4 w-4" />}
+                icon={<BookOpen className="h-4 w-4" />}
                 onClick={() => void handleInitChart()}
               >
                 Initialize Chart of Accounts
@@ -781,7 +779,7 @@ export function FinanceWorkspace() {
               <div>
                 <CardTitle>Expenses & Payables</CardTitle>
                 <CardDescription>
-                  Receipt attachments (Spark &lt;= 480 KB), approval workflow & automatic ITC accounting
+                  Receipt attachments (up to 480 KB), approval workflow & automatic tax tracking
                 </CardDescription>
               </div>
               {canWrite && (
@@ -888,8 +886,7 @@ export function FinanceWorkspace() {
               <div>
                 <CardTitle>Payments & Settlements</CardTitle>
                 <CardDescription>
-                  Idempotent customer inflows, vendor payouts & refunds. Manual finance records are
-                  clearly distinguished from webhook-verified gateways.
+                  Customer payments, vendor payouts, and refunds linked to invoices and expenses.
                 </CardDescription>
               </div>
               {canWrite && (

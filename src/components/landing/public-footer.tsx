@@ -84,7 +84,7 @@ export function PublicFooter() {
       <div className="border-t border-cl-border">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-cl-text-secondary">
           <span>Craftline Business Operating Platform</span>
-          <span className="font-mono">Next.js · Firebase Auth · Cloud Firestore</span>
+          <span>Multi-Tenant Workspace &amp; ERP SaaS</span>
         </div>
       </div>
     </footer>

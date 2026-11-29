@@ -25,8 +25,8 @@ const ARCHITECTURE_STEPS: ArchitectureStep[] = [
     id: 'org',
     title: 'One organization, isolated tenants',
     summary:
-      'Model each company as a top-level organization with deterministic tenant boundaries across workspaces and records.',
-    scopePath: 'organizations/{organizationId}',
+      'Model each company as a top-level organization with clear tenant boundaries across workspaces and records.',
+    scopePath: 'Organization Scope',
     detail: 'Organization ownership, billing entity metadata, and cross-workspace member directory',
     icon: Building2,
   },
@@ -36,8 +36,8 @@ const ARCHITECTURE_STEPS: ArchitectureStep[] = [
     title: 'Focused workspaces per unit',
     summary:
       'Separate regional teams or business departments into dedicated workspaces without duplicating user accounts.',
-    scopePath: 'workspaces/{workspaceId}',
-    detail: 'Instant workspace switching inside PlatformShell with independent settings and team rosters',
+    scopePath: 'Workspace Scope',
+    detail: 'Instant workspace switching with independent settings and team rosters',
     icon: Layers,
   },
   {
@@ -45,9 +45,9 @@ const ARCHITECTURE_STEPS: ArchitectureStep[] = [
     id: 'modules',
     title: 'Modular activation per workspace',
     summary:
-      'Enable only the operational modules a workspace uses today and add new platform domains without migrations.',
-    scopePath: 'workspaceModules/{workspaceId}_{moduleId}',
-    detail: 'Route-level module guards and dynamic sidebar navigation driven by active module flags',
+      'Enable only the operational modules a workspace uses today and add new platform tools without migrations.',
+    scopePath: 'Module Permissions',
+    detail: 'Workspace module gating and dynamic sidebar navigation driven by enabled tools',
     icon: Blocks,
   },
   {
@@ -55,8 +55,8 @@ const ARCHITECTURE_STEPS: ArchitectureStep[] = [
     id: 'security',
     title: 'Database-enforced access control',
     summary:
-      'Every membership carries an explicit role verified against Cloud Firestore security rules on read and write.',
-    scopePath: 'workspaceMembers/{workspaceId}_{userId}',
+      'Every membership carries an explicit role verified against workspace security policies on read and write.',
+    scopePath: 'Role Access Control',
     detail: 'Five-role permission hierarchy from Owner and Admin down to read-only Viewer',
     icon: ShieldCheck,
   },
@@ -356,7 +356,7 @@ export function ArchitectureStory() {
                     Active Module Scope
                   </p>
                   <p className="mt-1 text-[11px] text-cl-text-secondary">
-                    CRM enabled · 7 future modules gated
+                    Workspace-scoped enabled modules
                   </p>
                 </button>
 
@@ -371,10 +371,10 @@ export function ArchitectureStory() {
                 >
                   <p className="text-xs font-semibold text-cl-text-primary flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-cl-primary-deep" aria-hidden="true" />
-                    Firestore RBAC Rules
+                    Access Control Rules
                   </p>
                   <p className="mt-1 text-[11px] text-cl-text-secondary">
-                    Role-checked document queries
+                    Role-verified workspace permissions
                   </p>
                 </button>
               </div>

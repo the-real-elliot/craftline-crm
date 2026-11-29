@@ -82,7 +82,7 @@ export function InvitePortalUserDialog({
         actorId,
       });
       setGeneratedUrl(res.inviteUrl);
-      addToast('success', 'Portal invitation generated (token hashed with SHA-256).');
+      addToast('success', 'Portal invitation link generated.');
       await onCreated();
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Unable to create portal invitation.');
@@ -95,19 +95,18 @@ export function InvitePortalUserDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Invite External Client or Vendor"
-      description="Token is shown once and stored as a SHA-256 digest in Firestore. Spark mode generates manual invite links."
+      title="Invite Client or Vendor"
+      description="Create an invitation link for a customer or vendor to access the portal."
       maxWidth="md"
     >
       {generatedUrl ? (
         <div className="space-y-4">
           <div className="rounded-[var(--cl-radius-md)] border border-cl-success/40 bg-cl-success-10/40 p-3 text-xs space-y-2">
             <p className="font-semibold text-cl-text-primary">
-              One-Time External Invite Link Ready (manual_link mode)
+              Invitation Link Ready
             </p>
             <p className="text-cl-text-secondary">
-              Craftline Spark mode does not send outbound email automatically. Share this URL directly
-              with <strong>{email}</strong>:
+              Share this direct sign-in link with <strong>{email}</strong>:
             </p>
             <div className="font-mono text-[11px] bg-cl-surface p-2 rounded border border-cl-border break-all">
               {generatedUrl}
@@ -607,8 +606,8 @@ export function UploadPortalDocDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Upload Scoped Portal Document"
-      description="Spark Free plan stores validated files <= 480 KB or restricted HTTPS links with role/entity ACL."
+      title="Upload Shared Document"
+      description="Upload files up to 480 KB or attach an HTTPS link with partner access permissions."
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="space-y-3">
