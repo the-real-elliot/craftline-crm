@@ -214,7 +214,15 @@ export interface BackendDiagnosticEntry {
 
 export interface SparkAuditItem {
   id: string;
-  area: 'Web Analytics' | 'API Management' | 'Backend Management' | 'Core Platform' | 'WebStudio & Domains';
+  area:
+    | 'Web Analytics'
+    | 'API Management'
+    | 'Backend Management'
+    | 'Core Platform'
+    | 'WebStudio & Domains'
+    | 'Finance & Accounting'
+    | 'Finance & Portals Storage'
+    | 'Business Portals';
   capability: string;
   serviceUsed: string;
   availableOnSpark: boolean | 'partial';

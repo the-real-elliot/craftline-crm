@@ -33,6 +33,15 @@ Craftline enforces database-level multi-tenant isolation, RBAC permissions, modu
    - `apiKeys` enforces 64-character `keyHashSha256`, capped masked `keyPrefix` (`<= 30` chars), immutable key hash/scopes on update, no deletion (`allow delete: if false;`), and `owner`/`admin`/`manager` RBAC + `api-management` module gating.
    - `apiLogs` and `apiRateLimits` deny all client writes (`apiRateLimits` denies all client reads & writes).
    - `backendConfigs` blocks secret patterns (`ghp_`, `AIza`, `PRIVATE KEY`) and protects call counters on `backendEndpoints`; `backendDiagnostics` is strictly append-only.
+12. **Finance & Accounting Ledger Isolation (`financeSettings`, `chartOfAccounts`, `journalEntries`, `financeInvoices`, `financeCreditNotes`, `financeExpenses`, `financePayments`, `financeAuditLogs`, `erpCatalogItems`, `erpOrders`)**:
+   - All collections enforce workspace membership (`isWorkspaceMember`) and `erp` module activation (`workspaceModules/{workspaceId}_erp`).
+   - External Portal users (`portalUsers`) are strictly denied access to ledger/expense/payment/audit collections; `client` portal users can read only their own `portalVisible == true` non-draft `financeInvoices` and their own `erpOrders`.
+   - Posted `journalEntries` (`status == 'posted'`) cannot be edited or deleted directly (`allow delete: if false;`), permitting only setting `reversedByEntryId` once alongside an atomic compensating reversal entry; `financeAuditLogs` is strictly append-only.
+   - `financePayments` rejects updates/deletes after recording to preserve immutable settlement traceability.
+13. **Business Portals Role & Tenant Isolation (`portalSettings`, `portalUsers`, `portalInvitations`, `portalQuotations`, `portalPurchaseOrders`, `portalConversations`, `portalMessages`, `portalDocuments`, `portalActivity`)**:
+   - External roles (`client`, `vendor`) in `portalUsers/{workspaceId}_{uid}` are completely separate from internal `workspaceMembers` and cannot grant access to internal ERP/CRM/WebStudio collections.
+   - Active `client` users can read/respond only to their own non-draft `portalQuotations` (`customerId == linkedEntityId`), while `vendor` users can read/update delivery status only on their own `portalPurchaseOrders` (`vendorId == linkedEntityId`) without modifying PO financial line items or totals.
+   - `portalConversations`, `portalMessages`, and `portalDocuments` scope access strictly to `portalUserId == request.auth.uid` or matching role/entity assignment (`assignedUserId` / `assignedEntityId`) with expiration enforcement and Spark `480 KB` bounds.
 
 ## Validating & Deploying Rules
 

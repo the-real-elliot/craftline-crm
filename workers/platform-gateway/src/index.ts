@@ -1,6 +1,10 @@
 import {
   buildGatewayCorsHeaders,
   handleAnalyticsCollect,
+  handleFinanceErpCheckout,
+  handleFinanceInvoiceVerifyPost,
+  handleFinancePaymentPost,
+  handlePortalAcceptInvitation,
   handleScopedApiRequest,
   jsonGatewayResponse,
   type PlatformGatewayEnv,
@@ -36,6 +40,22 @@ const worker = {
 
     if (request.method === 'POST' && isCollect) {
       return handleAnalyticsCollect(request, env, corsHeaders);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/finance/invoice-verify-post') {
+      return handleFinanceInvoiceVerifyPost(request, env, corsHeaders);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/finance/payment-post') {
+      return handleFinancePaymentPost(request, env, corsHeaders);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/finance/erp-checkout') {
+      return handleFinanceErpCheckout(request, env, corsHeaders);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/portals/accept-invitation') {
+      return handlePortalAcceptInvitation(request, env, corsHeaders);
     }
 
     if (url.pathname.startsWith('/v1/')) {

@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { BarChart3, Database, Sparkles, Webhook } from 'lucide-react';
+import { BarChart3, Database, Globe, ReceiptText, Sparkles, Webhook } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/feedback/empty-state';
@@ -16,7 +16,7 @@ import { activateWorkspaceModule } from '@/lib/services/module-service';
 import { logActivity } from '@/lib/services/activity-service';
 import { ROUTES } from '@/lib/constants/routes';
 
-export type ManagedModuleId = 'web-analytics' | 'api-management' | 'backend';
+export type ManagedModuleId = 'web-analytics' | 'api-management' | 'backend' | 'erp' | 'portals';
 
 const MODULE_ICONS: Record<
   ManagedModuleId,
@@ -25,6 +25,8 @@ const MODULE_ICONS: Record<
   'web-analytics': BarChart3,
   'api-management': Webhook,
   backend: Database,
+  erp: ReceiptText,
+  portals: Globe,
 };
 
 export function ModuleAccessGuard({

@@ -58,6 +58,35 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 | `backendConfigs` | `{workspaceId}` | Public env config (`environmentLabel`, `gatewayBaseUrl`, `analyticsRetentionDays`, `defaultConsentRequired`, `publicVars`, `integrationSettings`). Private secrets blocked cleanly. |
 | `backendDiagnostics` | `{diagId}` | Append-only live health check probes (`serviceName`, `status`, `latencyMs`, `summary`, `checkedBy`, `checkedAt`). |
 
+## Finance & Accounting Collections (Spark Plan)
+
+| Collection | Document ID | Key Fields & Relationships |
+| :--- | :--- | :--- |
+| `financeSettings` | `{workspaceId}` | Workspace tax & currency config (`currency`, `countryCode`, `stateCode`, `gstin`, `defaultTaxMode`, `defaultGstRate`, `invoicePrefix`, `fiscalYearStartMonth`, `brandTagline`, `paymentInstructions`). |
+| `chartOfAccounts` | `{workspaceId}_{code}` | Account master (`code`, `name`, `accountType`, `category`, `openingBalance`, `isSystem`, `isActive`). |
+| `journalEntries` | `{entryId}` | Double-entry journals (`entryNumber`, `entryDate`, `status`: `draft`/`posted`/`reversed`, `sourceType`, `sourceId`, `idempotencyKey`, `reversalOfEntryId`, `reversedByEntryId`, `lines[]`, `totalDebit`, `totalCredit`). Immutable once posted. |
+| `financeInvoices` | `{invoiceId}` | GST/tax invoices (`invoiceNumber`, `customerId`, `customerName`, `customerEmail`, `customerGstin`, `customerStateCode`, `workspaceStateCode`, `status`, `taxMode`, `lineItems[]`, `cgstTotal`, `sgstTotal`, `igstTotal`, `totalAmount`, `paidAmount`, `balanceDue`, `portalVisible`, `journalEntryId`). |
+| `financeCreditNotes` | `{creditNoteId}` | Invoice reversals/adjustments (`creditNoteNumber`, `invoiceId`, `subtotal`, `taxTotal`, `totalAmount`, `journalEntryId`). |
+| `financeExpenses` | `{expenseId}` | Expenses (`expenseNumber`, `category`, `vendorId`, `vendorName`, `amount`, `gstRate`, `taxAmount`, `totalAmount`, `receiptDataOrUrl` `<= 480 KB`, `status`: `pending_approval`/`approved`/`rejected`/`paid`, `journalEntryId`). |
+| `financePayments` | `{payId}` | Idempotent settlement records (`paymentNumber`, `direction`, `entityType`, `entityId`, `invoiceId`, `expenseId`, `amount`, `paymentMethod`, `referenceNumber`, `verificationSource`: `manual_finance_record`/`external_gateway_verified`, `idempotencyKey`, `journalEntryId`). |
+| `financeAuditLogs` | `{logId}` | Append-only financial mutation audit log (`action`, `entityType`, `entityId`, `summary`, `actorId`, `timestamp`). |
+| `erpCatalogItems` | `{itemId}` | Shared ERP products & services (`sku`, `name`, `kind`: `product`/`service`, `hsnSacCode`, `unitPrice`, `gstRate`, `stockQuantity`, `isActive`). |
+| `erpOrders` | `{orderId}` | Atomic ERP/CRM/Website order checkouts (`orderNumber`, `source`, `customerId`, `items[]`, `totalAmount`, `invoiceId`, `idempotencyKey`). |
+
+## Business Portals Collections (Isolated External Client & Vendor Access)
+
+| Collection | Document ID | Key Fields & Relationships |
+| :--- | :--- | :--- |
+| `portalSettings` | `{workspaceId}` | Portal branding (`portalName`, `welcomeMessage`, `brandPrimaryColor`, `logoDataOrUrl`, `portalSlug`, `features`, `announcements[]`). |
+| `portalUsers` | `{workspaceId}_{uid}` | External portal identities strictly separated from `workspaceMembers` (`userId`, `role`: `client`/`vendor`, `email`, `displayName`, `companyName`, `linkedEntityId`, `status`: `active`/`suspended`). |
+| `portalInvitations` | `{inviteId}` | One-time invite tokens (`email`, `role`, `linkedEntityId`, `tokenHash` SHA-256, `inviteTokenPreview`, `status`, `emailDeliveryStatus`, `expiresAt`). |
+| `portalQuotations` | `{quoteId}` | Client quotes (`quoteNumber`, `customerId`, `customerEmail`, `status`: `draft`/`sent`/`accepted`/`rejected`/`converted`, `lineItems[]`, `totalAmount`, `convertedInvoiceId`). |
+| `portalPurchaseOrders` | `{poId}` | Vendor purchase orders (`poNumber`, `vendorId`, `vendorEmail`, `status`, `deliveryTrackingNote`, `vendorInvoiceRef`, `totalAmount`). |
+| `portalConversations` | `{threadId}` | Scoped partner threads (`portalUserId`, `participantEntityId`, `participantRole`, `subject`, `status`, `unreadByStaff`, `unreadByExternal`). |
+| `portalMessages` | `{msgId}` | Messages within `portalConversations` (`threadId`, `senderId`, `senderRole`, `body`, `createdAt`). |
+| `portalDocuments` | `{docId}` | Role & entity scoped shared files (`title`, `category`, `targetRole`, `assignedUserId`, `assignedEntityId`, `fileDataOrUrl` `<= 480 KB`, `expiresAt`, `downloadCount`, `history[]`). |
+| `portalActivity` | `{activityId}` | Append-only portal security & partner activity log. |
+
 ## Composite Indexes (`firestore.indexes.json`)
 
 1. `notifications`: `(userId ASC, workspaceId ASC, createdAt DESC)` and `(userId ASC, type ASC, createdAt DESC)`
@@ -82,3 +111,11 @@ Craftline operates on **Firebase Spark Plan** multi-tenant Cloud Firestore colle
 20. `apiKeys`: `(workspaceId ASC, createdAt DESC)`
 21. `apiLogs`: `(workspaceId ASC, timestamp DESC)`
 22. `backendDiagnostics`: `(workspaceId ASC, checkedAt DESC)`
+23. `financeInvoices`: `(workspaceId ASC, customerId ASC, portalVisible ASC, status ASC)`
+24. `journalEntries`: `(workspaceId ASC, entryDate DESC)`
+25. `erpOrders`: `(workspaceId ASC, customerId ASC, createdAt DESC)`
+26. `portalQuotations`: `(workspaceId ASC, customerId ASC, status ASC)`
+27. `portalDocuments`: `(workspaceId ASC, assignedUserId ASC, targetRole ASC, assignedEntityId ASC)`
+28. `portalPurchaseOrders`: `(workspaceId ASC, vendorId ASC, createdAt DESC)`
+29. `portalConversations`: `(workspaceId ASC, portalUserId ASC, lastMessageAt DESC)`
+30. `portalMessages`: `(workspaceId ASC, threadId ASC, createdAt ASC)`

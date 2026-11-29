@@ -1735,6 +1735,1567 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ===============================================================
+    // 16. Finance & Accounting + ERP Integration Collections (erp gated)
+    // ===============================================================
+    // Assumed Data Models (Sections 16 & 17):
+    //   - financeSettings/{workspaceId}: Workspace currency, GSTIN, tax mode, invoice prefix.
+    //   - chartOfAccounts/{workspaceId}_{code}: Double-entry Chart of Accounts records.
+    //   - journalEntries/{entryId}: Double-entry balanced ledger journals (immutable once posted except reversal link).
+    //   - financeInvoices/{invoiceId}: Tax invoices (client-portal readable only when portalVisible && status != 'draft').
+    //   - financeCreditNotes/{cnId}: Immutable credit notes linked to invoices & ledger entries.
+    //   - financeExpenses/{expenseId}: Expenses created pending_approval, approved/paid by manager+ or paid via tx.
+    //   - financePayments/{payId}: Immutable payment/refund settlement records (referenceNumber <= 120 chars).
+    //   - financeAuditLogs/{logId}: Append-only finance audit trail (readable by owner/admin/manager).
+    //   - erpCatalogItems/{itemId}: Inventory products & services (stockQuantity >= 0).
+    //   - erpOrders/{orderId}: ERP sales orders (client-portal readable when matching customerId/email).
+    //   - portalSettings/{workspaceId}: External portal branding, feature toggles, announcements.
+    //   - portalUsers/{workspaceId}_{uid}: External client/vendor identities (strictly isolated from workspaceMembers).
+    //   - portalInvitations/{inviteId}: SHA-256 hashed external partner invitations.
+    //   - portalQuotations/{quoteId}: Client quotations (client can accept/reject sent quotes only).
+    //   - portalPurchaseOrders/{poId}: Vendor POs (vendor can update status/tracking/invoiceRef only).
+    //   - portalConversations/{threadId}: Scoped support/inquiry threads between staff and portalUserId.
+    //   - portalMessages/{msgId}: Immutable thread messages validated against parent portalConversations/{threadId}.
+    //   - portalDocuments/{docId}: Spark-safe (<= 480 KB) role/user/entity-scoped portal files.
+    //   - portalActivity/{actId}: Append-only portal audit log.
+
+    function isPositiveNumber(val) {
+      return val is number && val > 0;
+    }
+
+    function isValidDataOrHttpUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.lower().matches('^https?://.+') || val.lower().matches('^data:.+'));
+    }
+
+    function isValidFinanceSettings(data, workspaceId) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'currency', 'countryCode', 'stateCode',
+          'gstin', 'defaultTaxMode', 'defaultGstRate', 'invoicePrefix',
+          'fiscalYearStartMonth', 'brandTagline', 'paymentInstructions',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'currency', 'countryCode', 'stateCode',
+          'gstin', 'defaultTaxMode', 'defaultGstRate', 'invoicePrefix',
+          'fiscalYearStartMonth', 'brandTagline', 'paymentInstructions',
+          'updatedBy', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.workspaceId == workspaceId
+        && isNonEmptyString(data.currency, 1, 10)
+        && isNonEmptyString(data.countryCode, 1, 8)
+        && isNonEmptyString(data.stateCode, 1, 10)
+        && isBoundedString(data.gstin, 20)
+        && data.defaultTaxMode in ['exclusive', 'inclusive']
+        && data.defaultGstRate is number && data.defaultGstRate >= 0 && data.defaultGstRate <= 50
+        && isNonEmptyString(data.invoicePrefix, 1, 20)
+        && data.fiscalYearStartMonth is int && data.fiscalYearStartMonth >= 1 && data.fiscalYearStartMonth <= 12
+        && isBoundedString(data.brandTagline, 200)
+        && isBoundedString(data.paymentInstructions, 500)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChartOfAccount(data, accId) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'code', 'name', 'accountType',
+          'category', 'openingBalance', 'isSystem', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'code', 'name', 'accountType',
+          'category', 'openingBalance', 'isSystem', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.code, 1, 20)
+        && accId == data.workspaceId + '_' + data.code
+        && isNonEmptyString(data.name, 2, 120)
+        && data.accountType in ['asset', 'liability', 'equity', 'revenue', 'expense']
+        && isNonEmptyString(data.category, 1, 80)
+        && data.openingBalance is number
+        && data.openingBalance >= -1000000000
+        && data.openingBalance <= 1000000000
+        && data.isSystem is bool
+        && data.isActive is bool
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalLine(line) {
+      return line is map
+        && line.keys().hasAll(['accountId', 'accountCode', 'accountName', 'accountType', 'debit', 'credit', 'memo'])
+        && line.keys().hasOnly(['accountId', 'accountCode', 'accountName', 'accountType', 'debit', 'credit', 'memo'])
+        && isNonEmptyString(line.accountId, 1, 160)
+        && isNonEmptyString(line.accountCode, 1, 20)
+        && isNonEmptyString(line.accountName, 1, 140)
+        && line.accountType in ['asset', 'liability', 'equity', 'revenue', 'expense']
+        && isNonNegativeNumber(line.debit)
+        && isNonNegativeNumber(line.credit)
+        && isBoundedString(line.memo, 250);
+    }
+
+    function isValidJournalLinesList(lines) {
+      return lines is list
+        && lines.size() >= 1
+        && lines.size() <= 30
+        && isValidJournalLine(lines[0])
+        && (lines.size() <= 1 || isValidJournalLine(lines[1]))
+        && (lines.size() <= 2 || isValidJournalLine(lines[lines.size() - 1]))
+        && (lines.size() <= 3 || isValidJournalLine(lines[lines.size() / 2]));
+    }
+
+    function isValidJournalEntry(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'entryNumber', 'entryDate', 'description',
+          'status', 'sourceType', 'sourceId', 'idempotencyKey', 'reversalOfEntryId',
+          'reversedByEntryId', 'lines', 'totalDebit', 'totalCredit',
+          'createdBy', 'postedBy', 'postedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'entryNumber', 'entryDate', 'description',
+          'status', 'sourceType', 'sourceId', 'idempotencyKey', 'reversalOfEntryId',
+          'reversedByEntryId', 'lines', 'totalDebit', 'totalCredit',
+          'createdBy', 'postedBy', 'postedAt', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.entryNumber, 1, 80)
+        && isNonEmptyString(data.entryDate, 1, 20)
+        && isNonEmptyString(data.description, 1, 300)
+        && data.status in ['draft', 'posted', 'reversed']
+        && data.sourceType in ['manual', 'invoice', 'payment', 'expense', 'credit_note', 'erp_order', 'reversal']
+        && isNonEmptyString(data.sourceId, 1, 160)
+        && isNonEmptyString(data.idempotencyKey, 1, 160)
+        && isNullableBoundedString(data.reversalOfEntryId, 128)
+        && isNullableBoundedString(data.reversedByEntryId, 128)
+        && isValidJournalLinesList(data.lines)
+        && isNonNegativeNumber(data.totalDebit)
+        && isNonNegativeNumber(data.totalCredit)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNullableBoundedString(data.postedBy, 128)
+        && (data.postedAt == null || data.postedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoiceLineItem(item) {
+      return item is map
+        && item.keys().hasAll([
+          'id', 'description', 'hsnSacCode', 'quantity', 'unitPrice',
+          'discountPercent', 'gstRate', 'taxableAmount', 'cgst', 'sgst', 'igst', 'lineTotal'
+        ])
+        && item.keys().hasOnly([
+          'id', 'catalogItemId', 'description', 'hsnSacCode', 'quantity', 'unitPrice',
+          'discountPercent', 'gstRate', 'taxableAmount', 'cgst', 'sgst', 'igst', 'lineTotal'
+        ])
+        && isNonEmptyString(item.id, 1, 64)
+        && isOptionalNullableBoundedString(item, 'catalogItemId', 128)
+        && isBoundedString(item.description, 250)
+        && isBoundedString(item.hsnSacCode, 20)
+        && isNonNegativeNumber(item.quantity)
+        && isNonNegativeNumber(item.unitPrice)
+        && item.discountPercent is number && item.discountPercent >= 0 && item.discountPercent <= 100
+        && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50
+        && isNonNegativeNumber(item.taxableAmount)
+        && isNonNegativeNumber(item.cgst)
+        && isNonNegativeNumber(item.sgst)
+        && isNonNegativeNumber(item.igst)
+        && isNonNegativeNumber(item.lineTotal);
+    }
+
+    function isValidInvoiceLineItemsList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 100
+        && isValidInvoiceLineItem(items[0])
+        && (items.size() <= 1 || isValidInvoiceLineItem(items[items.size() - 1]))
+        && (items.size() <= 2 || isValidInvoiceLineItem(items[items.size() / 2]));
+    }
+
+    function isValidFinanceInvoice(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'invoiceNumber', 'customerId', 'customerName',
+          'customerEmail', 'customerGstin', 'customerStateCode', 'workspaceStateCode',
+          'status', 'issueDate', 'dueDate', 'paymentTerms', 'taxMode', 'currency',
+          'lineItems', 'subtotal', 'discountTotal', 'taxableTotal', 'cgstTotal',
+          'sgstTotal', 'igstTotal', 'taxTotal', 'totalAmount', 'paidAmount', 'balanceDue',
+          'recurringEnabled', 'recurringFrequency', 'nextRecurringDate', 'deliveryStatus',
+          'portalVisible', 'notes', 'sourceOrderId', 'journalEntryId',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'invoiceNumber', 'customerId', 'customerName',
+          'customerEmail', 'customerGstin', 'customerStateCode', 'workspaceStateCode',
+          'status', 'issueDate', 'dueDate', 'paymentTerms', 'taxMode', 'currency',
+          'lineItems', 'subtotal', 'discountTotal', 'taxableTotal', 'cgstTotal',
+          'sgstTotal', 'igstTotal', 'taxTotal', 'totalAmount', 'paidAmount', 'balanceDue',
+          'recurringEnabled', 'recurringFrequency', 'nextRecurringDate', 'deliveryStatus',
+          'portalVisible', 'notes', 'sourceOrderId', 'journalEntryId',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.invoiceNumber, 1, 60)
+        && isNonEmptyString(data.customerId, 1, 128)
+        && isNonEmptyString(data.customerName, 1, 160)
+        && isBoundedString(data.customerEmail, 320)
+        && isBoundedString(data.customerGstin, 20)
+        && isBoundedString(data.customerStateCode, 10)
+        && isBoundedString(data.workspaceStateCode, 10)
+        && data.status in ['draft', 'sent', 'viewed', 'partially_paid', 'paid', 'overdue', 'cancelled']
+        && isNonEmptyString(data.issueDate, 1, 20)
+        && isNonEmptyString(data.dueDate, 1, 20)
+        && isBoundedString(data.paymentTerms, 80)
+        && data.taxMode in ['exclusive', 'inclusive']
+        && isNonEmptyString(data.currency, 1, 10)
+        && isValidInvoiceLineItemsList(data.lineItems)
+        && isNonNegativeNumber(data.subtotal)
+        && isNonNegativeNumber(data.discountTotal)
+        && isNonNegativeNumber(data.taxableTotal)
+        && isNonNegativeNumber(data.cgstTotal)
+        && isNonNegativeNumber(data.sgstTotal)
+        && isNonNegativeNumber(data.igstTotal)
+        && isNonNegativeNumber(data.taxTotal)
+        && isPositiveNumber(data.totalAmount)
+        && isNonNegativeNumber(data.paidAmount)
+        && data.paidAmount <= data.totalAmount
+        && isNonNegativeNumber(data.balanceDue)
+        && data.balanceDue <= data.totalAmount
+        && data.recurringEnabled is bool
+        && data.recurringFrequency in ['none', 'weekly', 'monthly', 'quarterly']
+        && isBoundedString(data.nextRecurringDate, 20)
+        && data.deliveryStatus in ['not_sent', 'manual_link_shared', 'worker_sent']
+        && data.portalVisible is bool
+        && isBoundedString(data.notes, 1000)
+        && isNullableBoundedString(data.sourceOrderId, 128)
+        && isNullableBoundedString(data.journalEntryId, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceCreditNote(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'creditNoteNumber', 'invoiceId',
+          'invoiceNumber', 'customerId', 'customerName', 'reason', 'issueDate',
+          'subtotal', 'taxTotal', 'totalAmount', 'status', 'journalEntryId',
+          'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'creditNoteNumber', 'invoiceId',
+          'invoiceNumber', 'customerId', 'customerName', 'reason', 'issueDate',
+          'subtotal', 'taxTotal', 'totalAmount', 'status', 'journalEntryId',
+          'createdBy', 'createdAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.creditNoteNumber, 1, 60)
+        && isNonEmptyString(data.invoiceId, 1, 128)
+        && isNonEmptyString(data.invoiceNumber, 1, 60)
+        && isNonEmptyString(data.customerId, 1, 128)
+        && isNonEmptyString(data.customerName, 1, 160)
+        && isBoundedString(data.reason, 500)
+        && isNonEmptyString(data.issueDate, 1, 20)
+        && isNonNegativeNumber(data.subtotal)
+        && isNonNegativeNumber(data.taxTotal)
+        && isPositiveNumber(data.totalAmount)
+        && data.status in ['draft', 'issued', 'applied']
+        && isNullableBoundedString(data.journalEntryId, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinanceExpense(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'expenseNumber', 'category', 'description',
+          'vendorId', 'vendorName', 'amount', 'gstRate', 'taxAmount', 'totalAmount',
+          'expenseDate', 'paymentMethod', 'hsnSacCode', 'receiptName', 'receiptDataOrUrl',
+          'notes', 'status', 'approvedBy', 'approvedAt', 'journalEntryId',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'expenseNumber', 'category', 'description',
+          'vendorId', 'vendorName', 'amount', 'gstRate', 'taxAmount', 'totalAmount',
+          'expenseDate', 'paymentMethod', 'hsnSacCode', 'receiptName', 'receiptDataOrUrl',
+          'notes', 'status', 'approvedBy', 'approvedAt', 'journalEntryId',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.expenseNumber, 1, 60)
+        && data.category in [
+          'rent', 'salaries', 'marketing', 'software', 'travel',
+          'equipment', 'utilities', 'office_supplies', 'other'
+        ]
+        && isNonEmptyString(data.description, 1, 300)
+        && isNonEmptyString(data.vendorId, 1, 128)
+        && isNonEmptyString(data.vendorName, 1, 160)
+        && isPositiveNumber(data.amount)
+        && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 50
+        && isNonNegativeNumber(data.taxAmount)
+        && isPositiveNumber(data.totalAmount)
+        && isNonEmptyString(data.expenseDate, 1, 20)
+        && data.paymentMethod in ['cash', 'bank_transfer', 'upi', 'card', 'other']
+        && isBoundedString(data.hsnSacCode, 20)
+        && isBoundedString(data.receiptName, 160)
+        && isValidDataOrHttpUrl(data.receiptDataOrUrl, 490000)
+        && isBoundedString(data.notes, 500)
+        && data.status in ['pending_approval', 'approved', 'rejected', 'paid']
+        && isNullableBoundedString(data.approvedBy, 128)
+        && (data.approvedAt == null || data.approvedAt is timestamp)
+        && isNullableBoundedString(data.journalEntryId, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinancePayment(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'paymentNumber', 'direction', 'entityType',
+          'entityId', 'entityName', 'invoiceId', 'expenseId', 'poId', 'amount',
+          'paymentDate', 'paymentMethod', 'referenceNumber', 'status',
+          'verificationSource', 'idempotencyKey', 'notes', 'journalEntryId',
+          'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'paymentNumber', 'direction', 'entityType',
+          'entityId', 'entityName', 'invoiceId', 'expenseId', 'poId', 'amount',
+          'paymentDate', 'paymentMethod', 'referenceNumber', 'status',
+          'verificationSource', 'idempotencyKey', 'notes', 'journalEntryId',
+          'createdBy', 'createdAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.paymentNumber, 1, 60)
+        && data.direction in ['inbound', 'outbound', 'refund']
+        && data.entityType in ['customer', 'vendor']
+        && isNonEmptyString(data.entityId, 1, 128)
+        && isBoundedString(data.entityName, 160)
+        && isNullableBoundedString(data.invoiceId, 128)
+        && isNullableBoundedString(data.expenseId, 128)
+        && isNullableBoundedString(data.poId, 128)
+        && isPositiveNumber(data.amount)
+        && isNonEmptyString(data.paymentDate, 1, 20)
+        && data.paymentMethod in ['cash', 'bank_transfer', 'upi', 'card', 'other']
+        && isBoundedString(data.referenceNumber, 120)
+        && data.status in ['recorded', 'verified', 'refunded']
+        && data.verificationSource in ['manual_finance_record', 'external_gateway_verified']
+        && isNonEmptyString(data.idempotencyKey, 1, 128)
+        && isBoundedString(data.notes, 500)
+        && isNullableBoundedString(data.journalEntryId, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinanceAuditLog(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'action', 'entityType',
+          'entityId', 'summary', 'actorId', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'action', 'entityType',
+          'entityId', 'summary', 'actorId', 'timestamp'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.action, 1, 80)
+        && isNonEmptyString(data.entityType, 1, 60)
+        && isNonEmptyString(data.entityId, 1, 128)
+        && isNonEmptyString(data.summary, 1, 400)
+        && isNonEmptyString(data.actorId, 1, 128)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidErpCatalogItem(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'sku', 'name', 'kind', 'hsnSacCode',
+          'unitPrice', 'gstRate', 'stockQuantity', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'sku', 'name', 'kind', 'hsnSacCode',
+          'unitPrice', 'gstRate', 'stockQuantity', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.sku, 1, 40)
+        && isNonEmptyString(data.name, 1, 160)
+        && data.kind in ['product', 'service']
+        && isBoundedString(data.hsnSacCode, 20)
+        && isNonNegativeNumber(data.unitPrice)
+        && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 50
+        && data.stockQuantity is int && data.stockQuantity >= 0 && data.stockQuantity <= 100000000
+        && data.isActive is bool
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidErpOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['catalogItemId', 'sku', 'name', 'quantity', 'unitPrice', 'gstRate'])
+        && item.keys().hasOnly(['catalogItemId', 'sku', 'name', 'quantity', 'unitPrice', 'gstRate'])
+        && isNonEmptyString(item.catalogItemId, 1, 128)
+        && isNonEmptyString(item.sku, 1, 40)
+        && isNonEmptyString(item.name, 1, 160)
+        && isPositiveNumber(item.quantity)
+        && isNonNegativeNumber(item.unitPrice)
+        && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
+    }
+
+    function isValidErpOrderItemsList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 100
+        && isValidErpOrderItem(items[0])
+        && (items.size() <= 1 || isValidErpOrderItem(items[items.size() - 1]))
+        && (items.size() <= 2 || isValidErpOrderItem(items[items.size() / 2]));
+    }
+
+    function isValidErpOrder(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'orderNumber', 'source', 'sourceRefId',
+          'customerId', 'customerName', 'customerEmail', 'items', 'subtotal',
+          'taxTotal', 'totalAmount', 'status', 'paymentStatus', 'invoiceId',
+          'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'orderNumber', 'source', 'sourceRefId',
+          'customerId', 'customerName', 'customerEmail', 'items', 'subtotal',
+          'taxTotal', 'totalAmount', 'status', 'paymentStatus', 'invoiceId',
+          'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.orderNumber, 1, 60)
+        && data.source in ['crm_deal', 'webstudio_checkout', 'manual_erp']
+        && isNullableBoundedString(data.sourceRefId, 128)
+        && isNonEmptyString(data.customerId, 1, 128)
+        && isBoundedString(data.customerName, 160)
+        && isBoundedString(data.customerEmail, 320)
+        && isValidErpOrderItemsList(data.items)
+        && isNonNegativeNumber(data.subtotal)
+        && isNonNegativeNumber(data.taxTotal)
+        && isPositiveNumber(data.totalAmount)
+        && data.status in ['pending', 'confirmed', 'fulfilled', 'cancelled']
+        && data.paymentStatus in ['unpaid', 'partially_paid', 'paid']
+        && isNullableBoundedString(data.invoiceId, 128)
+        && isNonEmptyString(data.idempotencyKey, 1, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /financeSettings/{workspaceId} {
+      allow get: if isWorkspaceMember(workspaceId)
+        && isWorkspaceModuleActive(workspaceId, 'erp')
+        && (resource == null || resource.data.workspaceId == workspaceId);
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'erp')
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidFinanceSettings(request.resource.data, workspaceId);
+      allow update: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'erp')
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidFinanceSettings(request.resource.data, workspaceId);
+      allow delete: if false;
+    }
+
+    match /chartOfAccounts/{accId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+          || (isWorkspaceMember(resource.data.workspaceId)
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidChartOfAccount(request.resource.data, accId);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidChartOfAccount(request.resource.data, accId);
+      allow delete: if false;
+    }
+
+    match /journalEntries/{entryId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+          || (isWorkspaceMember(resource.data.workspaceId)
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status in ['draft', 'posted']
+        && request.resource.data.reversedByEntryId == null
+        && (
+          request.resource.data.status == 'draft'
+          || (
+            request.resource.data.postedBy == request.auth.uid
+            && request.resource.data.postedAt is timestamp
+            && request.resource.data.totalDebit == request.resource.data.totalCredit
+            && request.resource.data.totalDebit > 0
+          )
+        )
+        && isValidJournalEntry(request.resource.data);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+        && isValidJournalEntry(request.resource.data)
+        && (
+          // (a) Posting a draft journal entry
+          (
+            resource.data.status == 'draft'
+            && request.resource.data.status == 'posted'
+            && request.resource.data.totalDebit == request.resource.data.totalCredit
+            && request.resource.data.totalDebit > 0
+            && request.resource.data.postedBy == request.auth.uid
+            && request.resource.data.postedAt is timestamp
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'totalDebit', 'totalCredit', 'postedBy', 'postedAt', 'updatedAt'
+            ])
+          )
+          ||
+          // (b) Marking an un-reversed posted journal entry as reversed
+          (
+            resource.data.status == 'posted'
+            && resource.data.reversedByEntryId == null
+            && request.resource.data.status == 'reversed'
+            && request.resource.data.reversedByEntryId is string
+            && request.resource.data.reversedByEntryId.size() >= 1
+            && request.resource.data.reversedByEntryId.size() <= 128
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'reversedByEntryId', 'updatedAt'
+            ])
+            && request.resource.data.lines == resource.data.lines
+            && request.resource.data.totalDebit == resource.data.totalDebit
+            && request.resource.data.totalCredit == resource.data.totalCredit
+            && request.resource.data.entryDate == resource.data.entryDate
+            && request.resource.data.workspaceId == resource.data.workspaceId
+            && request.resource.data.organizationId == resource.data.organizationId
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /financeInvoices/{invoiceId} {
+      allow get: if isAuthenticated()
+        && (
+          resource == null
+          || (isWorkspaceMember(resource.data.workspaceId)
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'erp'))
+          || (
+            hasPortalRole(resource.data.workspaceId, 'client')
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+            && resource.data.portalVisible == true
+            && resource.data.status != 'draft'
+            && (
+              resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+              || (portalUserEmail(resource.data.workspaceId) != ''
+                && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+            )
+          )
+        );
+      allow list: if (
+          isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        )
+        || (
+          hasPortalRole(resource.data.workspaceId, 'client')
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+          && resource.data.portalVisible == true
+          && resource.data.status != 'draft'
+          && (
+            resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+            || (portalUserEmail(resource.data.workspaceId) != ''
+              && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+          )
+        );
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.status in ['draft', 'sent']
+        && request.resource.data.paidAmount == 0
+        && request.resource.data.balanceDue == request.resource.data.totalAmount
+        && isValidFinanceInvoice(request.resource.data);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidFinanceInvoice(request.resource.data)
+        && (
+          resource.data.status == 'draft'
+          || (
+            request.resource.data.status != 'draft'
+            && request.resource.data.invoiceNumber == resource.data.invoiceNumber
+            && request.resource.data.customerId == resource.data.customerId
+            && request.resource.data.lineItems == resource.data.lineItems
+            && request.resource.data.subtotal == resource.data.subtotal
+            && request.resource.data.taxTotal == resource.data.taxTotal
+            && request.resource.data.totalAmount == resource.data.totalAmount
+            && request.resource.data.issueDate == resource.data.issueDate
+            && request.resource.data.sourceOrderId == resource.data.sourceOrderId
+            && request.resource.data.journalEntryId == resource.data.journalEntryId
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /financeCreditNotes/{cnId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidFinanceCreditNote(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /financeExpenses/{expenseId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.status == 'pending_approval'
+        && request.resource.data.approvedBy == null
+        && request.resource.data.approvedAt == null
+        && request.resource.data.journalEntryId == null
+        && isValidFinanceExpense(request.resource.data);
+      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.totalAmount == resource.data.totalAmount
+        && request.resource.data.amount == resource.data.amount
+        && isValidFinanceExpense(request.resource.data)
+        && (
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && (
+              (resource.data.status == 'pending_approval'
+                && request.resource.data.status in ['approved', 'rejected', 'paid'])
+              || (resource.data.status == 'approved' && request.resource.data.status == 'paid')
+            )
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'approvedBy', 'approvedAt', 'journalEntryId', 'updatedBy', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['member'])
+            && resource.data.status == 'approved'
+            && request.resource.data.status == 'paid'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /financePayments/{payId} {
+      allow get: if isAuthenticated()
+        && (resource == null
+          || (isWorkspaceMember(resource.data.workspaceId)
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.verificationSource == 'manual_finance_record'
+        && isValidFinancePayment(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /financeAuditLogs/{logId} {
+      allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if isWorkspaceMember(request.resource.data.workspaceId)
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.actorId == request.auth.uid
+        && isValidFinanceAuditLog(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /erpCatalogItems/{itemId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidErpCatalogItem(request.resource.data);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidErpCatalogItem(request.resource.data);
+      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+    }
+
+    match /erpOrders/{orderId} {
+      allow get: if isAuthenticated()
+        && (
+          resource == null
+          || (isWorkspaceMember(resource.data.workspaceId)
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'erp'))
+          || (
+            hasPortalRole(resource.data.workspaceId, 'client')
+            && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+            && (
+              resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+              || (portalUserEmail(resource.data.workspaceId) != ''
+                && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+            )
+          )
+        );
+      allow list: if (
+          isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        )
+        || (
+          hasPortalRole(resource.data.workspaceId, 'client')
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+          && (
+            resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+            || (portalUserEmail(resource.data.workspaceId) != ''
+              && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+          )
+        );
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidErpOrder(request.resource.data);
+      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.orderNumber == resource.data.orderNumber
+        && request.resource.data.idempotencyKey == resource.data.idempotencyKey
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidErpOrder(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 17. Business Portals Collections (external client/vendor isolation)
+    // ===============================================================
+    function portalUserPath(workspaceId) {
+      return /databases/$(database)/documents/portalUsers/$(workspaceId + '_' + request.auth.uid);
+    }
+
+    function isActivePortalUser(workspaceId) {
+      return isAuthenticated()
+        && workspaceId is string
+        && exists(portalUserPath(workspaceId))
+        && get(portalUserPath(workspaceId)).data.status == 'active';
+    }
+
+    function hasPortalRole(workspaceId, targetRole) {
+      return isActivePortalUser(workspaceId)
+        && get(portalUserPath(workspaceId)).data.role == targetRole;
+    }
+
+    function portalLinkedEntity(workspaceId) {
+      return get(portalUserPath(workspaceId)).data.linkedEntityId;
+    }
+
+    function portalUserEmail(workspaceId) {
+      return get(portalUserPath(workspaceId)).data.email;
+    }
+
+    function hasPortalTokenEmail() {
+      return isAuthenticated() && request.auth.token.email is string;
+    }
+
+    function isValidPortalAnnouncement(ann) {
+      return ann is map
+        && ann.keys().hasAll(['id', 'title', 'body', 'audience', 'publishedAt'])
+        && ann.keys().hasOnly(['id', 'title', 'body', 'audience', 'publishedAt'])
+        && isNonEmptyString(ann.id, 1, 64)
+        && isNonEmptyString(ann.title, 1, 160)
+        && isNonEmptyString(ann.body, 1, 1000)
+        && ann.audience in ['all', 'client', 'vendor']
+        && isNonEmptyString(ann.publishedAt, 1, 30);
+    }
+
+    function isValidPortalAnnouncementsList(listVal) {
+      return listVal is list
+        && listVal.size() <= 15
+        && (listVal.size() == 0 || isValidPortalAnnouncement(listVal[0]))
+        && (listVal.size() <= 1 || isValidPortalAnnouncement(listVal[listVal.size() - 1]))
+        && (listVal.size() <= 2 || isValidPortalAnnouncement(listVal[listVal.size() / 2]));
+    }
+
+    function isValidPortalFeatures(f) {
+      return f is map
+        && f.keys().hasAll([
+          'invoices', 'quotations', 'orders',
+          'purchaseOrders', 'documents', 'supportMessages'
+        ])
+        && f.keys().hasOnly([
+          'invoices', 'quotations', 'orders',
+          'purchaseOrders', 'documents', 'supportMessages'
+        ])
+        && f.invoices is bool
+        && f.quotations is bool
+        && f.orders is bool
+        && f.purchaseOrders is bool
+        && f.documents is bool
+        && f.supportMessages is bool;
+    }
+
+    function isValidPortalSettings(data, workspaceId) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'portalName', 'welcomeMessage',
+          'brandPrimaryColor', 'logoDataOrUrl', 'portalSlug', 'features',
+          'announcements', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'portalName', 'welcomeMessage',
+          'brandPrimaryColor', 'logoDataOrUrl', 'portalSlug', 'features',
+          'announcements', 'updatedBy', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && data.workspaceId == workspaceId
+        && isNonEmptyString(data.portalName, 1, 140)
+        && isBoundedString(data.welcomeMessage, 600)
+        && data.brandPrimaryColor is string
+        && data.brandPrimaryColor.matches('^#[0-9a-fA-F]{6}$')
+        && isValidDataOrHttpUrl(data.logoDataOrUrl, 120000)
+        && isNonEmptyString(data.portalSlug, 1, 80)
+        && isValidPortalFeatures(data.features)
+        && isValidPortalAnnouncementsList(data.announcements)
+        && isNonEmptyString(data.updatedBy, 1, 128)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalUser(data, portalUserDocId) {
+      return data.keys().hasAll([
+          'userId', 'organizationId', 'workspaceId', 'role', 'email',
+          'displayName', 'companyName', 'phone', 'address', 'gstin',
+          'linkedEntityId', 'status', 'invitationId', 'lastLoginAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'organizationId', 'workspaceId', 'role', 'email',
+          'displayName', 'companyName', 'phone', 'address', 'gstin',
+          'linkedEntityId', 'status', 'invitationId', 'lastLoginAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.userId, 1, 128)
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && portalUserDocId == data.workspaceId + '_' + data.userId
+        && data.role in ['client', 'vendor']
+        && isNonEmptyString(data.email, 3, 320)
+        && data.email == data.email.lower()
+        && isNonEmptyString(data.displayName, 1, 120)
+        && isBoundedString(data.companyName, 160)
+        && isBoundedString(data.phone, 40)
+        && isBoundedString(data.address, 400)
+        && isBoundedString(data.gstin, 20)
+        && isNonEmptyString(data.linkedEntityId, 1, 128)
+        && data.status in ['active', 'suspended']
+        && isNullableBoundedString(data.invitationId, 128)
+        && (data.lastLoginAt == null || data.lastLoginAt is timestamp)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalSelfEnrollment(data, portalUserDocId) {
+      let invPath = /databases/$(database)/documents/portalInvitations/$(data.invitationId);
+      let inv = get(invPath).data;
+      let invAfter = getAfter(invPath).data;
+      return request.auth.uid == data.userId
+        && portalUserDocId == data.workspaceId + '_' + request.auth.uid
+        && !exists(/databases/$(database)/documents/portalUsers/$(portalUserDocId))
+        && data.invitationId is string
+        && data.invitationId.size() >= 1
+        && exists(invPath)
+        && inv.status == 'pending'
+        && inv.expiresAt > request.time
+        && inv.workspaceId == data.workspaceId
+        && inv.organizationId == data.organizationId
+        && inv.role == data.role
+        && hasPortalTokenEmail()
+        && request.auth.token.email.lower() == inv.email
+        && data.email == inv.email
+        && data.linkedEntityId == inv.linkedEntityId
+        && data.createdBy == inv.invitedBy
+        && data.status == 'active'
+        && invAfter.status == 'accepted'
+        && invAfter.acceptedBy == request.auth.uid;
+    }
+
+    function isValidPortalInvitation(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'portalName', 'email', 'displayName',
+          'companyName', 'role', 'linkedEntityId', 'tokenHash', 'inviteTokenPreview',
+          'status', 'emailDeliveryStatus', 'invitedBy', 'acceptedBy',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'portalName', 'email', 'displayName',
+          'companyName', 'role', 'linkedEntityId', 'tokenHash', 'inviteTokenPreview',
+          'status', 'emailDeliveryStatus', 'invitedBy', 'acceptedBy',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.portalName, 1, 140)
+        && isNonEmptyString(data.email, 3, 320)
+        && data.email == data.email.lower()
+        && isNonEmptyString(data.displayName, 1, 120)
+        && isBoundedString(data.companyName, 160)
+        && data.role in ['client', 'vendor']
+        && isNonEmptyString(data.linkedEntityId, 1, 128)
+        && data.tokenHash is string
+        && data.tokenHash.size() == 64
+        && data.tokenHash.matches('^[0-9a-fA-F]{64}$')
+        && isNonEmptyString(data.inviteTokenPreview, 4, 24)
+        && data.status in ['pending', 'accepted', 'revoked', 'expired']
+        && data.emailDeliveryStatus in ['manual_link', 'worker_sent', 'failed']
+        && isNonEmptyString(data.invitedBy, 1, 128)
+        && isNullableBoundedString(data.acceptedBy, 128)
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalQuoteLine(item) {
+      return item is map
+        && item.keys().hasAll(['description', 'quantity', 'unitPrice', 'gstRate'])
+        && item.keys().hasOnly(['description', 'quantity', 'unitPrice', 'gstRate'])
+        && isNonEmptyString(item.description, 1, 250)
+        && isNonNegativeNumber(item.quantity)
+        && isNonNegativeNumber(item.unitPrice)
+        && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
+    }
+
+    function isValidPortalQuoteLinesList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 100
+        && isValidPortalQuoteLine(items[0])
+        && (items.size() <= 1 || isValidPortalQuoteLine(items[items.size() - 1]))
+        && (items.size() <= 2 || isValidPortalQuoteLine(items[items.size() / 2]));
+    }
+
+    function isValidPortalQuotation(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'quoteNumber', 'customerId', 'customerName',
+          'customerEmail', 'validUntil', 'status', 'lineItems', 'subtotal',
+          'taxTotal', 'totalAmount', 'notes', 'clientDecisionNote', 'decidedAt',
+          'convertedInvoiceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'quoteNumber', 'customerId', 'customerName',
+          'customerEmail', 'validUntil', 'status', 'lineItems', 'subtotal',
+          'taxTotal', 'totalAmount', 'notes', 'clientDecisionNote', 'decidedAt',
+          'convertedInvoiceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.quoteNumber, 1, 60)
+        && isNonEmptyString(data.customerId, 1, 128)
+        && isBoundedString(data.customerName, 160)
+        && isBoundedString(data.customerEmail, 320)
+        && isBoundedString(data.validUntil, 20)
+        && data.status in ['draft', 'sent', 'accepted', 'rejected', 'converted']
+        && isValidPortalQuoteLinesList(data.lineItems)
+        && isNonNegativeNumber(data.subtotal)
+        && isNonNegativeNumber(data.taxTotal)
+        && isNonNegativeNumber(data.totalAmount)
+        && isBoundedString(data.notes, 1000)
+        && isBoundedString(data.clientDecisionNote, 500)
+        && (data.decidedAt == null || data.decidedAt is timestamp)
+        && isNullableBoundedString(data.convertedInvoiceId, 128)
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalPoLine(item) {
+      return item is map
+        && item.keys().hasAll(['description', 'quantity', 'unitCost', 'gstRate'])
+        && item.keys().hasOnly(['description', 'quantity', 'unitCost', 'gstRate'])
+        && isNonEmptyString(item.description, 1, 250)
+        && isNonNegativeNumber(item.quantity)
+        && isNonNegativeNumber(item.unitCost)
+        && item.gstRate is number && item.gstRate >= 0 && item.gstRate <= 50;
+    }
+
+    function isValidPortalPoLinesList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 100
+        && isValidPortalPoLine(items[0])
+        && (items.size() <= 1 || isValidPortalPoLine(items[items.size() - 1]))
+        && (items.size() <= 2 || isValidPortalPoLine(items[items.size() / 2]));
+    }
+
+    function isValidVendorPoStatusTransition(fromStatus, toStatus) {
+      return !(fromStatus in ['rejected', 'billed'])
+        && toStatus in ['accepted', 'rejected', 'in_transit', 'delivered']
+        && (
+          fromStatus == toStatus
+          || (fromStatus == 'issued' && toStatus in ['accepted', 'rejected', 'in_transit', 'delivered'])
+          || (fromStatus == 'accepted' && toStatus in ['in_transit', 'delivered'])
+          || (fromStatus == 'in_transit' && toStatus == 'delivered')
+        );
+    }
+
+    function isValidPortalPurchaseOrder(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'poNumber', 'vendorId', 'vendorName',
+          'vendorEmail', 'expectedDeliveryDate', 'status', 'lineItems', 'subtotal',
+          'taxTotal', 'totalAmount', 'deliveryTrackingNote', 'vendorInvoiceRef',
+          'vendorDecisionNote', 'updatedByRole', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'poNumber', 'vendorId', 'vendorName',
+          'vendorEmail', 'expectedDeliveryDate', 'status', 'lineItems', 'subtotal',
+          'taxTotal', 'totalAmount', 'deliveryTrackingNote', 'vendorInvoiceRef',
+          'vendorDecisionNote', 'updatedByRole', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.poNumber, 1, 60)
+        && isNonEmptyString(data.vendorId, 1, 128)
+        && isBoundedString(data.vendorName, 160)
+        && isBoundedString(data.vendorEmail, 320)
+        && isBoundedString(data.expectedDeliveryDate, 20)
+        && data.status in ['issued', 'accepted', 'rejected', 'in_transit', 'delivered', 'billed']
+        && isValidPortalPoLinesList(data.lineItems)
+        && isNonNegativeNumber(data.subtotal)
+        && isNonNegativeNumber(data.taxTotal)
+        && isNonNegativeNumber(data.totalAmount)
+        && isBoundedString(data.deliveryTrackingNote, 500)
+        && isBoundedString(data.vendorInvoiceRef, 120)
+        && isBoundedString(data.vendorDecisionNote, 500)
+        && data.updatedByRole in ['staff', 'vendor']
+        && isNonEmptyString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalConversation(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'portalUserId', 'participantEntityId',
+          'participantRole', 'participantName', 'participantEmail', 'subject',
+          'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview',
+          'lastMessageAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'portalUserId', 'participantEntityId',
+          'participantRole', 'participantName', 'participantEmail', 'subject',
+          'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview',
+          'lastMessageAt', 'createdAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.portalUserId, 1, 128)
+        && isNonEmptyString(data.participantEntityId, 1, 128)
+        && data.participantRole in ['client', 'vendor']
+        && isBoundedString(data.participantName, 160)
+        && isBoundedString(data.participantEmail, 320)
+        && isNonEmptyString(data.subject, 1, 200)
+        && data.status in ['open', 'in_progress', 'waiting_for_response', 'resolved', 'closed']
+        && data.unreadByStaff is bool
+        && data.unreadByExternal is bool
+        && isBoundedString(data.lastMessagePreview, 200)
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPortalMessage(data) {
+      return data.keys().hasAll([
+          'threadId', 'organizationId', 'workspaceId', 'senderId', 'senderRole',
+          'senderName', 'body', 'attachmentName', 'attachmentDataOrUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'threadId', 'organizationId', 'workspaceId', 'senderId', 'senderRole',
+          'senderName', 'body', 'attachmentName', 'attachmentDataOrUrl', 'createdAt'
+        ])
+        && isNonEmptyString(data.threadId, 1, 128)
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.senderId, 1, 128)
+        && data.senderRole in ['staff', 'client', 'vendor']
+        && isBoundedString(data.senderName, 120)
+        && isNonEmptyString(data.body, 1, 2500)
+        && isBoundedString(data.attachmentName, 160)
+        && isValidDataOrHttpUrl(data.attachmentDataOrUrl, 490000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPortalDocHistoryEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['action', 'actorId', 'actorRole', 'at'])
+        && entry.keys().hasOnly(['action', 'actorId', 'actorRole', 'at'])
+        && entry.action in ['uploaded', 'downloaded']
+        && isNonEmptyString(entry.actorId, 1, 128)
+        && entry.actorRole in ['staff', 'client', 'vendor']
+        && isNonEmptyString(entry.at, 1, 40);
+    }
+
+    function isValidPortalDocHistoryList(hist) {
+      return hist is list
+        && hist.size() <= 50
+        && (hist.size() == 0 || isValidPortalDocHistoryEntry(hist[0]))
+        && (hist.size() <= 1 || isValidPortalDocHistoryEntry(hist[hist.size() - 1]));
+    }
+
+    function isValidPortalDocument(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'title', 'category', 'targetRole',
+          'assignedUserId', 'assignedEntityId', 'uploadedBy', 'uploadedByRole',
+          'mimeType', 'sizeBytes', 'fileDataOrUrl', 'expiresAt', 'downloadCount',
+          'history', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'title', 'category', 'targetRole',
+          'assignedUserId', 'assignedEntityId', 'uploadedBy', 'uploadedByRole',
+          'mimeType', 'sizeBytes', 'fileDataOrUrl', 'expiresAt', 'downloadCount',
+          'history', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.title, 1, 160)
+        && data.category in ['invoice', 'contract', 'tax', 'gst', 'registration', 'deliverable', 'other']
+        && data.targetRole in ['all_portal', 'client', 'vendor']
+        && isBoundedString(data.assignedUserId, 128)
+        && isBoundedString(data.assignedEntityId, 128)
+        && isNonEmptyString(data.uploadedBy, 1, 128)
+        && data.uploadedByRole in ['staff', 'client', 'vendor']
+        && isNonEmptyString(data.mimeType, 1, 120)
+        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 480000
+        && data.fileDataOrUrl is string
+        && data.fileDataOrUrl.size() >= 1
+        && data.fileDataOrUrl.size() <= 490000
+        && (data.fileDataOrUrl.lower().matches('^https?://.+') || data.fileDataOrUrl.lower().matches('^data:.+'))
+        && (data.expiresAt == null || data.expiresAt is timestamp)
+        && data.downloadCount is int && data.downloadCount >= 0 && data.downloadCount <= 100000000
+        && isValidPortalDocHistoryList(data.history)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortalActivity(data) {
+      return data.keys().hasAll([
+          'organizationId', 'workspaceId', 'actorId', 'actorRole',
+          'action', 'targetType', 'targetId', 'summary', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'organizationId', 'workspaceId', 'actorId', 'actorRole',
+          'action', 'targetType', 'targetId', 'summary', 'timestamp'
+        ])
+        && isNonEmptyString(data.organizationId, 1, 128)
+        && isNonEmptyString(data.workspaceId, 1, 128)
+        && isNonEmptyString(data.actorId, 1, 128)
+        && data.actorRole in ['staff', 'client', 'vendor']
+        && isNonEmptyString(data.action, 1, 80)
+        && isNonEmptyString(data.targetType, 1, 60)
+        && isNonEmptyString(data.targetId, 1, 128)
+        && isNonEmptyString(data.summary, 1, 400)
+        && data.timestamp is timestamp;
+    }
+
+    match /portalSettings/{workspaceId} {
+      allow get: if (isWorkspaceMember(workspaceId) || isActivePortalUser(workspaceId))
+        && (resource == null || resource.data.workspaceId == workspaceId);
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        || isActivePortalUser(resource.data.workspaceId);
+      allow create: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'portals')
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidPortalSettings(request.resource.data, workspaceId);
+      allow update: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(workspaceId, 'portals')
+        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidPortalSettings(request.resource.data, workspaceId);
+      allow delete: if false;
+    }
+
+    match /portalUsers/{portalUserDocId} {
+      allow get: if isAuthenticated()
+        && (
+          (resource == null
+            && portalUserDocId.size() > request.auth.uid.size() + 1
+            && portalUserDocId[portalUserDocId.size() - request.auth.uid.size() - 1 : portalUserDocId.size()] == '_' + request.auth.uid)
+          || (resource != null && (
+            isWorkspaceMember(resource.data.workspaceId)
+            || isSelf(resource.data.userId)
+          ))
+        );
+      allow list: if isAuthenticated()
+        && (isWorkspaceMember(resource.data.workspaceId) || isSelf(resource.data.userId));
+      allow create: if isAuthenticated()
+        && isValidPortalUser(request.resource.data, portalUserDocId)
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && (
+          (hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && request.resource.data.createdBy == request.auth.uid)
+          || isValidPortalSelfEnrollment(request.resource.data, portalUserDocId)
+        );
+      allow update: if isAuthenticated()
+        && isValidPortalUser(request.resource.data, portalUserDocId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && (
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'displayName', 'companyName', 'phone', 'address',
+              'gstin', 'linkedEntityId', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            isSelf(resource.data.userId)
+            && resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'phone', 'address', 'gstin', 'lastLoginAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin']);
+    }
+
+    match /portalInvitations/{inviteId} {
+      allow get: if isWorkspaceMember(resource.data.workspaceId)
+        || (
+          hasPortalTokenEmail()
+          && resource.data.status == 'pending'
+          && resource.data.email == request.auth.token.email.lower()
+        );
+      allow list: if isWorkspaceMember(resource.data.workspaceId)
+        || (hasPortalTokenEmail() && resource.data.email == request.auth.token.email.lower());
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.acceptedBy == null
+        && isValidPortalInvitation(request.resource.data);
+      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && isValidPortalInvitation(request.resource.data)
+        && (
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'revoked'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          (
+            resource.data.status == 'pending'
+            && resource.data.expiresAt > request.time
+            && request.resource.data.status == 'accepted'
+            && request.resource.data.acceptedBy == request.auth.uid
+            && hasPortalTokenEmail()
+            && resource.data.email == request.auth.token.email.lower()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'acceptedBy', 'updatedAt'
+            ])
+            && !exists(portalUserPath(resource.data.workspaceId))
+            && existsAfter(portalUserPath(resource.data.workspaceId))
+            && getAfter(portalUserPath(resource.data.workspaceId)).data.invitationId == inviteId
+            && getAfter(portalUserPath(resource.data.workspaceId)).data.status == 'active'
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /portalQuotations/{quoteId} {
+      allow read: if (
+          isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        )
+        || (
+          hasPortalRole(resource.data.workspaceId, 'client')
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+          && resource.data.status != 'draft'
+          && (
+            resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+            || (portalUserEmail(resource.data.workspaceId) != ''
+              && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+          )
+        );
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status in ['draft', 'sent']
+        && request.resource.data.convertedInvoiceId == null
+        && request.resource.data.decidedAt == null
+        && isValidPortalQuotation(request.resource.data);
+      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && isValidPortalQuotation(request.resource.data)
+        && (
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && request.resource.data.workspaceId == resource.data.workspaceId
+            && request.resource.data.organizationId == resource.data.organizationId
+            && request.resource.data.quoteNumber == resource.data.quoteNumber
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+          ||
+          (
+            hasPortalRole(resource.data.workspaceId, 'client')
+            && (
+              resource.data.customerId == portalLinkedEntity(resource.data.workspaceId)
+              || (portalUserEmail(resource.data.workspaceId) != ''
+                && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
+            )
+            && resource.data.status == 'sent'
+            && request.resource.data.status in ['accepted', 'rejected']
+            && request.resource.data.decidedAt is timestamp
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'clientDecisionNote', 'decidedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /portalPurchaseOrders/{poId} {
+      allow read: if (
+          isWorkspaceMember(resource.data.workspaceId)
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        )
+        || (
+          hasPortalRole(resource.data.workspaceId, 'vendor')
+          && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+          && (
+            resource.data.vendorId == portalLinkedEntity(resource.data.workspaceId)
+            || (portalUserEmail(resource.data.workspaceId) != ''
+              && resource.data.vendorEmail == portalUserEmail(resource.data.workspaceId))
+          )
+        );
+      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'issued'
+        && request.resource.data.updatedByRole == 'staff'
+        && isValidPortalPurchaseOrder(request.resource.data);
+      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && isValidPortalPurchaseOrder(request.resource.data)
+        && (
+          (
+            hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && request.resource.data.workspaceId == resource.data.workspaceId
+            && request.resource.data.organizationId == resource.data.organizationId
+            && request.resource.data.poNumber == resource.data.poNumber
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+          ||
+          (
+            hasPortalRole(resource.data.workspaceId, 'vendor')
+            && (
+              resource.data.vendorId == portalLinkedEntity(resource.data.workspaceId)
+              || (portalUserEmail(resource.data.workspaceId) != ''
+                && resource.data.vendorEmail == portalUserEmail(resource.data.workspaceId))
+            )
+            && request.resource.data.updatedByRole == 'vendor'
+            && isValidVendorPoStatusTransition(resource.data.status, request.resource.data.status)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'deliveryTrackingNote', 'vendorInvoiceRef',
+              'vendorDecisionNote', 'updatedByRole', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /portalConversations/{threadId} {
+      allow read: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && (
+          isWorkspaceMember(resource.data.workspaceId)
+          || (isActivePortalUser(resource.data.workspaceId) && resource.data.portalUserId == request.auth.uid)
+        );
+      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.status == 'open'
+        && isValidPortalConversation(request.resource.data)
+        && (
+          hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+          || (
+            isActivePortalUser(request.resource.data.workspaceId)
+            && request.resource.data.portalUserId == request.auth.uid
+            && request.resource.data.participantEntityId == portalLinkedEntity(request.resource.data.workspaceId)
+            && request.resource.data.participantRole == get(portalUserPath(request.resource.data.workspaceId)).data.role
+          )
+        );
+      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && isValidPortalConversation(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview', 'lastMessageAt'
+        ])
+        && (
+          hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+          || (
+            isActivePortalUser(resource.data.workspaceId)
+            && resource.data.portalUserId == request.auth.uid
+            && request.resource.data.status in ['open', 'in_progress']
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /portalMessages/{msgId} {
+      allow read: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && exists(/databases/$(database)/documents/portalConversations/$(resource.data.threadId))
+        && get(/databases/$(database)/documents/portalConversations/$(resource.data.threadId)).data.workspaceId == resource.data.workspaceId
+        && (
+          isWorkspaceMember(resource.data.workspaceId)
+          || (
+            isActivePortalUser(resource.data.workspaceId)
+            && get(/databases/$(database)/documents/portalConversations/$(resource.data.threadId)).data.portalUserId == request.auth.uid
+          )
+        );
+      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.senderId == request.auth.uid
+        && isValidPortalMessage(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/portalConversations/$(request.resource.data.threadId))
+        && getAfter(/databases/$(database)/documents/portalConversations/$(request.resource.data.threadId)).data.workspaceId == request.resource.data.workspaceId
+        && (
+          (
+            hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+            && request.resource.data.senderRole == 'staff'
+          )
+          || (
+            isActivePortalUser(request.resource.data.workspaceId)
+            && getAfter(/databases/$(database)/documents/portalConversations/$(request.resource.data.threadId)).data.portalUserId == request.auth.uid
+            && request.resource.data.senderRole == get(portalUserPath(request.resource.data.workspaceId)).data.role
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    match /portalDocuments/{docId} {
+      allow read: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && (
+          isWorkspaceMember(resource.data.workspaceId)
+          || (
+            isActivePortalUser(resource.data.workspaceId)
+            && (
+              resource.data.uploadedBy == request.auth.uid
+              || resource.data.assignedUserId == request.auth.uid
+              || (
+                resource.data.assignedUserId == ''
+                && (
+                  resource.data.targetRole == 'all_portal'
+                  || resource.data.targetRole == get(portalUserPath(resource.data.workspaceId)).data.role
+                )
+                && (
+                  resource.data.assignedEntityId == ''
+                  || resource.data.assignedEntityId == portalLinkedEntity(resource.data.workspaceId)
+                )
+              )
+            )
+          )
+        );
+      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.uploadedBy == request.auth.uid
+        && request.resource.data.downloadCount == 0
+        && isValidPortalDocument(request.resource.data)
+        && (
+          (
+            hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+            && request.resource.data.uploadedByRole == 'staff'
+          )
+          || (
+            isActivePortalUser(request.resource.data.workspaceId)
+            && request.resource.data.uploadedByRole == get(portalUserPath(request.resource.data.workspaceId)).data.role
+            && request.resource.data.targetRole == request.resource.data.uploadedByRole
+            && request.resource.data.assignedUserId == request.auth.uid
+            && request.resource.data.assignedEntityId == portalLinkedEntity(request.resource.data.workspaceId)
+          )
+        );
+      allow update: if false;
+      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'portals');
+    }
+
+    match /portalActivity/{actId} {
+      allow read: if isWorkspaceMember(resource.data.workspaceId)
+        && isWorkspaceModuleActive(resource.data.workspaceId, 'portals');
+      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && request.resource.data.actorId == request.auth.uid
+        && isValidPortalActivity(request.resource.data)
+        && (
+          (isWorkspaceMember(request.resource.data.workspaceId)
+            && request.resource.data.actorRole == 'staff')
+          || (
+            isAuthenticated()
+            && existsAfter(portalUserPath(request.resource.data.workspaceId))
+            && getAfter(portalUserPath(request.resource.data.workspaceId)).data.status == 'active'
+            && request.resource.data.actorRole == getAfter(portalUserPath(request.resource.data.workspaceId)).data.role
+          )
+        );
+      allow update, delete: if false;
+    }
+
     // Deny everything else by default
     match /{document=**} {
       allow read, write: if false;

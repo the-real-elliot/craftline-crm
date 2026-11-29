@@ -17,6 +17,14 @@ export const ROUTES = {
   BACKEND: {
     ROOT: '/backend',
   },
+  FINANCE: {
+    ROOT: '/finance',
+  },
+  PORTALS: {
+    ROOT: '/portals',
+    EXTERNAL: '/portal',
+    EXTERNAL_LOGIN: '/portal/login',
+  },
   WEBSTUDIO: {
     ROOT: '/webstudio',
     DOMAINS: '/webstudio/domains',

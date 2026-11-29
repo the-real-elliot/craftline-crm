@@ -7,6 +7,16 @@ import {
   isApiKeyExpired,
   keyHasScope,
 } from '../../../../src/lib/api-management/api-key-core.ts';
+import {
+  buildInvoicePostingLines,
+  buildPaymentPostingLines,
+  calculateInvoiceTotals,
+  containsSensitivePaymentCredentials,
+  roundMoney,
+  validateBalancedJournalLines,
+  validateGstin,
+} from '../../../../src/lib/finance/accounting-core.ts';
+import { sha256Hex } from '../../../../src/lib/portals/portal-core.ts';
 import type { ApiScopeId } from '../../../../src/lib/types/platform-modules.ts';
 
 export interface PlatformGatewayEnv {
@@ -18,10 +28,16 @@ export interface PlatformGatewayEnv {
   ANALYTICS_RETENTION_DAYS?: string;
 }
 
+export interface VerifiedFirebaseCaller {
+  uid: string;
+  email: string;
+}
+
 export interface GatewayDeps {
   fetchFn?: typeof fetch;
   nowFn?: () => number;
   uuidFn?: () => string;
+  verifyTokenFn?: (idToken: string, projectId: string) => Promise<VerifiedFirebaseCaller | null>;
 }
 
 const isolateBuckets = new Map<string, { windowKey: string; count: number }>();
@@ -773,5 +789,532 @@ export async function handleScopedApiRequest(
     false,
     '',
     { 'X-RateLimit-Remaining': String(fsEval.remaining) }
+  );
+}
+
+function base64UrlDecodeBytes(segment: string): Uint8Array {
+  const padded = segment.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (segment.length % 4)) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function verifyFirebaseUserToken(
+  authHeader: string | null,
+  projectId: string,
+  deps: GatewayDeps = {}
+): Promise<VerifiedFirebaseCaller | null> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
+  if (deps.verifyTokenFn) {
+    return deps.verifyTokenFn(idToken, projectId);
+  }
+
+  const parts = idToken.split('.');
+  if (parts.length !== 3) return null;
+  const [rawHeader, rawPayload, rawSig] = parts;
+
+  try {
+    const header = JSON.parse(new TextDecoder().decode(base64UrlDecodeBytes(rawHeader))) as {
+      alg?: string;
+      kid?: string;
+    };
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecodeBytes(rawPayload))) as {
+      iss?: string;
+      aud?: string;
+      sub?: string;
+      email?: string;
+      exp?: number;
+    };
+    const nowSec = Math.floor((deps.nowFn ?? Date.now)() / 1000);
+    if (
+      header.alg !== 'RS256' ||
+      !header.kid ||
+      payload.aud !== projectId ||
+      payload.iss !== `https://securetoken.google.com/${projectId}` ||
+      !payload.sub ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec
+    ) {
+      return null;
+    }
+
+    const fetchFn = deps.fetchFn ?? fetch;
+    const jwkResp = await fetchFn(
+      'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+    );
+    if (!jwkResp.ok) return null;
+    const jwkSet = (await jwkResp.json()) as { keys?: Array<JsonWebKey & { kid?: string }> };
+    const jwk = (jwkSet.keys ?? []).find((k) => k.kid === header.kid);
+    if (!jwk) return null;
+
+    const cryptoKey = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = base64UrlDecodeBytes(rawSig);
+    const sigBuffer = new ArrayBuffer(sigBytes.byteLength);
+    new Uint8Array(sigBuffer).set(sigBytes);
+    const signedBytes = new TextEncoder().encode(`${rawHeader}.${rawPayload}`);
+    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, sigBuffer, signedBytes);
+    if (!valid) return null;
+
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function authorizeWorkspaceCaller(params: {
+  request: Request;
+  workspaceId: string;
+  allowedRoles: string[];
+  env: PlatformGatewayEnv;
+  fetchFn: typeof fetch;
+  deps: GatewayDeps;
+}): Promise<{ ok: true; caller: VerifiedFirebaseCaller; serviceToken: string; organizationId: string } | { ok: false; status: number; error: string }> {
+  if (!params.env.FIREBASE_PROJECT_ID) {
+    return { ok: false, status: 503, error: 'Gateway Firebase configuration missing.' };
+  }
+  const caller = await verifyFirebaseUserToken(
+    params.request.headers.get('authorization'),
+    params.env.FIREBASE_PROJECT_ID,
+    params.deps
+  );
+  if (!caller) {
+    return { ok: false, status: 401, error: 'Valid Firebase Bearer ID token required.' };
+  }
+  const serviceToken = await getAccessToken(params.env, params.fetchFn);
+  if (!serviceToken) {
+    return { ok: false, status: 503, error: 'Service credentials unavailable.' };
+  }
+  const memberDoc = await fetchFsDoc(
+    params.env.FIREBASE_PROJECT_ID,
+    `workspaceMembers/${encodeURIComponent(`${params.workspaceId}_${caller.uid}`)}`,
+    serviceToken,
+    params.fetchFn
+  );
+  if (!memberDoc) {
+    return { ok: false, status: 403, error: 'Caller is not a workspace member.' };
+  }
+  const status = readStr(memberDoc.fields, 'status');
+  const role = readStr(memberDoc.fields, 'role');
+  const organizationId = readStr(memberDoc.fields, 'organizationId');
+  if (status !== 'active' || !params.allowedRoles.includes(role) || !organizationId) {
+    return { ok: false, status: 403, error: 'Insufficient workspace permissions.' };
+  }
+  return { ok: true, caller, serviceToken, organizationId };
+}
+
+export async function handleFinanceInvoiceVerifyPost(
+  request: Request,
+  env: PlatformGatewayEnv,
+  corsHeaders: Record<string, string>,
+  deps: GatewayDeps = {}
+): Promise<Response> {
+  const fetchFn = deps.fetchFn ?? fetch;
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonGatewayResponse(400, { ok: false, error: 'Invalid JSON payload.' }, corsHeaders);
+  }
+
+  const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId.trim() : '';
+  if (!workspaceId) {
+    return jsonGatewayResponse(400, { ok: false, error: 'workspaceId is required.' }, corsHeaders);
+  }
+  const auth = await authorizeWorkspaceCaller({
+    request,
+    workspaceId,
+    allowedRoles: ['owner', 'admin', 'manager', 'member'],
+    env,
+    fetchFn,
+    deps,
+  });
+  if (!auth.ok) {
+    return jsonGatewayResponse(auth.status, { ok: false, error: auth.error }, corsHeaders);
+  }
+
+  const customerGstin = typeof body.customerGstin === 'string' ? body.customerGstin : '';
+  const gstCheck = validateGstin(customerGstin);
+  if (!gstCheck.valid) {
+    return jsonGatewayResponse(400, { ok: false, error: gstCheck.error ?? 'Invalid GSTIN.' }, corsHeaders);
+  }
+
+  const rawItems = Array.isArray(body.rawItems) ? body.rawItems : [];
+  if (rawItems.length === 0) {
+    return jsonGatewayResponse(400, { ok: false, error: 'At least one invoice line item is required.' }, corsHeaders);
+  }
+
+  const normalizedItems = rawItems.slice(0, 50).map((it, idx) => {
+    const obj = (it ?? {}) as Record<string, unknown>;
+    return {
+      id: typeof obj.id === 'string' ? obj.id : `line-${idx + 1}`,
+      catalogItemId: typeof obj.catalogItemId === 'string' ? obj.catalogItemId : null,
+      description: String(obj.description ?? '').slice(0, 160),
+      hsnSacCode: String(obj.hsnSacCode ?? '').slice(0, 24),
+      quantity: Number(obj.quantity ?? 0),
+      unitPrice: Number(obj.unitPrice ?? 0),
+      discountPercent: Number(obj.discountPercent ?? 0),
+      gstRate: Number(obj.gstRate ?? 0),
+    };
+  });
+
+  const totals = calculateInvoiceTotals({
+    rawItems: normalizedItems,
+    taxMode: body.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
+    workspaceStateCode: String(body.workspaceStateCode ?? 'KA'),
+    customerStateCode: String(body.customerStateCode ?? 'KA'),
+  });
+
+  const invoiceNumber = String(body.invoiceNumber ?? `INV-${Date.now().toString(36).toUpperCase()}`);
+  const journalLines = buildInvoicePostingLines({
+    workspaceId,
+    invoiceNumber,
+    taxableTotal: totals.taxableTotal,
+    taxTotal: totals.taxTotal,
+    totalAmount: totals.totalAmount,
+  });
+  const balanced = validateBalancedJournalLines(journalLines);
+  if (!balanced.valid) {
+    return jsonGatewayResponse(400, { ok: false, error: balanced.error ?? 'Unbalanced posting.' }, corsHeaders);
+  }
+
+  return jsonGatewayResponse(
+    200,
+    {
+      ok: true,
+      workspaceId,
+      organizationId: auth.organizationId,
+      verifiedByUid: auth.caller.uid,
+      invoiceNumber,
+      totals,
+      journalLines,
+      sparkMode: true,
+    },
+    corsHeaders
+  );
+}
+
+export async function handleFinancePaymentPost(
+  request: Request,
+  env: PlatformGatewayEnv,
+  corsHeaders: Record<string, string>,
+  deps: GatewayDeps = {}
+): Promise<Response> {
+  const fetchFn = deps.fetchFn ?? fetch;
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonGatewayResponse(400, { ok: false, error: 'Invalid JSON payload.' }, corsHeaders);
+  }
+
+  const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId.trim() : '';
+  const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+  const amount = roundMoney(Number(body.amount ?? 0));
+  const refNum = String(body.referenceNumber ?? '');
+  const notes = String(body.notes ?? '');
+
+  if (!workspaceId || !idempotencyKey || amount <= 0) {
+    return jsonGatewayResponse(400, { ok: false, error: 'workspaceId, idempotencyKey, and positive amount are required.' }, corsHeaders);
+  }
+  if (containsSensitivePaymentCredentials(refNum) || containsSensitivePaymentCredentials(notes)) {
+    return jsonGatewayResponse(
+      400,
+      { ok: false, error: 'Card PAN/CVV/PIN credentials are strictly prohibited.' },
+      corsHeaders
+    );
+  }
+
+  const auth = await authorizeWorkspaceCaller({
+    request,
+    workspaceId,
+    allowedRoles: ['owner', 'admin', 'manager', 'member'],
+    env,
+    fetchFn,
+    deps,
+  });
+  if (!auth.ok) {
+    return jsonGatewayResponse(auth.status, { ok: false, error: auth.error }, corsHeaders);
+  }
+
+  const direction = body.direction === 'outbound' || body.direction === 'refund' ? body.direction : 'inbound';
+  const entityType = direction === 'outbound' ? 'vendor' : 'customer';
+  const safeKey = idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+  const payId = `pay_${workspaceId}_${safeKey}`;
+  const payNum = `PAY-${safeKey.slice(0, 8).toUpperCase()}`;
+
+  const existing = await fetchFsDoc(
+    env.FIREBASE_PROJECT_ID!,
+    `financePayments/${encodeURIComponent(payId)}`,
+    auth.serviceToken,
+    fetchFn
+  );
+  if (existing) {
+    return jsonGatewayResponse(409, { ok: false, error: 'Idempotency key already committed.', payId }, corsHeaders);
+  }
+
+  const journalLines = buildPaymentPostingLines({
+    workspaceId,
+    direction,
+    entityType,
+    paymentNumber: payNum,
+    amount,
+  });
+
+  return jsonGatewayResponse(
+    200,
+    {
+      ok: true,
+      payId,
+      paymentNumber: payNum,
+      verificationSource: 'manual_finance_record',
+      amount,
+      direction,
+      journalLines,
+    },
+    corsHeaders
+  );
+}
+
+export async function handleFinanceErpCheckout(
+  request: Request,
+  env: PlatformGatewayEnv,
+  corsHeaders: Record<string, string>,
+  deps: GatewayDeps = {}
+): Promise<Response> {
+  const fetchFn = deps.fetchFn ?? fetch;
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonGatewayResponse(400, { ok: false, error: 'Invalid JSON payload.' }, corsHeaders);
+  }
+
+  const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId.trim() : '';
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!workspaceId || items.length === 0) {
+    return jsonGatewayResponse(400, { ok: false, error: 'workspaceId and non-empty items are required.' }, corsHeaders);
+  }
+
+  const auth = await authorizeWorkspaceCaller({
+    request,
+    workspaceId,
+    allowedRoles: ['owner', 'admin', 'manager', 'member'],
+    env,
+    fetchFn,
+    deps,
+  });
+  if (!auth.ok) {
+    return jsonGatewayResponse(auth.status, { ok: false, error: auth.error }, corsHeaders);
+  }
+
+  const resolvedRaw: Array<{
+    id: string;
+    catalogItemId: string;
+    description: string;
+    hsnSacCode: string;
+    quantity: number;
+    unitPrice: number;
+    gstRate: number;
+  }> = [];
+
+  for (let i = 0; i < items.length; i += 1) {
+    const reqItem = (items[i] ?? {}) as Record<string, unknown>;
+    const catalogItemId = String(reqItem.catalogItemId ?? '').trim();
+    const qty = Math.max(1, Math.round(Number(reqItem.quantity ?? 1)));
+    const catDoc = await fetchFsDoc(
+      env.FIREBASE_PROJECT_ID!,
+      `erpCatalogItems/${encodeURIComponent(catalogItemId)}`,
+      auth.serviceToken,
+      fetchFn
+    );
+    if (!catDoc || readStr(catDoc.fields, 'workspaceId') !== workspaceId) {
+      return jsonGatewayResponse(404, { ok: false, error: `Catalog item ${catalogItemId} not found in workspace.` }, corsHeaders);
+    }
+    const kind = readStr(catDoc.fields, 'kind');
+    const stock = readNum(catDoc.fields, 'stockQuantity');
+    if (kind !== 'service' && stock < qty) {
+      return jsonGatewayResponse(409, { ok: false, error: `Insufficient stock for ${readStr(catDoc.fields, 'name')}.` }, corsHeaders);
+    }
+    resolvedRaw.push({
+      id: `erp-${i + 1}`,
+      catalogItemId,
+      description: `${readStr(catDoc.fields, 'name')} (${readStr(catDoc.fields, 'sku')})`,
+      hsnSacCode: readStr(catDoc.fields, 'hsnSacCode') || '9983',
+      quantity: qty,
+      unitPrice: readNum(catDoc.fields, 'unitPrice'),
+      gstRate: readNum(catDoc.fields, 'gstRate'),
+    });
+  }
+
+  const totals = calculateInvoiceTotals({
+    rawItems: resolvedRaw,
+    taxMode: 'exclusive',
+    workspaceStateCode: String(body.workspaceStateCode ?? 'KA'),
+    customerStateCode: String(body.customerStateCode ?? 'KA'),
+  });
+
+  return jsonGatewayResponse(
+    200,
+    {
+      ok: true,
+      workspaceId,
+      organizationId: auth.organizationId,
+      items: resolvedRaw,
+      totals,
+    },
+    corsHeaders
+  );
+}
+
+export async function handlePortalAcceptInvitation(
+  request: Request,
+  env: PlatformGatewayEnv,
+  corsHeaders: Record<string, string>,
+  deps: GatewayDeps = {}
+): Promise<Response> {
+  const fetchFn = deps.fetchFn ?? fetch;
+  const nowMs = (deps.nowFn ?? Date.now)();
+  if (!env.FIREBASE_PROJECT_ID) {
+    return jsonGatewayResponse(503, { ok: false, error: 'Gateway Firebase configuration missing.' }, corsHeaders);
+  }
+
+  const caller = await verifyFirebaseUserToken(
+    request.headers.get('authorization'),
+    env.FIREBASE_PROJECT_ID,
+    deps
+  );
+  if (!caller || !caller.email) {
+    return jsonGatewayResponse(401, { ok: false, error: 'Valid Firebase user ID token with verified email is required.' }, corsHeaders);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonGatewayResponse(400, { ok: false, error: 'Invalid JSON payload.' }, corsHeaders);
+  }
+
+  const inviteId = typeof body.inviteId === 'string' ? body.inviteId.trim() : '';
+  const rawToken = typeof body.rawToken === 'string' ? body.rawToken.trim() : '';
+  if (!inviteId || !rawToken) {
+    return jsonGatewayResponse(400, { ok: false, error: 'inviteId and rawToken are required.' }, corsHeaders);
+  }
+
+  const serviceToken = await getAccessToken(env, fetchFn);
+  if (!serviceToken) {
+    return jsonGatewayResponse(503, { ok: false, error: 'Service credentials unavailable.' }, corsHeaders);
+  }
+
+  const invDoc = await fetchFsDoc(
+    env.FIREBASE_PROJECT_ID,
+    `portalInvitations/${encodeURIComponent(inviteId)}`,
+    serviceToken,
+    fetchFn
+  );
+  if (!invDoc) {
+    return jsonGatewayResponse(404, { ok: false, error: 'Portal invitation not found.' }, corsHeaders);
+  }
+
+  const invStatus = readStr(invDoc.fields, 'status');
+  const invEmail = readStr(invDoc.fields, 'email').toLowerCase();
+  const invTokenHash = readStr(invDoc.fields, 'tokenHash');
+  const invRole = readStr(invDoc.fields, 'role');
+  const invWs = readStr(invDoc.fields, 'workspaceId');
+  const invOrg = readStr(invDoc.fields, 'organizationId');
+  const invLinkedId = readStr(invDoc.fields, 'linkedEntityId');
+  const expiresAt = readTimestamp(invDoc.fields, 'expiresAt');
+
+  if (invStatus !== 'pending') {
+    return jsonGatewayResponse(400, { ok: false, error: `Invitation is ${invStatus}.` }, corsHeaders);
+  }
+  if (expiresAt && expiresAt.getTime() <= nowMs) {
+    return jsonGatewayResponse(400, { ok: false, error: 'Portal invitation expired.' }, corsHeaders);
+  }
+  const computedHash = await sha256Hex(rawToken);
+  if (computedHash !== invTokenHash) {
+    return jsonGatewayResponse(403, { ok: false, error: 'Invalid invitation token.' }, corsHeaders);
+  }
+  if (invEmail !== caller.email) {
+    return jsonGatewayResponse(403, { ok: false, error: 'Invitation email does not match caller token email.' }, corsHeaders);
+  }
+
+  const userDocId = `${invWs}_${caller.uid}`;
+  const nowIso = new Date(nowMs).toISOString();
+  const commitResp = await fetchFn(`${fsBaseUrl(env.FIREBASE_PROJECT_ID)}:commit`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${serviceToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      writes: [
+        {
+          update: {
+            name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/portalUsers/${userDocId}`,
+            fields: {
+              userId: { stringValue: caller.uid },
+              organizationId: { stringValue: invOrg },
+              workspaceId: { stringValue: invWs },
+              role: { stringValue: invRole === 'vendor' ? 'vendor' : 'client' },
+              email: { stringValue: caller.email },
+              displayName: { stringValue: readStr(invDoc.fields, 'displayName') || caller.email },
+              companyName: { stringValue: readStr(invDoc.fields, 'companyName') },
+              phone: { stringValue: '' },
+              address: { stringValue: '' },
+              gstin: { stringValue: '' },
+              linkedEntityId: { stringValue: invLinkedId },
+              status: { stringValue: 'active' },
+              invitationId: { stringValue: inviteId },
+              lastLoginAt: { timestampValue: nowIso },
+              createdBy: { stringValue: readStr(invDoc.fields, 'invitedBy') },
+              createdAt: { timestampValue: nowIso },
+              updatedAt: { timestampValue: nowIso },
+            },
+          },
+        },
+        {
+          update: {
+            name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/portalInvitations/${inviteId}`,
+            fields: {
+              ...invDoc.fields,
+              status: { stringValue: 'accepted' },
+              acceptedBy: { stringValue: caller.uid },
+              updatedAt: { timestampValue: nowIso },
+            },
+          },
+          currentDocument: { exists: true },
+        },
+      ],
+    }),
+  });
+
+  if (!commitResp.ok) {
+    return jsonGatewayResponse(502, { ok: false, error: 'Failed to commit portal membership.' }, corsHeaders);
+  }
+
+  return jsonGatewayResponse(
+    200,
+    {
+      ok: true,
+      portalUserDocId: userDocId,
+      workspaceId: invWs,
+      role: invRole,
+      linkedEntityId: invLinkedId,
+    },
+    corsHeaders
   );
 }
