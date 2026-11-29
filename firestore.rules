@@ -1759,6 +1759,27 @@ service cloud.firestore {
     //   - portalDocuments/{docId}: Spark-safe (<= 480 KB) role/user/entity-scoped portal files.
     //   - portalActivity/{actId}: Append-only portal audit log.
 
+    // Single-lookup strict helpers for non-OR write paths (keeps multi-doc
+    // transactions within Firestore's 20 get()/exists() limit). Never use these
+    // inside `||` expressions or `allow get`/`allow list`.
+    function hasWorkspaceRoleStrict(workspaceId, roles) {
+      return isAuthenticated()
+        && workspaceId is string
+        && get(memberPath(workspaceId)).data.role in roles;
+    }
+
+    function isWorkspaceModuleActiveStrict(workspaceId, moduleId) {
+      return workspaceId is string
+        && moduleId is string
+        && get(/databases/$(database)/documents/workspaceModules/$(workspaceId + '_' + moduleId)).data.isActive == true;
+    }
+
+    function workspaceMatchesOrgStrict(workspaceId, orgId) {
+      return workspaceId is string
+        && orgId is string
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.organizationId == orgId;
+    }
+
     function isValidDataOrHttpUrl(val, maxLen) {
       return val is string
         && val.size() <= maxLen
@@ -1986,7 +2007,7 @@ service cloud.firestore {
 
     function isValidFinanceExpense(data) {
       let k = data.keys();
-      return k.size() == 26
+      return k.size() == 25
         && k.hasAll([
           'organizationId', 'workspaceId', 'expenseNumber', 'category', 'description',
           'vendorId', 'vendorName', 'amount', 'gstRate', 'taxAmount', 'totalAmount',
@@ -2156,14 +2177,14 @@ service cloud.firestore {
         && (resource == null || resource.data.workspaceId == workspaceId);
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(workspaceId, 'erp')
-        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(workspaceId, request.resource.data.organizationId)
         && request.resource.data.updatedBy == request.auth.uid
         && isValidFinanceSettings(request.resource.data, workspaceId);
-      allow update: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(workspaceId, 'erp')
-        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(workspaceId, request.resource.data.organizationId)
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.updatedBy == request.auth.uid
@@ -2178,14 +2199,14 @@ service cloud.firestore {
             && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && isValidChartOfAccount(request.resource.data, accId);
-      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, request.resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.code == resource.data.code
@@ -2202,9 +2223,9 @@ service cloud.firestore {
             && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status in ['draft', 'posted']
         && request.resource.data.reversedByEntryId == null
@@ -2218,9 +2239,9 @@ service cloud.firestore {
           )
         )
         && isValidJournalEntry(request.resource.data);
-      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, resource.data.organizationId)
         && isValidJournalEntry(request.resource.data)
         && (
           // (a) Posting a draft journal entry
@@ -2285,18 +2306,18 @@ service cloud.firestore {
               && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
           )
         );
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.status in ['draft', 'sent']
         && request.resource.data.paidAmount == 0
         && request.resource.data.balanceDue == request.resource.data.totalAmount
         && isValidFinanceInvoice(request.resource.data);
-      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, resource.data.organizationId)
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.createdBy == resource.data.createdBy
@@ -2320,9 +2341,9 @@ service cloud.firestore {
     match /financeCreditNotes/{cnId} {
       allow read: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && isValidFinanceCreditNote(request.resource.data);
       allow update, delete: if false;
@@ -2331,9 +2352,9 @@ service cloud.firestore {
     match /financeExpenses/{expenseId} {
       allow read: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.status == 'pending_approval'
@@ -2341,8 +2362,8 @@ service cloud.firestore {
         && request.resource.data.approvedAt == null
         && request.resource.data.journalEntryId == null
         && isValidFinanceExpense(request.resource.data);
-      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+      allow update: if isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, resource.data.organizationId)
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.createdBy == resource.data.createdBy
@@ -2383,9 +2404,9 @@ service cloud.firestore {
             && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')));
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.verificationSource == 'manual_finance_record'
         && isValidFinancePayment(request.resource.data);
@@ -2396,8 +2417,8 @@ service cloud.firestore {
       allow read: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
       allow create: if isWorkspaceMember(request.resource.data.workspaceId)
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.actorId == request.auth.uid
         && isValidFinanceAuditLog(request.resource.data);
       allow update, delete: if false;
@@ -2406,21 +2427,21 @@ service cloud.firestore {
     match /erpCatalogItems/{itemId} {
       allow read: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && isValidErpCatalogItem(request.resource.data);
-      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, resource.data.organizationId)
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && isValidErpCatalogItem(request.resource.data);
-      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp');
+      allow delete: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp');
     }
 
     match /erpOrders/{orderId} {
@@ -2452,14 +2473,14 @@ service cloud.firestore {
               && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
           )
         );
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager', 'member'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && isValidErpOrder(request.resource.data);
-      allow update: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'erp')
-        && workspaceMatchesOrg(resource.data.workspaceId, resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'erp')
+        && workspaceMatchesOrgStrict(resource.data.workspaceId, resource.data.organizationId)
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.orderNumber == resource.data.orderNumber
@@ -2879,14 +2900,14 @@ service cloud.firestore {
         && (resource == null || resource.data.workspaceId == workspaceId);
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         || isActivePortalUser(resource.data.workspaceId);
-      allow create: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(workspaceId, 'portals')
-        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(workspaceId, request.resource.data.organizationId)
         && request.resource.data.updatedBy == request.auth.uid
         && isValidPortalSettings(request.resource.data, workspaceId);
-      allow update: if hasWorkspaceRole(workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(workspaceId, 'portals')
-        && workspaceMatchesOrg(workspaceId, request.resource.data.organizationId)
+      allow update: if hasWorkspaceRoleStrict(workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(workspaceId, request.resource.data.organizationId)
         && request.resource.data.workspaceId == resource.data.workspaceId
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.updatedBy == request.auth.uid
@@ -2909,8 +2930,8 @@ service cloud.firestore {
         && (isWorkspaceMember(resource.data.workspaceId) || isSelf(resource.data.userId));
       allow create: if isAuthenticated()
         && isValidPortalUser(request.resource.data, portalUserDocId)
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
         && (
           (hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
             && request.resource.data.createdBy == request.auth.uid)
@@ -2918,7 +2939,7 @@ service cloud.firestore {
         );
       allow update: if isAuthenticated()
         && isValidPortalUser(request.resource.data, portalUserDocId)
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals')
         && (
           (
             hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
@@ -2936,7 +2957,7 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin']);
+      allow delete: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin']);
     }
 
     match /portalInvitations/{inviteId} {
@@ -2948,14 +2969,14 @@ service cloud.firestore {
         );
       allow list: if isWorkspaceMember(resource.data.workspaceId)
         || (hasPortalTokenEmail() && resource.data.email == request.auth.token.email.lower());
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.invitedBy == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.acceptedBy == null
         && isValidPortalInvitation(request.resource.data);
-      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+      allow update: if isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals')
         && isValidPortalInvitation(request.resource.data)
         && (
           (
@@ -2999,15 +3020,15 @@ service cloud.firestore {
               && resource.data.customerEmail == portalUserEmail(resource.data.workspaceId))
           )
         );
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status in ['draft', 'sent']
         && request.resource.data.convertedInvoiceId == null
         && request.resource.data.decidedAt == null
         && isValidPortalQuotation(request.resource.data);
-      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+      allow update: if isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals')
         && isValidPortalQuotation(request.resource.data)
         && (
           (
@@ -3051,14 +3072,14 @@ service cloud.firestore {
               && resource.data.vendorEmail == portalUserEmail(resource.data.workspaceId))
           )
         );
-      allow create: if hasWorkspaceRole(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if hasWorkspaceRoleStrict(request.resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'issued'
         && request.resource.data.updatedByRole == 'staff'
         && isValidPortalPurchaseOrder(request.resource.data);
-      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+      allow update: if isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals')
         && isValidPortalPurchaseOrder(request.resource.data)
         && (
           (
@@ -3094,8 +3115,8 @@ service cloud.firestore {
           isWorkspaceMember(resource.data.workspaceId)
           || (isActivePortalUser(resource.data.workspaceId) && resource.data.portalUserId == request.auth.uid)
         );
-      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.status == 'open'
         && isValidPortalConversation(request.resource.data)
         && (
@@ -3107,7 +3128,7 @@ service cloud.firestore {
             && request.resource.data.participantRole == get(portalUserPath(request.resource.data.workspaceId)).data.role
           )
         );
-      allow update: if isWorkspaceModuleActive(resource.data.workspaceId, 'portals')
+      allow update: if isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals')
         && isValidPortalConversation(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'unreadByStaff', 'unreadByExternal', 'lastMessagePreview', 'lastMessageAt'
@@ -3134,8 +3155,8 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/portalConversations/$(resource.data.threadId)).data.portalUserId == request.auth.uid
           )
         );
-      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.senderId == request.auth.uid
         && isValidPortalMessage(request.resource.data)
         && existsAfter(/databases/$(database)/documents/portalConversations/$(request.resource.data.threadId))
@@ -3177,8 +3198,8 @@ service cloud.firestore {
             )
           )
         );
-      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.uploadedBy == request.auth.uid
         && request.resource.data.downloadCount == 0
         && isValidPortalDocument(request.resource.data)
@@ -3196,15 +3217,15 @@ service cloud.firestore {
           )
         );
       allow update: if false;
-      allow delete: if hasWorkspaceRole(resource.data.workspaceId, ['owner', 'admin', 'manager'])
-        && isWorkspaceModuleActive(resource.data.workspaceId, 'portals');
+      allow delete: if hasWorkspaceRoleStrict(resource.data.workspaceId, ['owner', 'admin', 'manager'])
+        && isWorkspaceModuleActiveStrict(resource.data.workspaceId, 'portals');
     }
 
     match /portalActivity/{actId} {
       allow read: if isWorkspaceMember(resource.data.workspaceId)
         && isWorkspaceModuleActive(resource.data.workspaceId, 'portals');
-      allow create: if isWorkspaceModuleActive(request.resource.data.workspaceId, 'portals')
-        && workspaceMatchesOrg(request.resource.data.workspaceId, request.resource.data.organizationId)
+      allow create: if isWorkspaceModuleActiveStrict(request.resource.data.workspaceId, 'portals')
+        && workspaceMatchesOrgStrict(request.resource.data.workspaceId, request.resource.data.organizationId)
         && request.resource.data.actorId == request.auth.uid
         && isValidPortalActivity(request.resource.data)
         && (

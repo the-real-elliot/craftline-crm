@@ -295,6 +295,34 @@ async function queryWorkspacePortalDocs<T>(
   return snap.docs.map((d) => mapper(d.id, d.data()));
 }
 
+async function appendPortalActivity(params: {
+  organizationId: string;
+  workspaceId: string;
+  actorId: string;
+  actorRole?: 'staff' | ExternalPortalRole;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+}): Promise<void> {
+  try {
+    const db = requireFirebaseDb();
+    await setDoc(doc(collection(db, COLLECTIONS.PORTAL_ACTIVITY)), {
+      organizationId: params.organizationId,
+      workspaceId: params.workspaceId,
+      actorId: params.actorId,
+      actorRole: params.actorRole ?? 'staff',
+      action: params.action.slice(0, 80),
+      targetType: params.targetType.slice(0, 60),
+      targetId: params.targetId.slice(0, 128),
+      summary: params.summary.slice(0, 380),
+      timestamp: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking audit log write
+  }
+}
+
 export async function getAdminPortalsBundle(workspaceId: string): Promise<{
   settings: PortalSettings | null;
   users: PortalUserRecord[];
@@ -425,6 +453,15 @@ export async function createPortalInvitation(params: {
   };
 
   await setDoc(ref, payload);
+  await appendPortalActivity({
+    organizationId: params.organizationId,
+    workspaceId: params.workspaceId,
+    actorId: params.actorId,
+    action: 'portal_invite.created',
+    targetType: 'portalInvitation',
+    targetId: ref.id,
+    summary: `Invited ${cleanEmail} (${params.role})`,
+  });
   const now = new Date();
   const queryParams = new URLSearchParams({
     ws: params.workspaceId,
@@ -597,6 +634,15 @@ export async function createPortalQuotation(params: {
   };
 
   await setDoc(ref, payload);
+  await appendPortalActivity({
+    organizationId: params.organizationId,
+    workspaceId: params.workspaceId,
+    actorId: params.actorId,
+    action: 'portal_quote.created',
+    targetType: 'portalQuotation',
+    targetId: ref.id,
+    summary: `Sent quotation ${quoteNumber} to ${payload.customerName}`,
+  });
   const now = new Date();
   return { id: ref.id, ...payload, createdAt: now, updatedAt: now };
 }
@@ -664,6 +710,15 @@ export async function convertQuotationToInvoice(params: {
     convertedInvoiceId: invoice.id,
     updatedAt: serverTimestamp(),
   });
+  await appendPortalActivity({
+    organizationId: params.quote.organizationId,
+    workspaceId: params.quote.workspaceId,
+    actorId: params.actorId,
+    action: 'portal_quote.converted',
+    targetType: 'portalQuotation',
+    targetId: params.quote.id,
+    summary: `Converted ${params.quote.quoteNumber} to invoice ${invoice.invoiceNumber}`,
+  });
 
   return invoice;
 }
@@ -712,6 +767,15 @@ export async function createPortalPurchaseOrder(params: {
   };
 
   await setDoc(ref, payload);
+  await appendPortalActivity({
+    organizationId: params.organizationId,
+    workspaceId: params.workspaceId,
+    actorId: params.actorId,
+    action: 'portal_po.created',
+    targetType: 'portalPurchaseOrder',
+    targetId: ref.id,
+    summary: `Issued PO ${poNumber} to ${payload.vendorName}`,
+  });
   const now = new Date();
   return { id: ref.id, ...payload, createdAt: now, updatedAt: now };
 }
@@ -937,6 +1001,16 @@ export async function uploadPortalDocument(params: {
   };
 
   await setDoc(ref, payload);
+  await appendPortalActivity({
+    organizationId: params.organizationId,
+    workspaceId: params.workspaceId,
+    actorId: params.uploadedBy,
+    actorRole: params.uploadedByRole,
+    action: 'portal_document.shared',
+    targetType: 'portalDocument',
+    targetId: ref.id,
+    summary: `Shared document "${payload.title}"`,
+  });
   const now = new Date();
   return { id: ref.id, ...payload, createdAt: now, updatedAt: now };
 }

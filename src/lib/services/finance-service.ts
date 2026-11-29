@@ -859,7 +859,7 @@ export async function saveOrIssueInvoice(params: {
       });
     }
 
-    tx.set(invRef, {
+    const baseFields = {
       organizationId: params.organizationId,
       workspaceId: params.workspaceId,
       invoiceNumber: params.invoiceNumber.trim().slice(0, 40),
@@ -894,11 +894,19 @@ export async function saveOrIssueInvoice(params: {
       notes: params.notes.trim().slice(0, 500),
       sourceOrderId: params.sourceOrderId ?? null,
       journalEntryId: attachedJeId,
-      createdBy: existingSnap.exists() ? existingSnap.data().createdBy : params.actorId,
       updatedBy: params.actorId,
-      createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    if (existingSnap.exists()) {
+      tx.update(invRef, baseFields);
+    } else {
+      tx.set(invRef, {
+        ...baseFields,
+        createdBy: params.actorId,
+        createdAt: serverTimestamp(),
+      });
+    }
 
     tx.set(auditRef, {
       organizationId: params.organizationId,
