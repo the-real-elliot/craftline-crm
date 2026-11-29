@@ -1,6 +1,6 @@
 'use client';
 
-import { Monitor, Moon, Sun, Check } from 'lucide-react';
+import { Monitor, Moon, Sun, Check, Layers, Anchor, Coffee } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTheme, type ThemeMode } from '@/lib/contexts/theme-context';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -13,31 +13,69 @@ const THEME_OPTIONS: {
   description: string;
   icon: typeof Sun;
   previewBg: string;
+  previewSidebar: string;
   previewCard: string;
+  previewAccent: string;
 }[] = [
   {
     value: 'system',
     label: 'System',
-    description: 'Match your device appearance',
+    description: 'Match your device preference',
     icon: Monitor,
-    previewBg: 'bg-gradient-to-r from-[#F7F9FC] via-[#F7F9FC] to-[#0E151C]',
-    previewCard: 'bg-white/90 border-[#E2EAF2]',
+    previewBg: 'bg-gradient-to-r from-[#fbfbfe] to-[#0b101b]',
+    previewSidebar: 'bg-gradient-to-b from-[#f0f0f8] to-[#111827]',
+    previewCard: 'bg-white/80 border-[#dedeff]/60',
+    previewAccent: 'bg-[#433bff]',
   },
   {
     value: 'light',
     label: 'Light',
-    description: 'Crisp daytime surface palette',
+    description: 'Clean daytime surface palette',
     icon: Sun,
-    previewBg: 'bg-[#F7F9FC]',
-    previewCard: 'bg-white border-[#E2EAF2]',
+    previewBg: 'bg-[#fbfbfe]',
+    previewSidebar: 'bg-[#f0f0f8]',
+    previewCard: 'bg-white border-[#dedeff]/60',
+    previewAccent: 'bg-[#433bff]',
   },
   {
     value: 'dark',
     label: 'Dark',
     description: 'Low-glare slate surface palette',
     icon: Moon,
-    previewBg: 'bg-[#0E151C]',
-    previewCard: 'bg-[#16212C] border-[#2A3A4A]',
+    previewBg: 'bg-[#0b101b]',
+    previewSidebar: 'bg-[#0b101b]',
+    previewCard: 'bg-[#111827] border-[#94a3b4]/20',
+    previewAccent: 'bg-[#6366f1]',
+  },
+  {
+    value: 'graphite',
+    label: 'Graphite',
+    description: 'Premium charcoal enterprise theme',
+    icon: Layers,
+    previewBg: 'bg-[#1a1a1f]',
+    previewSidebar: 'bg-[#1a1a1f]',
+    previewCard: 'bg-[#22222a] border-[#b4b4c8]/14',
+    previewAccent: 'bg-[#818cf8]',
+  },
+  {
+    value: 'midnight',
+    label: 'Midnight',
+    description: 'Sophisticated navy enterprise theme',
+    icon: Anchor,
+    previewBg: 'bg-[#060d1a]',
+    previewSidebar: 'bg-[#060d1a]',
+    previewCard: 'bg-[#0d1a2e] border-[#60a5fa]/20',
+    previewAccent: 'bg-[#60a5fa]',
+  },
+  {
+    value: 'warmStone',
+    label: 'Warm Stone',
+    description: 'Premium warm neutral palette',
+    icon: Coffee,
+    previewBg: 'bg-[#f5f0e8]',
+    previewSidebar: 'bg-[#ede5d6]',
+    previewCard: 'bg-[#faf7f2] border-[#92400e]/14',
+    previewAccent: 'bg-[#92400e]',
   },
 ];
 
@@ -83,16 +121,27 @@ export default function AppearanceSettingsPage() {
                     : 'border-cl-border bg-cl-bg/40 hover:border-cl-primary/40 hover:bg-cl-surface'
                 }`}
               >
+                {/* Mini preview */}
                 <div
-                  className={`h-16 rounded-[var(--cl-radius-md)] border border-cl-border/80 p-2.5 flex flex-col justify-between mb-3 ${opt.previewBg}`}
+                  className={`h-16 rounded-[var(--cl-radius-md)] border border-cl-border/60 overflow-hidden mb-3 flex ${opt.previewBg}`}
                 >
-                  <div className="flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-cl-primary-deep" />
-                    <span className="h-1.5 w-6 rounded-full bg-cl-primary/40" />
+                  {/* Sidebar strip */}
+                  <div className={`w-6 shrink-0 ${opt.previewSidebar} border-r border-white/10 flex flex-col gap-1 p-1`}>
+                    <span className={`h-1 w-3 rounded-full ${opt.previewAccent} opacity-80`} />
+                    <span className="h-1 w-3 rounded-full bg-current opacity-20" />
+                    <span className="h-1 w-3 rounded-full bg-current opacity-20" />
                   </div>
-                  <div className={`h-5 rounded-[4px] border ${opt.previewCard}`} />
+                  {/* Content area */}
+                  <div className="flex-1 p-1.5 flex flex-col gap-1 justify-between">
+                    <div className="flex items-center gap-1">
+                      <span className={`h-1.5 w-1.5 rounded-full ${opt.previewAccent}`} />
+                      <span className="h-1 w-8 rounded-full bg-current opacity-25" />
+                    </div>
+                    <div className={`h-5 rounded-[4px] border ${opt.previewCard}`} />
+                  </div>
                 </div>
 
+                {/* Label row */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-sm font-medium text-cl-text-primary">
                     <Icon className="h-3.5 w-3.5 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />

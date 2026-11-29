@@ -5,10 +5,27 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useState,
   type ReactNode,
 } from 'react';
+import { getFirebaseAuth } from '@/lib/firebase/auth';
+import { onIdTokenChanged } from 'firebase/auth';
+import { getUserPreferences } from '@/lib/services/user-service';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+/** All supported theme modes */
+export type ThemeMode =
+  | 'light'
+  | 'dark'
+  | 'system'
+  | 'graphite'
+  | 'midnight'
+  | 'warmStone';
+
+const VALID_THEMES: ThemeMode[] = ['light', 'dark', 'system', 'graphite', 'midnight', 'warmStone'];
+
+function isValidTheme(value: unknown): value is ThemeMode {
+  return typeof value === 'string' && VALID_THEMES.includes(value as ThemeMode);
+}
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -21,23 +38,66 @@ const THEME_STORAGE_KEY = 'craftline-theme';
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const theme: ThemeMode = 'light';
-  const resolvedTheme: 'light' | 'dark' = 'light';
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (isValidTheme(stored)) return stored;
+    }
+    return 'system';
+  });
 
+  const resolvedTheme: 'light' | 'dark' = (() => {
+    if (theme === 'system') {
+      const prefersDark =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return prefersDark ? 'dark' : 'light';
+    }
+    if (theme === 'light' || theme === 'dark') return theme;
+    // graphite, midnight → dark-oriented; warmStone → light-oriented
+    return theme === 'warmStone' ? 'light' : 'dark';
+  })();
+
+  // Apply and persist on every change
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'light');
-    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
+  // On auth state change, load saved theme from Firestore
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const auth = getFirebaseAuth();
+      if (!auth) return;
+      const unsub = onIdTokenChanged(auth, async (user) => {
+        if (!user || cancelled) return;
+        try {
+          const prefs = await getUserPreferences(user.uid);
+          if (!cancelled && isValidTheme(prefs.theme)) {
+            setThemeState(prefs.theme);
+          }
+        } catch {
+          // silently ignore — localStorage value stays active
+        }
+      });
+      return () => {
+        cancelled = true;
+        unsub();
+      };
+    } catch {
+      return undefined;
+    }
   }, []);
 
-  const setTheme = useCallback(() => {
-    document.documentElement.setAttribute('data-theme', 'light');
-    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+  const setTheme = useCallback((nextTheme: ThemeMode) => {
+    setThemeState(nextTheme);
   }, []);
 
   return (
-    <ThemeContext value={{ theme, resolvedTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
       {children}
-    </ThemeContext>
+    </ThemeContext.Provider>
   );
 }
 

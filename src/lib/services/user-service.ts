@@ -122,8 +122,9 @@ export async function getUserPreferences(uid: string): Promise<UserPreferences> 
 
   const data = snap.data();
   const notif = (data.notificationSettings ?? {}) as Record<string, unknown>;
+  const validThemes = ['light', 'dark', 'system', 'graphite', 'midnight', 'warmStone'];
   return {
-    theme: data.theme === 'light' || data.theme === 'dark' ? data.theme : 'system',
+    theme: validThemes.includes(data.theme) ? data.theme : 'system',
     sidebarCollapsed: Boolean(data.sidebarCollapsed),
     lastWorkspaceId: typeof data.lastWorkspaceId === 'string' ? data.lastWorkspaceId : null,
     lastOrganizationId: typeof data.lastOrganizationId === 'string' ? data.lastOrganizationId : null,
