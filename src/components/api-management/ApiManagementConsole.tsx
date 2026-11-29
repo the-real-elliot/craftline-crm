@@ -79,6 +79,7 @@ export function ApiManagementConsole() {
   const [gatewayUrl, setGatewayUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rulesNotice, setRulesNotice] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'expired'>('all');
@@ -132,14 +133,19 @@ export function ApiManagementConsole() {
             process.env.NEXT_PUBLIC_PLATFORM_GATEWAY_URL?.trim() ||
             ''
         );
+        setRulesNotice(null);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to load API Management data.';
-      setError(
-        msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-          ? 'Firestore denied access to apiKeys. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
-          : msg
-      );
+      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+        setRulesNotice(
+          'Live Firestore apiKeys rules in firestore.rules are local-only (not deployed yet). Key generation and logs are disabled until rules deploy or Emulators run; Interactive API Documentation & Rate Limit Specs remain available.'
+        );
+        setActiveTab('docs');
+        setError(null);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -158,17 +164,22 @@ export function ApiManagementConsole() {
             process.env.NEXT_PUBLIC_PLATFORM_GATEWAY_URL?.trim() ||
             ''
         );
+        setRulesNotice(null);
         setError(null);
         setLoading(false);
       })
       .catch((err) => {
         if (!active) return;
         const msg = err instanceof Error ? err.message : 'Unable to load API Management data.';
-        setError(
-          msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-            ? 'Firestore denied access to apiKeys. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
-            : msg
-        );
+        if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+          setRulesNotice(
+            'Live Firestore apiKeys rules in firestore.rules are local-only (not deployed yet). Key generation and logs are disabled until rules deploy or Emulators run; Interactive API Documentation & Rate Limit Specs remain available.'
+          );
+          setActiveTab('docs');
+          setError(null);
+        } else {
+          setError(msg);
+        }
         setLoading(false);
       });
     return () => {
@@ -309,7 +320,7 @@ export function ApiManagementConsole() {
 
   return (
     <PlatformShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 overflow-x-hidden">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -339,6 +350,8 @@ export function ApiManagementConsole() {
                 variant="primary"
                 size="sm"
                 icon={<Plus className="h-3.5 w-3.5" />}
+                disabled={Boolean(rulesNotice)}
+                title={rulesNotice ? 'Deploy local firestore.rules to manage live API keys' : undefined}
                 onClick={() => setCreateOpen(true)}
               >
                 Generate API Key
@@ -346,6 +359,15 @@ export function ApiManagementConsole() {
             )}
           </div>
         </div>
+
+        {rulesNotice && (
+          <Card padding="sm" className="border-cl-warning/45 bg-cl-warning-10/30">
+            <div className="flex items-start gap-2.5 text-xs text-cl-text-primary">
+              <ShieldAlert className="h-4 w-4 text-cl-warning shrink-0 mt-0.5" />
+              <span>{rulesNotice}</span>
+            </div>
+          </Card>
+        )}
 
         {/* One-time Secret Reveal Banner (ONLY in memory right after create/rotate) */}
         {revealedSecretOnce && (

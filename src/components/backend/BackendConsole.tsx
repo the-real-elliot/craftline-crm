@@ -31,6 +31,7 @@ import { usePermissions } from '@/lib/hooks/use-permissions';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { getFirebaseConfigStatus } from '@/lib/firebase/config';
 import {
+  DEFAULT_BACKEND_ENDPOINTS,
   SPARK_COMPATIBILITY_AUDIT,
   buildBackendServiceMatrix,
 } from '@/lib/backend/spark-audit';
@@ -97,6 +98,7 @@ export function BackendConsole() {
   const [recentErrors, setRecentErrors] = useState<ApiLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rulesNotice, setRulesNotice] = useState<string | null>(null);
 
   // Environment Config form state
   const [envLabel, setEnvLabel] = useState<BackendEnvironmentLabel>('development');
@@ -155,6 +157,7 @@ export function BackendConsole() {
         setEndpoints(res.finalEndpoints);
         setDiagnostics(res.diagList);
         setRecentErrors(res.apiLogs.filter((l) => l.statusCode >= 400));
+        setRulesNotice(null);
         if (res.cfg) {
           setEnvLabel(res.cfg.environmentLabel);
           setGatewayBaseUrl(res.cfg.gatewayBaseUrl);
@@ -167,15 +170,38 @@ export function BackendConsole() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to load Backend Management.';
-      setError(
-        msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-          ? 'Firestore denied access to backendEndpoints. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
-          : msg
-      );
+      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+        setRulesNotice(
+          'Live Firestore backend rules in firestore.rules are local-only (not deployed yet). Service status, Endpoint specs, Free Workers, Live Health Probes, and Spark Compatibility Audit remain inspectable; writes/toggles unlock after deploying rules.'
+        );
+        setEndpoints(
+          DEFAULT_BACKEND_ENDPOINTS.map((seed) => ({
+            id: `${workspaceId}_${seed.endpointKey}`,
+            endpointKey: seed.endpointKey,
+            organizationId,
+            workspaceId,
+            method: seed.method,
+            path: seed.path,
+            description: seed.description,
+            requiredScope: seed.requiredScope,
+            backingEntity: seed.backingEntity,
+            sparkStatus: seed.sparkStatus,
+            enabled: true,
+            totalCalls: 0,
+            errorCount: 0,
+            lastError: '',
+            updatedBy: actorId,
+            updatedAt: new Date(),
+          }))
+        );
+        setError(null);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, organizationId, fetchBackendBundle]);
+  }, [workspaceId, organizationId, actorId, fetchBackendBundle]);
 
   useEffect(() => {
     if (!workspaceId || !organizationId) return;
@@ -186,6 +212,7 @@ export function BackendConsole() {
         setEndpoints(res.finalEndpoints);
         setDiagnostics(res.diagList);
         setRecentErrors(res.apiLogs.filter((l) => l.statusCode >= 400));
+        setRulesNotice(null);
         if (res.cfg) {
           setEnvLabel(res.cfg.environmentLabel);
           setGatewayBaseUrl(res.cfg.gatewayBaseUrl);
@@ -201,17 +228,40 @@ export function BackendConsole() {
       .catch((err) => {
         if (!active) return;
         const msg = err instanceof Error ? err.message : 'Unable to load Backend Management.';
-        setError(
-          msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
-            ? 'Firestore denied access to backendEndpoints. Local rules in firestore.rules must be deployed (or tested on Firebase Emulators) when authorized.'
-            : msg
-        );
+        if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+          setRulesNotice(
+            'Live Firestore backend rules in firestore.rules are local-only (not deployed yet). Service status, Endpoint specs, Free Workers, Live Health Probes, and Spark Compatibility Audit remain inspectable; writes/toggles unlock after deploying rules.'
+          );
+          setEndpoints(
+            DEFAULT_BACKEND_ENDPOINTS.map((seed) => ({
+              id: `${workspaceId}_${seed.endpointKey}`,
+              endpointKey: seed.endpointKey,
+              organizationId,
+              workspaceId,
+              method: seed.method,
+              path: seed.path,
+              description: seed.description,
+              requiredScope: seed.requiredScope,
+              backingEntity: seed.backingEntity,
+              sparkStatus: seed.sparkStatus,
+              enabled: true,
+              totalCalls: 0,
+              errorCount: 0,
+              lastError: '',
+              updatedBy: actorId,
+              updatedAt: new Date(),
+            }))
+          );
+          setError(null);
+        } else {
+          setError(msg);
+        }
         setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [workspaceId, organizationId, fetchBackendBundle]);
+  }, [workspaceId, organizationId, actorId, fetchBackendBundle]);
 
   const handleToggleEndpoint = async (ep: BackendEndpointConfig) => {
     if (!actorId) return;
@@ -270,7 +320,7 @@ export function BackendConsole() {
         workspaceId,
         gatewayBaseUrl,
         actorId,
-        persistLog: canManageBackend,
+        persistLog: canManageBackend && !rulesNotice,
       });
       setDiagnostics((prev) => [...results, ...prev].slice(0, 40));
       addToast('success', 'Completed live Firestore, Auth, and Edge Worker health probes.');
@@ -305,7 +355,7 @@ export function BackendConsole() {
 
   return (
     <PlatformShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 overflow-x-hidden">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -342,6 +392,15 @@ export function BackendConsole() {
             </Button>
           </div>
         </div>
+
+        {rulesNotice && (
+          <Card padding="sm" className="border-cl-warning/45 bg-cl-warning-10/30">
+            <div className="flex items-start gap-2.5 text-xs text-cl-text-primary">
+              <ShieldAlert className="h-4 w-4 text-cl-warning shrink-0 mt-0.5" />
+              <span>{rulesNotice}</span>
+            </div>
+          </Card>
+        )}
 
         {/* Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -508,6 +567,7 @@ export function BackendConsole() {
                               size="sm"
                               variant={ep.enabled ? 'outline' : 'secondary'}
                               loading={togglingId === ep.id}
+                              disabled={Boolean(rulesNotice)}
                               onClick={() => void handleToggleEndpoint(ep)}
                             >
                               {ep.enabled ? 'Disable' : 'Enable'}
@@ -692,6 +752,7 @@ export function BackendConsole() {
                       variant="primary"
                       icon={<Save className="h-4 w-4" />}
                       loading={savingConfig}
+                      disabled={Boolean(rulesNotice)}
                       onClick={() => void handleSaveConfig()}
                     >
                       Save Public Config

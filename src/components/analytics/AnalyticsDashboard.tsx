@@ -372,7 +372,7 @@ export function AnalyticsDashboard() {
 
   return (
     <PlatformShell>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 overflow-x-hidden">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
@@ -431,16 +431,21 @@ export function AnalyticsDashboard() {
         {/* Demo Mode Explicit Banner */}
         {demoMode && (
           <Card padding="sm" className="border-cl-warning/50 bg-cl-warning-10/35">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-cl-text-primary">
-                <FlaskConical className="h-4 w-4 text-cl-warning shrink-0" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start sm:items-center gap-2 text-cl-text-primary">
+                <FlaskConical className="h-4 w-4 text-cl-warning shrink-0 mt-0.5 sm:mt-0" />
                 <span>
                   <strong>Explicit Demo Environment:</strong> Displaying simulated in-memory traffic
                   metrics for previewing charts and breakdowns. Live Firestore production aggregates
                   are never altered by Demo Mode.
                 </span>
               </div>
-              <Button size="sm" variant="outline" onClick={() => setDemoMode(false)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 whitespace-nowrap self-start sm:self-auto"
+                onClick={() => setDemoMode(false)}
+              >
                 Return to Live Data
               </Button>
             </div>
@@ -466,7 +471,12 @@ export function AnalyticsDashboard() {
                   .
                 </span>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => setSnippetOpen(true)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="shrink-0 whitespace-nowrap self-start sm:self-auto"
+                onClick={() => setSnippetOpen(true)}
+              >
                 Get Tracker Script
               </Button>
             </div>
