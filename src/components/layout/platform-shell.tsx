@@ -340,7 +340,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               </span>
               {!collapsed && <span className="truncate">{item.label}</span>}
               {!collapsed && isNotifications && unreadNotificationsCount > 0 && (
-                <span className="ml-auto inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-cl-primary text-[11px] font-semibold text-white tabular-nums">
+                <span className="ml-auto inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-cl-primary-solid text-[11px] font-semibold text-white tabular-nums">
                   {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
                 </span>
               )}
@@ -504,7 +504,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
                 <Bell className="h-4 w-4" strokeWidth={1.75} />
                 {unreadNotificationsCount > 0 && (
                   <span
-                    className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-cl-primary text-[10px] font-semibold leading-none text-white tabular-nums"
+                    className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-cl-primary-solid text-[10px] font-semibold leading-none text-white tabular-nums"
                     aria-hidden="true"
                   >
                     {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}

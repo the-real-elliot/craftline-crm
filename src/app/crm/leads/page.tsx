@@ -1052,7 +1052,7 @@ function LeadsInner() {
                       onClick={() => void handleStatusChange(detailLead, step)}
                       className={`h-7 px-3 rounded-full text-xs font-medium capitalize border transition-colors cursor-pointer disabled:cursor-default ${
                         active
-                          ? 'bg-cl-primary-deep text-white border-cl-primary-deep'
+                          ? 'bg-cl-primary-solid text-white border-cl-primary-solid'
                           : 'border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary'
                       }`}
                     >

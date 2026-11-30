@@ -946,7 +946,7 @@ function SupportCasesInner() {
                       onClick={() => void handleStatusTransition(detailTicket, st.value)}
                       className={`h-7 px-2.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-cl-primary-deep text-white border-cl-primary-deep'
+                          ? 'bg-cl-primary-solid text-white border-cl-primary-solid'
                           : 'border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary'
                       }`}
                     >

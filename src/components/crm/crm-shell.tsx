@@ -49,6 +49,8 @@ import {
 } from '@/lib/services/notification-service';
 import type { Notification } from '@/lib/types/notification';
 import { CrmDataProvider, useCrmData } from '@/components/crm/crm-data-context';
+import { useTheme } from '@/lib/contexts/theme-context';
+import { updateUserPreferences } from '@/lib/services/user-service';
 import { formatRelativeTime } from '@/lib/utils/format';
 import './crm-theme.css';
 
@@ -99,7 +101,6 @@ const CRM_NAV_SECTIONS: CrmNavSection[] = [
 ];
 
 const ALL_CRM_NAV_ITEMS = CRM_NAV_SECTIONS.flatMap((s) => s.items);
-const CRM_THEME_KEY = 'craftline-crm-theme-v1';
 
 function CrmShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -127,10 +128,8 @@ function CrmShellInner({ children }: { children: ReactNode }) {
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [crmTheme, setCrmTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window === 'undefined') return 'light';
-    return window.localStorage.getItem(CRM_THEME_KEY) === 'dark' ? 'dark' : 'light';
-  });
+  const { resolvedTheme, setTheme } = useTheme();
+  const crmTheme = resolvedTheme;
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
@@ -176,15 +175,11 @@ function CrmShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   function toggleTheme() {
-    setCrmTheme((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light';
-      try {
-        window.localStorage.setItem(CRM_THEME_KEY, next);
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
+    const nextTheme = crmTheme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    if (user?.uid) {
+      updateUserPreferences(user.uid, { theme: nextTheme }).catch(() => {});
+    }
   }
 
   async function openNotificationsPopover() {
@@ -627,7 +622,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
               >
                 <Bell className="h-3.5 w-3.5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-cl-primary text-[10px] font-semibold text-white tabular-nums">
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 px-1 items-center justify-center rounded-full bg-cl-primary-solid text-[10px] font-semibold text-white tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}

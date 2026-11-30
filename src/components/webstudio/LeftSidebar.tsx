@@ -96,7 +96,7 @@ export function LeftSidebar() {
               aria-current={active ? 'page' : undefined}
               className={`w-14 py-2 rounded-lg flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
                 active
-                  ? 'bg-cl-primary-deep text-white shadow-sm'
+                  ? 'bg-cl-primary-solid text-white shadow-sm'
                   : 'text-cl-text-secondary hover:bg-cl-primary-10/70 hover:text-cl-text-primary'
               }`}
             >
@@ -308,14 +308,14 @@ export function LeftSidebar() {
                             <button
                               type="button"
                               onClick={() => applyTemplateById(tpl.id)}
-                              className="flex-1 h-7 rounded bg-cl-primary-deep text-white text-[11px] font-medium cursor-pointer"
+                              className="flex-1 h-7 rounded bg-cl-primary-solid text-white text-[11px] font-medium cursor-pointer"
                             >
                               Apply Template
                             </button>
                             <button
                               type="button"
                               onClick={() => setPendingTemplateId(null)}
-                              className="h-7 px-2 rounded border border-cl-border bg-white text-[11px] cursor-pointer"
+                              className="h-7 px-2 rounded border border-cl-border bg-cl-surface text-cl-text-primary text-[11px] cursor-pointer"
                             >
                               Cancel
                             </button>

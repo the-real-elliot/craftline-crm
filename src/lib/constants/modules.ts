@@ -92,10 +92,16 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     name: 'Hosting',
     description: 'Web hosting management, domain configuration, and SSL certificates.',
     icon: 'Server',
-    status: 'coming_soon',
+    status: 'available',
     category: 'Infrastructure',
     dependencies: [],
     requiredRole: 'owner',
+    baseHref: ROUTES.HOSTING.ROOT,
+    navItems: [
+      { label: 'Hosting Overview', href: ROUTES.HOSTING.ROOT },
+      { label: 'Domains & Routing', href: `${ROUTES.HOSTING.ROOT}?tab=domains` },
+      { label: 'SSL & DNS Inspector', href: `${ROUTES.HOSTING.ROOT}?tab=ssl` },
+    ],
   },
   {
     id: 'backend',

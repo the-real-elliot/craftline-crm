@@ -294,7 +294,7 @@ function ModulesContent() {
                     <div
                       className={`h-9 w-9 rounded-[var(--cl-radius-md)] flex items-center justify-center shrink-0 ${
                         isActive
-                          ? 'bg-cl-primary-deep text-white'
+                          ? 'bg-cl-primary-solid text-white'
                           : 'bg-cl-primary-10 text-cl-primary-deep'
                       }`}
                     >

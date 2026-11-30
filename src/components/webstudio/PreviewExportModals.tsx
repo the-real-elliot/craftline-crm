@@ -139,7 +139,7 @@ document.addEventListener('click', function(ev) {
                 onClick={() => setPreviewPageId(p.id)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
                   (currentFile?.pageId ?? previewPageId) === p.id
-                    ? 'bg-cl-primary-deep text-white'
+                    ? 'bg-cl-primary-solid text-white'
                     : 'bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary'
                 }`}
               >
@@ -165,7 +165,7 @@ document.addEventListener('click', function(ev) {
                 type="button"
                 onClick={() => setPreviewBp(b.id)}
                 className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
-                  previewBp === b.id ? 'bg-cl-primary-deep text-white' : 'text-cl-text-secondary'
+                  previewBp === b.id ? 'bg-cl-primary-solid text-white' : 'text-cl-text-secondary'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -297,7 +297,7 @@ export function ExportModal({
                     onClick={() => setSelectedPath(f.path)}
                     className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-mono whitespace-nowrap cursor-pointer ${
                       selectedFile?.path === f.path
-                        ? 'bg-cl-primary-deep text-white'
+                        ? 'bg-cl-primary-solid text-white'
                         : 'border border-cl-border bg-cl-bg text-cl-text-secondary'
                     }`}
                   >

@@ -34,7 +34,7 @@ export function CrmSubnav() {
             aria-current={active ? 'page' : undefined}
             className={`inline-flex items-center justify-center h-8 px-3 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
               active
-                ? 'bg-cl-primary-deep text-white'
+                ? 'bg-cl-primary-solid text-white'
                 : 'text-cl-text-secondary hover:text-cl-text-primary'
             }`}
           >

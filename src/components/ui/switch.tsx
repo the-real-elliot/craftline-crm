@@ -23,7 +23,7 @@ export function Switch({ checked, onChange, disabled = false, label, id }: Switc
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-[background-color,border-color] duration-150 ease-out cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
         checked
-          ? 'bg-cl-primary-deep border-cl-primary-deep'
+          ? 'bg-cl-primary-solid border-cl-primary-solid'
           : 'bg-cl-border border-cl-border'
       }`}
     >

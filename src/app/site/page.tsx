@@ -156,7 +156,7 @@ function IsolatedSiteRouterInner() {
             />
             <button
               type="submit"
-              className="h-9 px-4 rounded-lg bg-cl-primary-deep text-white text-sm font-medium cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-cl-primary-solid hover:bg-cl-primary-solid-hover text-white text-sm font-medium cursor-pointer"
             >
               Resolve Host
             </button>

@@ -371,7 +371,7 @@ export function SidebarManageTabs({
               type="button"
               disabled={!canEdit || uploading}
               onClick={() => uploadInputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-md bg-cl-primary-deep px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md bg-cl-primary-solid px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer disabled:opacity-50"
             >
               <Upload className="h-3 w-3" />
               {uploading ? 'Uploading…' : 'Upload'}
@@ -561,7 +561,7 @@ export function SidebarManageTabs({
                   setNewPageName('');
                   setNewPageSlug('');
                 }}
-                className="h-7 px-2.5 rounded-md bg-cl-primary-deep text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-cl-primary-solid text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
               >
                 Add Page
               </button>
@@ -818,7 +818,7 @@ export function SidebarManageTabs({
                 );
                 setCompName('');
               }}
-              className="h-7 px-2.5 rounded bg-cl-primary-deep text-white text-[11px] font-medium disabled:opacity-40 cursor-pointer"
+              className="h-7 px-2.5 rounded bg-cl-primary-solid text-white text-[11px] font-medium disabled:opacity-40 cursor-pointer"
             >
               Save
             </button>
@@ -867,7 +867,7 @@ export function SidebarManageTabs({
                   type="button"
                   disabled={!canEdit}
                   onClick={() => insertComponentInstance(comp)}
-                  className="flex-1 h-7 rounded border border-cl-border bg-white text-[11px] font-medium hover:bg-cl-primary-10 cursor-pointer"
+                  className="flex-1 h-7 rounded border border-cl-border bg-cl-surface text-cl-text-primary text-[11px] font-medium hover:bg-cl-primary-10 cursor-pointer"
                 >
                   + Insert
                 </button>
@@ -876,7 +876,7 @@ export function SidebarManageTabs({
                     type="button"
                     onClick={() => syncComponentToAll(comp.id)}
                     title="Update all instances across pages"
-                    className="h-7 px-2 rounded bg-cl-primary-deep text-white text-[10px] font-medium cursor-pointer"
+                    className="h-7 px-2 rounded bg-cl-primary-solid text-white text-[10px] font-medium cursor-pointer"
                   >
                     Sync All
                   </button>

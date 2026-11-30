@@ -1,16 +1,20 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-color-mode="dark"], [data-color-mode="dark"] *));
 
 /* ===================================================================
    CRAFTLINE — Unified Design Token & Material System
    =================================================================== */
 
-/* Light theme (single unified theme) */
-:root {
+/* Light theme (default) */
+:root,
+html[data-theme="light"] {
   color-scheme: light;
 
   --cl-primary: #433bff;
   --cl-primary-hover: #362ee6;
   --cl-primary-deep: #2f27ce;
+  --cl-primary-solid: #2f27ce;
+  --cl-primary-solid-hover: #362ee6;
   --cl-bg: #fbfbfe;
   --cl-surface: #ffffff;
   --cl-surface-elevated: #ffffff;
@@ -74,6 +78,8 @@ html[data-theme="dark"] {
   --cl-primary: #6366f1;
   --cl-primary-hover: #818cf8;
   --cl-primary-deep: #a5b4fc;
+  --cl-primary-solid: #4f46e5;
+  --cl-primary-solid-hover: #4338ca;
   --cl-bg: #0b101b;
   --cl-surface: #111827;
   --cl-surface-elevated: #182235;
@@ -106,123 +112,129 @@ html[data-theme="dark"] {
 }
 
 /* ===================================================================
-   GRAPHITE Theme — Premium charcoal enterprise palette
+   GRAPHITE Theme — Charcoal enterprise palette
    =================================================================== */
 html[data-theme="graphite"] {
   color-scheme: dark;
 
-  --cl-primary: #818cf8;
-  --cl-primary-hover: #a5b4fc;
-  --cl-primary-deep: #c7d2fe;
-  --cl-bg: #1a1a1f;
-  --cl-surface: #22222a;
-  --cl-surface-elevated: #2a2a34;
-  --cl-text-primary: #e8e8ed;
-  --cl-text-secondary: rgba(200, 200, 212, 0.68);
-  --cl-border: rgba(180, 180, 200, 0.14);
+  --cl-primary: #6366f1;
+  --cl-primary-hover: #818cf8;
+  --cl-primary-deep: #a5b4fc;
+  --cl-primary-solid: #4f46e5;
+  --cl-primary-solid-hover: #4338ca;
+  --cl-bg: #141418;
+  --cl-surface: #1e1e24;
+  --cl-surface-elevated: #272730;
+  --cl-text-primary: #f0f0f4;
+  --cl-text-secondary: rgba(212, 212, 222, 0.74);
+  --cl-border: rgba(203, 213, 225, 0.17);
   --cl-success: #4ade80;
   --cl-warning: #fbbf24;
   --cl-error: #f87171;
 
-  --cl-primary-10: rgba(129, 140, 248, 0.14);
-  --cl-primary-20: rgba(129, 140, 248, 0.24);
+  --cl-primary-10: rgba(99, 102, 241, 0.16);
+  --cl-primary-20: rgba(99, 102, 241, 0.26);
   --cl-success-10: rgba(74, 222, 128, 0.14);
   --cl-warning-10: rgba(251, 191, 36, 0.14);
   --cl-error-10: rgba(248, 113, 113, 0.14);
 
-  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --cl-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.5);
-  --cl-shadow-lg: 0 18px 44px -8px rgba(0, 0, 0, 0.65);
+  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --cl-shadow-md: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+  --cl-shadow-lg: 0 14px 36px -8px rgba(0, 0, 0, 0.58);
 
-  --cl-chrome-bg: rgba(26, 26, 31, 0.9);
-  --cl-elevated-bg: rgba(34, 34, 42, 0.98);
-  --cl-glass-bg: linear-gradient(180deg, rgba(42, 42, 52, 0.9) 0%, rgba(26, 26, 31, 0.82) 100%);
-  --cl-glass-border: rgba(180, 180, 200, 0.16);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --cl-chrome-bg: rgba(30, 30, 36, 0.92);
+  --cl-elevated-bg: rgba(39, 39, 48, 0.98);
+  --cl-glass-bg: linear-gradient(180deg, rgba(39, 39, 48, 0.9) 0%, rgba(20, 20, 24, 0.85) 100%);
+  --cl-glass-border: rgba(203, 213, 225, 0.18);
+  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 28px -8px rgba(0, 0, 0, 0.5);
   --cl-glass-filter: blur(18px) saturate(140%);
 
-  --cl-grid-line: rgba(180, 180, 200, 0.055);
-  --cl-atmosphere-tint: rgba(129, 140, 248, 0.07);
+  --cl-grid-line: rgba(203, 213, 225, 0.055);
+  --cl-atmosphere-tint: rgba(99, 102, 241, 0.06);
 }
 
 /* ===================================================================
-   MIDNIGHT Theme — Sophisticated navy enterprise palette
+   MIDNIGHT Theme — Navy enterprise palette
    =================================================================== */
 html[data-theme="midnight"] {
   color-scheme: dark;
 
-  --cl-primary: #60a5fa;
-  --cl-primary-hover: #93c5fd;
-  --cl-primary-deep: #bfdbfe;
-  --cl-bg: #060d1a;
-  --cl-surface: #0d1a2e;
-  --cl-surface-elevated: #122240;
+  --cl-primary: #3b82f6;
+  --cl-primary-hover: #60a5fa;
+  --cl-primary-deep: #93c5fd;
+  --cl-primary-solid: #2563eb;
+  --cl-primary-solid-hover: #1d4ed8;
+  --cl-bg: #060d1b;
+  --cl-surface: #0e1a30;
+  --cl-surface-elevated: #152442;
   --cl-text-primary: #f0f6ff;
-  --cl-text-secondary: rgba(186, 212, 255, 0.65);
-  --cl-border: rgba(96, 165, 250, 0.15);
+  --cl-text-secondary: rgba(186, 210, 245, 0.74);
+  --cl-border: rgba(147, 197, 253, 0.18);
   --cl-success: #34d399;
   --cl-warning: #fbbf24;
   --cl-error: #f87171;
 
-  --cl-primary-10: rgba(96, 165, 250, 0.14);
-  --cl-primary-20: rgba(96, 165, 250, 0.24);
+  --cl-primary-10: rgba(59, 130, 246, 0.16);
+  --cl-primary-20: rgba(59, 130, 246, 0.28);
   --cl-success-10: rgba(52, 211, 153, 0.14);
   --cl-warning-10: rgba(251, 191, 36, 0.14);
   --cl-error-10: rgba(248, 113, 113, 0.14);
 
-  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
-  --cl-shadow-md: 0 8px 24px -4px rgba(0, 10, 30, 0.6);
-  --cl-shadow-lg: 0 18px 44px -8px rgba(0, 10, 30, 0.75);
+  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.42);
+  --cl-shadow-md: 0 6px 20px -4px rgba(0, 10, 30, 0.52);
+  --cl-shadow-lg: 0 14px 36px -8px rgba(0, 10, 30, 0.65);
 
-  --cl-chrome-bg: rgba(6, 13, 26, 0.9);
-  --cl-elevated-bg: rgba(13, 26, 46, 0.98);
-  --cl-glass-bg: linear-gradient(180deg, rgba(18, 34, 64, 0.9) 0%, rgba(6, 13, 26, 0.84) 100%);
-  --cl-glass-border: rgba(96, 165, 250, 0.18);
-  --cl-glass-shadow: inset 0 1px 0 rgba(186, 212, 255, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+  --cl-chrome-bg: rgba(14, 26, 48, 0.92);
+  --cl-elevated-bg: rgba(21, 36, 66, 0.98);
+  --cl-glass-bg: linear-gradient(180deg, rgba(21, 36, 66, 0.9) 0%, rgba(6, 13, 27, 0.85) 100%);
+  --cl-glass-border: rgba(147, 197, 253, 0.18);
+  --cl-glass-shadow: inset 0 1px 0 rgba(186, 212, 255, 0.06), 0 10px 28px -8px rgba(0, 0, 0, 0.6);
   --cl-glass-filter: blur(18px) saturate(160%);
 
-  --cl-grid-line: rgba(96, 165, 250, 0.06);
-  --cl-atmosphere-tint: rgba(96, 165, 250, 0.07);
+  --cl-grid-line: rgba(147, 197, 253, 0.06);
+  --cl-atmosphere-tint: rgba(59, 130, 246, 0.07);
 }
 
 /* ===================================================================
-   WARM STONE Theme — Premium warm neutral palette
+   WARM STONE Theme — Warm neutral enterprise palette
    =================================================================== */
 html[data-theme="warmStone"] {
   color-scheme: light;
 
-  --cl-primary: #92400e;
-  --cl-primary-hover: #78350f;
-  --cl-primary-deep: #6b2d0a;
-  --cl-bg: #f5f0e8;
-  --cl-surface: #faf7f2;
-  --cl-surface-elevated: #ffffff;
-  --cl-text-primary: #1c1917;
-  --cl-text-secondary: rgba(28, 25, 23, 0.6);
-  --cl-border: rgba(146, 64, 14, 0.14);
+  --cl-primary: #9a5b25;
+  --cl-primary-hover: #7c4719;
+  --cl-primary-deep: #7c4719;
+  --cl-primary-solid: #7c4719;
+  --cl-primary-solid-hover: #653913;
+  --cl-bg: #f3ede2;
+  --cl-surface: #faf7f0;
+  --cl-surface-elevated: #fffdf9;
+  --cl-text-primary: #1f1c18;
+  --cl-text-secondary: rgba(45, 38, 30, 0.68);
+  --cl-border: rgba(120, 90, 58, 0.18);
   --cl-success: #15803d;
   --cl-warning: #b45309;
   --cl-error: #b91c1c;
 
-  --cl-primary-10: rgba(146, 64, 14, 0.1);
-  --cl-primary-20: rgba(146, 64, 14, 0.18);
-  --cl-success-10: rgba(21, 128, 61, 0.1);
-  --cl-warning-10: rgba(180, 83, 9, 0.1);
-  --cl-error-10: rgba(185, 28, 28, 0.1);
+  --cl-primary-10: rgba(154, 91, 37, 0.12);
+  --cl-primary-20: rgba(154, 91, 37, 0.22);
+  --cl-success-10: rgba(21, 128, 61, 0.11);
+  --cl-warning-10: rgba(180, 83, 9, 0.12);
+  --cl-error-10: rgba(185, 28, 28, 0.11);
 
-  --cl-shadow-sm: 0 1px 2px 0 rgba(146, 64, 14, 0.07);
-  --cl-shadow-md: 0 6px 18px -4px rgba(146, 64, 14, 0.12);
-  --cl-shadow-lg: 0 16px 40px -8px rgba(146, 64, 14, 0.16);
+  --cl-shadow-sm: 0 1px 2px 0 rgba(68, 48, 24, 0.06);
+  --cl-shadow-md: 0 6px 18px -4px rgba(68, 48, 24, 0.10);
+  --cl-shadow-lg: 0 16px 36px -8px rgba(68, 48, 24, 0.14);
 
-  --cl-chrome-bg: rgba(245, 240, 232, 0.85);
-  --cl-elevated-bg: rgba(250, 247, 242, 0.95);
-  --cl-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(245, 240, 232, 0.5) 100%);
-  --cl-glass-border: rgba(146, 64, 14, 0.14);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(146, 64, 14, 0.06), 0 10px 30px -8px rgba(146, 64, 14, 0.14);
+  --cl-chrome-bg: rgba(250, 247, 240, 0.90);
+  --cl-elevated-bg: rgba(255, 253, 249, 0.98);
+  --cl-glass-bg: linear-gradient(180deg, rgba(255, 253, 249, 0.85) 0%, rgba(243, 237, 226, 0.6) 100%);
+  --cl-glass-border: rgba(120, 90, 58, 0.18);
+  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(120, 90, 58, 0.06), 0 8px 24px -8px rgba(68, 48, 24, 0.12);
   --cl-glass-filter: blur(18px) saturate(140%);
 
-  --cl-grid-line: rgba(146, 64, 14, 0.055);
-  --cl-atmosphere-tint: rgba(245, 240, 232, 0.6);
+  --cl-grid-line: rgba(120, 90, 58, 0.06);
+  --cl-atmosphere-tint: rgba(214, 194, 165, 0.42);
 }
 
 /* ===================================================================
@@ -235,6 +247,8 @@ html[data-theme="warmStone"] {
     --cl-primary: #6366f1;
     --cl-primary-hover: #818cf8;
     --cl-primary-deep: #a5b4fc;
+    --cl-primary-solid: #4f46e5;
+    --cl-primary-solid-hover: #4338ca;
     --cl-bg: #0b101b;
     --cl-surface: #111827;
     --cl-surface-elevated: #182235;
@@ -271,6 +285,8 @@ html[data-theme="warmStone"] {
   --color-cl-primary: var(--cl-primary);
   --color-cl-primary-hover: var(--cl-primary-hover);
   --color-cl-primary-deep: var(--cl-primary-deep);
+  --color-cl-primary-solid: var(--cl-primary-solid);
+  --color-cl-primary-solid-hover: var(--cl-primary-solid-hover);
   --color-cl-bg: var(--cl-bg);
   --color-cl-surface: var(--cl-surface);
   --color-cl-surface-elevated: var(--cl-surface-elevated);
@@ -283,7 +299,7 @@ html[data-theme="warmStone"] {
   --color-cl-primary-10: var(--cl-primary-10);
   --color-cl-primary-20: var(--cl-primary-20);
   --color-cl-success-10: var(--cl-success-10);
-  --color-cl-warning-10: var(--cl-warning-10);
+  --cl-warning-10: var(--cl-warning-10);
   --color-cl-error-10: var(--cl-error-10);
 
   --shadow-cl-sm: var(--cl-shadow-sm);
@@ -319,6 +335,11 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--cl-primary-solid);
 }
 
 h1, h2, h3 {

@@ -90,7 +90,7 @@ export function ModuleEcosystem() {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="h-10 w-10 rounded-[var(--cl-radius-md)] bg-cl-primary-deep text-white flex items-center justify-center shrink-0">
+              <span className="h-10 w-10 rounded-[var(--cl-radius-md)] bg-cl-primary-solid text-white flex items-center justify-center shrink-0">
                 <Users className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
@@ -170,11 +170,16 @@ export function ModuleEcosystem() {
               className="inline-flex items-center rounded-[var(--cl-radius-md)] border border-cl-border bg-cl-bg/75 p-0.5 self-start shrink-0"
             >
               {(
-                [
-                  { id: 'all', label: `All (${MODULE_REGISTRY.length})` },
-                  { id: 'available', label: `Available (${availableCount})` },
-                  { id: 'coming_soon', label: `Planned (${plannedCount})` },
-                ] as const
+                plannedCount > 0
+                  ? ([
+                      { id: 'all', label: `All (${MODULE_REGISTRY.length})` },
+                      { id: 'available', label: `Available (${availableCount})` },
+                      { id: 'coming_soon', label: `Planned (${plannedCount})` },
+                    ] as const)
+                  : ([
+                      { id: 'all', label: `All (${MODULE_REGISTRY.length})` },
+                      { id: 'available', label: `Available (${availableCount})` },
+                    ] as const)
               ).map((seg) => (
                 <button
                   key={seg.id}

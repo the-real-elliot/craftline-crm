@@ -231,7 +231,7 @@ export function TopToolbar({
                 aria-pressed={active}
                 className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
                   active
-                    ? 'bg-cl-primary-deep text-white shadow-sm'
+                    ? 'bg-cl-primary-solid text-white shadow-sm'
                     : 'text-cl-text-secondary hover:text-cl-text-primary'
                 }`}
               >

@@ -280,15 +280,15 @@ function DashboardContent() {
                       href={mod.baseHref ?? ROUTES.MODULES}
                       target={mod.id === 'crm' ? '_blank' : undefined}
                       rel={mod.id === 'crm' ? 'noopener noreferrer' : undefined}
-                      className="group p-4 rounded-xl bg-cl-bg/50 dark:bg-white/[0.03] ring-1 ring-inset ring-cl-border/60 dark:ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:bg-cl-surface/90 dark:hover:bg-white/[0.06] hover:ring-cl-primary/40 active:scale-[0.985] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] flex flex-col justify-between gap-3"
+                      className="group p-4 rounded-xl bg-cl-bg/60 dark:bg-white/[0.03] ring-1 ring-inset ring-cl-border hover:bg-cl-surface hover:ring-cl-primary/40 active:scale-[0.985] transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] flex flex-col justify-between gap-3"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[14px] font-semibold tracking-[-0.01em] text-cl-text-primary">
                             {mod.name}
                           </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-500/20">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-cl-success-10 px-2 py-0.5 text-[11px] font-medium text-cl-success ring-1 ring-inset ring-cl-success/25">
+                            <span className="h-1.5 w-1.5 rounded-full bg-cl-success" aria-hidden="true" />
                             Active
                           </span>
                         </div>
@@ -296,7 +296,7 @@ function DashboardContent() {
                           {mod.description}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-cl-primary-deep dark:text-sky-300">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-cl-primary-deep">
                         Open module
                         <ArrowRight className="h-3 w-3 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5" />
                       </span>

@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/lib/contexts/theme-context';
 import { AuthProvider } from '@/lib/contexts/auth-context';
 import { WorkspaceProvider } from '@/lib/contexts/workspace-context';
 import { ToastProvider } from '@/components/feedback/toast';
-import { Toaster } from 'sonner';
+import { ThemedToaster } from '@/components/feedback/themed-toaster';
 import './globals.css';
 
 const inter = Inter({
@@ -31,8 +31,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  colorScheme: 'light',
-  themeColor: '#fbfbfe',
+  colorScheme: 'light dark',
 };
 
 export const metadata: Metadata = {
@@ -44,6 +43,8 @@ export const metadata: Metadata = {
     'Modular business operating ecosystem uniting CRM, operations, portals, analytics, and team management in one cohesive platform.',
 };
 
+const ANTI_FLASH_THEME_SCRIPT = `(function(){try{var v=['light','dark','system','graphite','midnight','warmStone'];var t=localStorage.getItem('craftline-theme');if(!t||v.indexOf(t)===-1)t='system';var d=t==='dark'||t==='graphite'||t==='midnight'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var m=d?'dark':'light';var el=document.documentElement;el.setAttribute('data-theme',t);el.setAttribute('data-color-mode',m);el.style.colorScheme=m;}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -51,13 +52,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${inter.variable} ${jetbrainsMono.variable} ${caveat.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      {/* Anti-flash script: reads saved theme from localStorage before first paint */}
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('craftline-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: ANTI_FLASH_THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-cl-bg text-cl-text-primary">
         <ThemeProvider>
@@ -65,7 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <WorkspaceProvider>
               <ToastProvider>
                 {children}
-                <Toaster richColors position="bottom-right" theme="light" />
+                <ThemedToaster />
               </ToastProvider>
             </WorkspaceProvider>
           </AuthProvider>

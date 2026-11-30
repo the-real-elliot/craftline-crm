@@ -339,19 +339,19 @@ export function PendingInvitationsPanel({
   return (
     <Card
       padding="lg"
-      className="border-0 rounded-2xl bg-gradient-to-b from-white/85 to-white/65 dark:from-white/[0.06] dark:to-white/[0.025] backdrop-blur-xl ring-1 ring-inset ring-cl-primary/20 dark:ring-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_14px_34px_-10px_rgba(40,127,193,0.16)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_40px_-12px_rgba(0,0,0,0.6)]"
+      className="rounded-2xl border border-cl-border bg-cl-surface shadow-cl-sm"
     >
-      <CardHeader className="border-cl-border/50 dark:border-white/[0.07] pb-4">
+      <CardHeader className="border-cl-border pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400/25 to-blue-600/20 ring-1 ring-inset ring-sky-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
-                <ShieldCheck className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cl-primary-10 ring-1 ring-inset ring-cl-primary/25">
+                <ShieldCheck className="h-3.5 w-3.5 text-cl-primary-deep" aria-hidden="true" />
               </span>
               {title}
               {eligibleInvitations.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 tabular-nums">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cl-warning-10 px-2.5 py-0.5 text-[11px] font-medium text-cl-warning ring-1 ring-inset ring-cl-warning/25 tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-cl-warning" aria-hidden="true" />
                   {eligibleInvitations.length} pending
                 </span>
               )}
@@ -416,19 +416,19 @@ export function PendingInvitationsPanel({
               return (
                 <div
                   key={inv.id}
-                  className="rounded-xl bg-cl-bg/55 dark:bg-white/[0.035] p-4 ring-1 ring-inset ring-cl-border/60 dark:ring-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_4px_16px_-6px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_24px_-8px_rgba(0,0,0,0.4)] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-cl-surface/75 dark:hover:bg-white/[0.05]"
+                  className="rounded-xl bg-cl-bg/65 p-4 ring-1 ring-inset ring-cl-border shadow-cl-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-cl-surface"
                 >
                   <div className="flex flex-col gap-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold tracking-[-0.01em] text-cl-text-primary">
-                        <Layers className="h-4 w-4 text-cl-primary-deep dark:text-sky-300 shrink-0" aria-hidden="true" />
+                        <Layers className="h-4 w-4 text-cl-primary-deep shrink-0" aria-hidden="true" />
                         {inv.workspaceName}
                       </span>
                       <span className="text-xs text-cl-text-secondary inline-flex items-center gap-1">
                         <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {inv.organizationName}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300 ring-1 ring-inset ring-sky-500/20 capitalize">
+                      <span className="inline-flex items-center rounded-full bg-cl-primary-10 px-2.5 py-0.5 text-[11px] font-medium text-cl-primary-deep ring-1 ring-inset ring-cl-primary/25 capitalize">
                         {inv.role}
                       </span>
                     </div>

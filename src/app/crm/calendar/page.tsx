@@ -528,7 +528,7 @@ function CalendarInner() {
                   >
                     <span
                       className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium tabular-nums ${
-                        isToday ? 'bg-cl-primary-deep text-white' : 'text-cl-text-primary'
+                        isToday ? 'bg-cl-primary-solid text-white' : 'text-cl-text-primary'
                       }`}
                     >
                       {cell.date.getDate()}

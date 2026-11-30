@@ -553,6 +553,79 @@ async function queryPublicDns(
   ).filter(Boolean);
 }
 
+export type DnsInspectorRecordType = 'A' | 'AAAA' | 'CNAME' | 'TXT' | 'MX' | 'NS' | 'CAA';
+
+export async function inspectPublicDnsRecords(
+  hostname: string,
+  recordType: DnsInspectorRecordType
+): Promise<{
+  hostname: string;
+  recordType: DnsInspectorRecordType;
+  records: Array<{ value: string; ttl: number | null }>;
+  resolver: string;
+}> {
+  const cleanHost = hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0]
+    .replace(/\.+$/, '');
+  if (!cleanHost) {
+    throw new AppError('Enter a valid domain or hostname to inspect.', 'hosting/invalid-host', 400);
+  }
+
+  const infra = getHostingInfrastructureConfig();
+  if (infra.verifierWorkerUrl && (recordType === 'TXT' || recordType === 'CNAME' || recordType === 'A')) {
+    try {
+      const resp = await fetch(
+        `${infra.verifierWorkerUrl}/verify-dns?name=${encodeURIComponent(cleanHost)}&type=${recordType}`,
+        { method: 'GET' }
+      );
+      if (resp.ok) {
+        const json = (await resp.json()) as { records?: string[] };
+        if (Array.isArray(json.records)) {
+          return {
+            hostname: cleanHost,
+            recordType,
+            records: json.records.map((value) => ({ value, ttl: null })),
+            resolver: 'Edge DNS Verifier',
+          };
+        }
+      }
+    } catch {
+      // Fall back cleanly to Google Public DNS-over-HTTPS
+    }
+  }
+
+  const resp = await fetch(
+    `https://dns.google/resolve?name=${encodeURIComponent(cleanHost)}&type=${recordType}`,
+    { headers: { Accept: 'application/dns-json' } }
+  );
+  if (!resp.ok) {
+    throw new AppError('DNS lookup service returned an error response.', 'hosting/dns-lookup-failed', 502);
+  }
+  const data = (await resp.json()) as {
+    Answer?: Array<{ data?: string; TTL?: number }>;
+  };
+  const records = Array.isArray(data.Answer)
+    ? data.Answer.map((ans) => ({
+        value: String(ans.data ?? '')
+          .replace(/^"+|"+$/g, '')
+          .replace(/\.+$/, '')
+          .trim(),
+        ttl: typeof ans.TTL === 'number' ? ans.TTL : null,
+      })).filter((r) => Boolean(r.value))
+    : [];
+
+  return {
+    hostname: cleanHost,
+    recordType,
+    records,
+    resolver: 'Public DNS-over-HTTPS',
+  };
+}
+
 /**
  * Runs live DNS verification checks (TXT ownership + configured A/CNAME targets) and logs
  * an immutable audit record in `webstudioDomainVerifications`.

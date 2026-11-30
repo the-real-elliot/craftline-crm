@@ -17,6 +17,9 @@ export const ROUTES = {
   BACKEND: {
     ROOT: '/backend',
   },
+  HOSTING: {
+    ROOT: '/hosting',
+  },
   FINANCE: {
     ROOT: '/finance',
   },

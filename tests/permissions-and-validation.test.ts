@@ -69,13 +69,14 @@ describe('Input Validation Utilities', () => {
 });
 
 describe('Module Registry', () => {
-  it('contains all 8 initial modules with CRM, Finance (erp), Business Portals, Website Studio, Web Analytics, Backend, and API Management available', () => {
+  it('contains all 8 initial modules with CRM, Finance (erp), Business Portals, Website Studio, Web Analytics, Hosting, Backend, and API Management available', () => {
     assert.equal(MODULE_REGISTRY.length, 8);
     const crm = getModuleById('crm');
     const erp = getModuleById('erp');
     const portals = getModuleById('portals');
     const studio = getModuleById('website-studio');
     const analytics = getModuleById('web-analytics');
+    const hosting = getModuleById('hosting');
     const apiMgmt = getModuleById('api-management');
     const backend = getModuleById('backend');
     assert.ok(crm);
@@ -83,6 +84,7 @@ describe('Module Registry', () => {
     assert.ok(portals);
     assert.ok(studio);
     assert.ok(analytics);
+    assert.ok(hosting);
     assert.ok(apiMgmt);
     assert.ok(backend);
     assert.equal(crm.status, 'available');
@@ -90,10 +92,11 @@ describe('Module Registry', () => {
     assert.equal(portals.status, 'available');
     assert.equal(studio.status, 'available');
     assert.equal(analytics.status, 'available');
+    assert.equal(hosting.status, 'available');
     assert.equal(apiMgmt.status, 'available');
     assert.equal(backend.status, 'available');
     const available = getAvailableModules().map((m) => m.id).sort();
-    assert.deepEqual(available, ['api-management', 'backend', 'crm', 'erp', 'portals', 'web-analytics', 'website-studio']);
+    assert.deepEqual(available, ['api-management', 'backend', 'crm', 'erp', 'hosting', 'portals', 'web-analytics', 'website-studio']);
     assert.ok(studio.navItems);
     assert.deepEqual(
       studio.navItems.map((n) => n.href),

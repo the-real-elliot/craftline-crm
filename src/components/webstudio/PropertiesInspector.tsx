@@ -214,7 +214,7 @@ export function PropertiesInspector() {
             <button
               type="button"
               onClick={groupSelected}
-              className="h-8 rounded-md bg-cl-primary-deep text-white font-medium cursor-pointer"
+              className="h-8 rounded-md bg-cl-primary-solid text-white font-medium cursor-pointer"
             >
               Group Selected (Ctrl+G)
             </button>
@@ -1503,7 +1503,7 @@ export function PropertiesInspector() {
                     interactions: [...(n.interactions ?? []), next],
                   }));
                 }}
-                className="inline-flex items-center gap-1 rounded bg-cl-primary-deep px-2 py-1 text-[10px] font-medium text-white cursor-pointer"
+                className="inline-flex items-center gap-1 rounded bg-cl-primary-solid px-2 py-1 text-[10px] font-medium text-white cursor-pointer"
               >
                 <Plus className="h-3 w-3" /> Add
               </button>

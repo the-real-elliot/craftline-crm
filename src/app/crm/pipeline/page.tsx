@@ -787,7 +787,7 @@ function PipelineInner() {
                       onClick={() => requestMoveDeal(detailDeal, s.id)}
                       className={`h-7 px-2.5 rounded-full text-xs font-medium border transition-colors ${
                         active
-                          ? 'bg-cl-primary-deep text-white border-cl-primary-deep'
+                          ? 'bg-cl-primary-solid text-white border-cl-primary-solid'
                           : allowed
                             ? 'border-cl-border bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary cursor-pointer'
                             : 'border-cl-border/40 text-cl-text-secondary/40 cursor-not-allowed'
