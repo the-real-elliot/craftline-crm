@@ -25,7 +25,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         ref={ref}
         id={textareaId}
         aria-invalid={Boolean(error)}
-        className={`w-full min-h-[84px] rounded-[var(--cl-radius-md)] border px-3 py-2 text-sm bg-cl-surface text-cl-text-primary placeholder:text-cl-text-secondary transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent resize-y disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`cl-input w-full min-h-[84px] rounded-[var(--cl-radius-md)] border px-3 py-2 text-sm bg-cl-surface text-cl-text-primary placeholder:text-cl-text-secondary transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent resize-y disabled:opacity-50 disabled:cursor-not-allowed ${
           error ? 'border-cl-error' : 'border-cl-border hover:border-cl-text-secondary/60'
         } ${className}`}
         {...props}

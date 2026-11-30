@@ -86,7 +86,7 @@ export function CrmColumnPicker({
         Columns
       </Button>
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 z-40 w-52 rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-2 shadow-cl-lg">
+        <div className="cl-popover-surface absolute right-0 top-full mt-1.5 z-40 w-52 rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-2 shadow-cl-lg">
           <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-cl-text-secondary">
             Visible columns
           </p>

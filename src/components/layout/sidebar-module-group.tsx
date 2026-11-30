@@ -83,9 +83,9 @@ export function SidebarModuleGroup({
         rel={module.id === 'crm' ? 'noopener noreferrer' : undefined}
         onClick={onNavigate}
         aria-current={isModuleRoute ? 'page' : undefined}
-        className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors w-full ${
+        className={`cl-nav-link flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors w-full ${
           isModuleRoute
-            ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
+            ? 'cl-nav-link-active bg-cl-primary-10 text-cl-primary-deep font-medium'
             : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
         }`}
       >
@@ -155,9 +155,9 @@ function ExpandableModuleGroup({
         onClick={handleToggle}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className={`flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors cursor-pointer w-full text-left ${
+        className={`cl-nav-link flex items-center justify-between h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors cursor-pointer w-full text-left ${
           isModuleRoute
-            ? 'text-cl-primary-deep font-medium bg-cl-primary-10/60'
+            ? 'cl-nav-link-active text-cl-primary-deep font-medium bg-cl-primary-10/60'
             : 'text-cl-text-secondary hover:bg-cl-primary-10/50 hover:text-cl-text-primary'
         }`}
       >
@@ -183,9 +183,9 @@ function ExpandableModuleGroup({
                 href={item.href}
                 tabIndex={expanded ? 0 : -1}
                 onClick={onNavigate}
-                className={`h-7 px-2.5 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
+                className={`cl-nav-link h-7 px-2.5 flex items-center rounded-[var(--cl-radius-sm)] text-xs transition-colors ${
                   active
-                    ? 'text-cl-primary-deep font-medium bg-cl-primary-10'
+                    ? 'cl-nav-link-active text-cl-primary-deep font-medium bg-cl-primary-10'
                     : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/40'
                 }`}
               >

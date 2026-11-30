@@ -89,13 +89,13 @@ export function Sheet({ open, onClose, title, description, children }: SheetProp
     >
       <div
         ref={backdropRef}
-        className="fixed inset-0 bg-black/35 backdrop-blur-xs"
+        className="cl-modal-backdrop fixed inset-0 bg-black/35 backdrop-blur-xs"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         ref={panelRef}
-        className="relative z-10 w-full max-w-lg h-full border-l border-cl-border cl-material-elevated shadow-cl-lg flex flex-col"
+        className="cl-modal-panel relative z-10 w-full max-w-lg h-full border-l border-cl-border cl-material-elevated shadow-cl-lg flex flex-col"
       >
         <div className="px-6 py-4 border-b border-cl-border flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">

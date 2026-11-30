@@ -23,7 +23,7 @@ export function CrmSubnav() {
   return (
     <nav
       aria-label="CRM quick navigation"
-      className="lg:hidden inline-flex items-center gap-1 p-1 rounded-full bg-cl-surface border border-cl-border shadow-cl-sm overflow-x-auto max-w-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      className="cl-chrome-pill lg:hidden inline-flex items-center gap-1 p-1 rounded-full bg-cl-surface border border-cl-border shadow-cl-sm overflow-x-auto max-w-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
     >
       {CRM_QUICK_TABS.map((tab) => {
         const active = pathname === tab.href;

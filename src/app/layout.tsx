@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     'Modular business operating ecosystem uniting CRM, operations, portals, analytics, and team management in one cohesive platform.',
 };
 
-const ANTI_FLASH_THEME_SCRIPT = `(function(){try{var v=['light','dark','system','graphite','midnight','warmStone'];var t=localStorage.getItem('craftline-theme');if(!t||v.indexOf(t)===-1)t='system';var d=t==='dark'||t==='graphite'||t==='midnight'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var m=d?'dark':'light';var el=document.documentElement;el.setAttribute('data-theme',t);el.setAttribute('data-color-mode',m);el.style.colorScheme=m;}catch(e){}})();`;
+const ANTI_FLASH_THEME_SCRIPT = `(function(){try{var legacy={graphite:'obsidian',warmStone:'porcelain',midnight:'espresso'};var v=['light','dark','system','obsidian','porcelain','espresso'];var c=['obsidian','porcelain','espresso'];var raw=localStorage.getItem('craftline-theme');var t=(raw&&legacy[raw])?legacy[raw]:raw;if(!t||v.indexOf(t)===-1)t='system';var d=t==='dark'||t==='obsidian'||t==='espresso'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var m=d?'dark':'light';var el=document.documentElement;el.setAttribute('data-theme',t);el.setAttribute('data-color-mode',m);if(c.indexOf(t)!==-1){el.setAttribute('data-theme-variant','custom');}else{el.removeAttribute('data-theme-variant');}el.style.colorScheme=m;}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

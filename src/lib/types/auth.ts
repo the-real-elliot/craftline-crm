@@ -23,7 +23,7 @@ export interface UserProfile {
 }
 
 export interface UserPreferences {
-  theme: 'light' | 'dark' | 'system' | 'graphite' | 'midnight' | 'warmStone';
+  theme: 'light' | 'dark' | 'system' | 'obsidian' | 'porcelain' | 'espresso';
   sidebarCollapsed: boolean;
   lastWorkspaceId: string | null;
   lastOrganizationId: string | null;

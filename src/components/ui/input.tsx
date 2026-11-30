@@ -28,7 +28,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-          className={`h-9 w-full rounded-[var(--cl-radius-md)] border px-3 text-sm bg-cl-surface text-cl-text-primary placeholder:text-cl-text-secondary transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${
+          className={`cl-input h-9 w-full rounded-[var(--cl-radius-md)] border px-3 text-sm bg-cl-surface text-cl-text-primary placeholder:text-cl-text-secondary transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed ${
             endAdornment ? 'pr-10' : ''
           } ${
             error ? 'border-cl-error' : 'border-cl-border hover:border-cl-text-secondary/60'

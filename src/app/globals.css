@@ -112,129 +112,156 @@ html[data-theme="dark"] {
 }
 
 /* ===================================================================
-   GRAPHITE Theme — Charcoal enterprise palette
+   OBSIDIAN Theme — Deep charcoal, subtle graphite lighting & glass
    =================================================================== */
-html[data-theme="graphite"] {
+html[data-theme="obsidian"] {
   color-scheme: dark;
 
-  --cl-primary: #6366f1;
-  --cl-primary-hover: #818cf8;
-  --cl-primary-deep: #a5b4fc;
-  --cl-primary-solid: #4f46e5;
-  --cl-primary-solid-hover: #4338ca;
-  --cl-bg: #141418;
-  --cl-surface: #1e1e24;
-  --cl-surface-elevated: #272730;
-  --cl-text-primary: #f0f0f4;
-  --cl-text-secondary: rgba(212, 212, 222, 0.74);
-  --cl-border: rgba(203, 213, 225, 0.17);
-  --cl-success: #4ade80;
-  --cl-warning: #fbbf24;
-  --cl-error: #f87171;
+  --cl-primary: #d4d4d8;
+  --cl-primary-hover: #e4e4e7;
+  --cl-primary-deep: #ececef;
+  --cl-primary-solid: #45454b;
+  --cl-primary-solid-hover: #53535b;
+  --cl-bg: #08080a;
+  --cl-surface: #131316;
+  --cl-surface-elevated: #1b1b20;
+  --cl-text-primary: #f4f4f6;
+  --cl-text-secondary: rgba(218, 218, 224, 0.72);
+  --cl-border: rgba(228, 228, 234, 0.13);
+  --cl-success: #45b97c;
+  --cl-warning: #d49b42;
+  --cl-error: #e06c6c;
 
-  --cl-primary-10: rgba(99, 102, 241, 0.16);
-  --cl-primary-20: rgba(99, 102, 241, 0.26);
-  --cl-success-10: rgba(74, 222, 128, 0.14);
-  --cl-warning-10: rgba(251, 191, 36, 0.14);
-  --cl-error-10: rgba(248, 113, 113, 0.14);
+  --cl-primary-10: rgba(244, 244, 246, 0.08);
+  --cl-primary-20: rgba(244, 244, 246, 0.15);
+  --cl-success-10: rgba(69, 185, 124, 0.14);
+  --cl-warning-10: rgba(212, 155, 66, 0.14);
+  --cl-error-10: rgba(224, 108, 108, 0.14);
 
-  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-  --cl-shadow-md: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
-  --cl-shadow-lg: 0 14px 36px -8px rgba(0, 0, 0, 0.58);
+  --cl-shadow-sm: 0 2px 6px -1px rgba(0, 0, 0, 0.42);
+  --cl-shadow-md: 0 10px 26px -6px rgba(0, 0, 0, 0.56);
+  --cl-shadow-lg: 0 22px 52px -12px rgba(0, 0, 0, 0.72);
 
-  --cl-chrome-bg: rgba(30, 30, 36, 0.92);
-  --cl-elevated-bg: rgba(39, 39, 48, 0.98);
-  --cl-glass-bg: linear-gradient(180deg, rgba(39, 39, 48, 0.9) 0%, rgba(20, 20, 24, 0.85) 100%);
-  --cl-glass-border: rgba(203, 213, 225, 0.18);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 28px -8px rgba(0, 0, 0, 0.5);
-  --cl-glass-filter: blur(18px) saturate(140%);
+  --cl-chrome-bg: rgba(16, 16, 19, 0.74);
+  --cl-elevated-bg: rgba(24, 24, 29, 0.80);
+  --cl-card-bg: rgba(20, 20, 24, 0.80);
+  --cl-glass-bg: linear-gradient(180deg, rgba(28, 28, 33, 0.84) 0%, rgba(15, 15, 18, 0.78) 100%);
+  --cl-glass-border: rgba(255, 255, 255, 0.14);
+  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 14px 36px -10px rgba(0, 0, 0, 0.65);
+  --cl-glass-filter: blur(20px) saturate(135%);
 
-  --cl-grid-line: rgba(203, 213, 225, 0.055);
-  --cl-atmosphere-tint: rgba(99, 102, 241, 0.06);
+  --cl-reflection: rgba(255, 255, 255, 0.085);
+  --cl-reflection-strong: rgba(255, 255, 255, 0.16);
+  --cl-card-border-hover: rgba(255, 255, 255, 0.24);
+  --cl-backdrop-scrim: rgba(4, 4, 6, 0.56);
+  --cl-ambient-layer:
+    radial-gradient(ellipse 72% 48% at 18% 0%, rgba(255, 255, 255, 0.055) 0%, transparent 66%),
+    radial-gradient(ellipse 56% 42% at 86% 100%, rgba(190, 190, 198, 0.04) 0%, transparent 68%);
+
+  --cl-grid-line: rgba(244, 244, 246, 0.045);
+  --cl-atmosphere-tint: rgba(220, 220, 228, 0.07);
 }
 
 /* ===================================================================
-   MIDNIGHT Theme — Navy enterprise palette
+   PORCELAIN Theme — Warm ivory, translucent cream & limestone depth
    =================================================================== */
-html[data-theme="midnight"] {
-  color-scheme: dark;
-
-  --cl-primary: #3b82f6;
-  --cl-primary-hover: #60a5fa;
-  --cl-primary-deep: #93c5fd;
-  --cl-primary-solid: #2563eb;
-  --cl-primary-solid-hover: #1d4ed8;
-  --cl-bg: #060d1b;
-  --cl-surface: #0e1a30;
-  --cl-surface-elevated: #152442;
-  --cl-text-primary: #f0f6ff;
-  --cl-text-secondary: rgba(186, 210, 245, 0.74);
-  --cl-border: rgba(147, 197, 253, 0.18);
-  --cl-success: #34d399;
-  --cl-warning: #fbbf24;
-  --cl-error: #f87171;
-
-  --cl-primary-10: rgba(59, 130, 246, 0.16);
-  --cl-primary-20: rgba(59, 130, 246, 0.28);
-  --cl-success-10: rgba(52, 211, 153, 0.14);
-  --cl-warning-10: rgba(251, 191, 36, 0.14);
-  --cl-error-10: rgba(248, 113, 113, 0.14);
-
-  --cl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.42);
-  --cl-shadow-md: 0 6px 20px -4px rgba(0, 10, 30, 0.52);
-  --cl-shadow-lg: 0 14px 36px -8px rgba(0, 10, 30, 0.65);
-
-  --cl-chrome-bg: rgba(14, 26, 48, 0.92);
-  --cl-elevated-bg: rgba(21, 36, 66, 0.98);
-  --cl-glass-bg: linear-gradient(180deg, rgba(21, 36, 66, 0.9) 0%, rgba(6, 13, 27, 0.85) 100%);
-  --cl-glass-border: rgba(147, 197, 253, 0.18);
-  --cl-glass-shadow: inset 0 1px 0 rgba(186, 212, 255, 0.06), 0 10px 28px -8px rgba(0, 0, 0, 0.6);
-  --cl-glass-filter: blur(18px) saturate(160%);
-
-  --cl-grid-line: rgba(147, 197, 253, 0.06);
-  --cl-atmosphere-tint: rgba(59, 130, 246, 0.07);
-}
-
-/* ===================================================================
-   WARM STONE Theme — Warm neutral enterprise palette
-   =================================================================== */
-html[data-theme="warmStone"] {
+html[data-theme="porcelain"] {
   color-scheme: light;
 
-  --cl-primary: #9a5b25;
-  --cl-primary-hover: #7c4719;
-  --cl-primary-deep: #7c4719;
-  --cl-primary-solid: #7c4719;
-  --cl-primary-solid-hover: #653913;
-  --cl-bg: #f3ede2;
-  --cl-surface: #faf7f0;
-  --cl-surface-elevated: #fffdf9;
+  --cl-primary: #6e5f4d;
+  --cl-primary-hover: #584b3b;
+  --cl-primary-deep: #4a3f32;
+  --cl-primary-solid: #564838;
+  --cl-primary-solid-hover: #45392c;
+  --cl-bg: #f4efe6;
+  --cl-surface: #fbf8f2;
+  --cl-surface-elevated: #fffdf8;
   --cl-text-primary: #1f1c18;
-  --cl-text-secondary: rgba(45, 38, 30, 0.68);
-  --cl-border: rgba(120, 90, 58, 0.18);
-  --cl-success: #15803d;
-  --cl-warning: #b45309;
-  --cl-error: #b91c1c;
+  --cl-text-secondary: rgba(44, 39, 32, 0.69);
+  --cl-border: rgba(114, 98, 78, 0.16);
+  --cl-success: #1f7a4c;
+  --cl-warning: #b06e14;
+  --cl-error: #b83b3b;
 
-  --cl-primary-10: rgba(154, 91, 37, 0.12);
-  --cl-primary-20: rgba(154, 91, 37, 0.22);
-  --cl-success-10: rgba(21, 128, 61, 0.11);
-  --cl-warning-10: rgba(180, 83, 9, 0.12);
-  --cl-error-10: rgba(185, 28, 28, 0.11);
+  --cl-primary-10: rgba(110, 95, 77, 0.11);
+  --cl-primary-20: rgba(110, 95, 77, 0.19);
+  --cl-success-10: rgba(31, 122, 76, 0.11);
+  --cl-warning-10: rgba(176, 110, 20, 0.12);
+  --cl-error-10: rgba(184, 59, 59, 0.11);
 
-  --cl-shadow-sm: 0 1px 2px 0 rgba(68, 48, 24, 0.06);
-  --cl-shadow-md: 0 6px 18px -4px rgba(68, 48, 24, 0.10);
-  --cl-shadow-lg: 0 16px 36px -8px rgba(68, 48, 24, 0.14);
+  --cl-shadow-sm: 0 2px 6px -1px rgba(72, 58, 40, 0.06);
+  --cl-shadow-md: 0 10px 24px -6px rgba(72, 58, 40, 0.11);
+  --cl-shadow-lg: 0 20px 44px -10px rgba(72, 58, 40, 0.16);
 
-  --cl-chrome-bg: rgba(250, 247, 240, 0.90);
-  --cl-elevated-bg: rgba(255, 253, 249, 0.98);
-  --cl-glass-bg: linear-gradient(180deg, rgba(255, 253, 249, 0.85) 0%, rgba(243, 237, 226, 0.6) 100%);
-  --cl-glass-border: rgba(120, 90, 58, 0.18);
-  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(120, 90, 58, 0.06), 0 8px 24px -8px rgba(68, 48, 24, 0.12);
-  --cl-glass-filter: blur(18px) saturate(140%);
+  --cl-chrome-bg: rgba(249, 245, 237, 0.74);
+  --cl-elevated-bg: rgba(253, 250, 244, 0.84);
+  --cl-card-bg: rgba(252, 249, 243, 0.85);
+  --cl-glass-bg: linear-gradient(180deg, rgba(255, 253, 248, 0.86) 0%, rgba(244, 239, 230, 0.66) 100%);
+  --cl-glass-border: rgba(114, 98, 78, 0.18);
+  --cl-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(114, 98, 78, 0.06), 0 14px 32px -10px rgba(72, 58, 40, 0.12);
+  --cl-glass-filter: blur(20px) saturate(130%);
 
-  --cl-grid-line: rgba(120, 90, 58, 0.06);
-  --cl-atmosphere-tint: rgba(214, 194, 165, 0.42);
+  --cl-reflection: rgba(255, 255, 255, 0.92);
+  --cl-reflection-strong: rgba(255, 255, 255, 0.98);
+  --cl-card-border-hover: rgba(114, 98, 78, 0.30);
+  --cl-backdrop-scrim: rgba(36, 30, 22, 0.28);
+  --cl-ambient-layer:
+    radial-gradient(ellipse 76% 52% at 15% 0%, rgba(255, 252, 245, 0.92) 0%, transparent 66%),
+    radial-gradient(ellipse 64% 48% at 88% 100%, rgba(206, 192, 170, 0.28) 0%, transparent 70%);
+
+  --cl-grid-line: rgba(114, 98, 78, 0.055);
+  --cl-atmosphere-tint: rgba(212, 197, 174, 0.38);
+}
+
+/* ===================================================================
+   ESPRESSO Theme — Roasted brown, walnut lighting & muted bronze
+   =================================================================== */
+html[data-theme="espresso"] {
+  color-scheme: dark;
+
+  --cl-primary: #c08652;
+  --cl-primary-hover: #d49c69;
+  --cl-primary-deep: #e3b78a;
+  --cl-primary-solid: #764824;
+  --cl-primary-solid-hover: #623b1c;
+  --cl-bg: #120b08;
+  --cl-surface: #1c130e;
+  --cl-surface-elevated: #261a13;
+  --cl-text-primary: #f5ede4;
+  --cl-text-secondary: rgba(232, 214, 196, 0.72);
+  --cl-border: rgba(196, 150, 108, 0.18);
+  --cl-success: #52b788;
+  --cl-warning: #d99b3c;
+  --cl-error: #e06f66;
+
+  --cl-primary-10: rgba(192, 134, 82, 0.14);
+  --cl-primary-20: rgba(192, 134, 82, 0.24);
+  --cl-success-10: rgba(82, 183, 136, 0.14);
+  --cl-warning-10: rgba(217, 155, 60, 0.15);
+  --cl-error-10: rgba(224, 111, 102, 0.15);
+
+  --cl-shadow-sm: 0 2px 6px -1px rgba(0, 0, 0, 0.45);
+  --cl-shadow-md: 0 10px 26px -6px rgba(0, 0, 0, 0.58);
+  --cl-shadow-lg: 0 22px 52px -12px rgba(0, 0, 0, 0.74);
+
+  --cl-chrome-bg: rgba(26, 17, 12, 0.74);
+  --cl-elevated-bg: rgba(36, 24, 18, 0.82);
+  --cl-card-bg: rgba(30, 20, 15, 0.80);
+  --cl-glass-bg: linear-gradient(180deg, rgba(42, 28, 20, 0.86) 0%, rgba(22, 14, 10, 0.80) 100%);
+  --cl-glass-border: rgba(212, 163, 115, 0.22);
+  --cl-glass-shadow: inset 0 1px 0 rgba(240, 204, 166, 0.10), 0 14px 36px -10px rgba(0, 0, 0, 0.68);
+  --cl-glass-filter: blur(20px) saturate(140%);
+
+  --cl-reflection: rgba(240, 204, 166, 0.10);
+  --cl-reflection-strong: rgba(240, 204, 166, 0.18);
+  --cl-card-border-hover: rgba(212, 163, 115, 0.32);
+  --cl-backdrop-scrim: rgba(10, 6, 4, 0.58);
+  --cl-ambient-layer:
+    radial-gradient(ellipse 74% 50% at 18% 0%, rgba(168, 110, 66, 0.12) 0%, transparent 66%),
+    radial-gradient(ellipse 58% 44% at 88% 100%, rgba(120, 72, 38, 0.09) 0%, transparent 68%);
+
+  --cl-grid-line: rgba(212, 163, 115, 0.055);
+  --cl-atmosphere-tint: rgba(168, 110, 66, 0.13);
 }
 
 /* ===================================================================
@@ -1133,5 +1160,276 @@ button, [role="button"] {
   }
   .cl-liger-showcase-parent:hover .cl-liger-circle4 {
     transform: translate3d(0, 0, 95px);
+  }
+}
+
+/* ===================================================================
+   IMMERSIVE CUSTOM THEMES — Scoped Exclusively to:
+   Obsidian, Porcelain, Espresso
+   (Default/Light, Dark, and System remain 100% untouched above)
+   =================================================================== */
+
+/* 1. Ambient background depth (static multi-stop lighting, zero heavy scroll repaint) */
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) body,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-app-shell {
+  background-color: var(--cl-bg);
+  background-image: var(--cl-ambient-layer);
+}
+
+/* Ensure animated word loader never shows purple in custom themes */
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-word-loader-word {
+  color: var(--cl-primary-deep);
+}
+
+/* 2. Intelligent selective blur & translucent layered surfaces for chrome/nav/overlays */
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-sidebar-surface {
+  background-color: var(--cl-chrome-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset -1px 0 0 var(--cl-reflection);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-header-surface {
+  background-color: var(--cl-chrome-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 var(--cl-reflection),
+    0 6px 24px -14px rgba(0, 0, 0, 0.24);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-chrome-pill,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-settings-nav {
+  background-color: var(--cl-chrome-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-lg);
+  padding: 0.375rem;
+  box-shadow: inset 0 1px 0 var(--cl-reflection), var(--cl-shadow-sm);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-popover-surface,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-modal-panel,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-toast-item,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tooltip-surface,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-sonner-toast] {
+  background-color: var(--cl-elevated-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--cl-reflection-strong), var(--cl-shadow-lg);
+  border-color: var(--cl-glass-border);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-modal-backdrop {
+  background-color: var(--cl-backdrop-scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* 3. Layered readable cards (no blur on body/table text so numbers & tables stay sharp) */
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-card {
+  background-color: var(--cl-card-bg);
+  box-shadow: inset 0 1px 0 var(--cl-reflection), var(--cl-shadow-sm);
+  transition:
+    border-color 180ms var(--cl-ease-out),
+    box-shadow 200ms var(--cl-ease-out),
+    transform 180ms var(--cl-ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-card:hover {
+    border-color: var(--cl-card-border-hover);
+    box-shadow: inset 0 1px 0 var(--cl-reflection-strong), var(--cl-shadow-md);
+  }
+}
+
+/* 4. Micro-interactions — buttons, inputs, nav items, tabs, dropdowns, tooltips */
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn {
+  transition:
+    transform 140ms var(--cl-ease-ui),
+    box-shadow 180ms var(--cl-ease-out),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px var(--cl-reflection),
+    var(--cl-shadow-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn-primary:hover:not(:disabled) {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      var(--cl-shadow-md);
+  }
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-input:focus,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-select-trigger:focus-visible {
+  border-color: var(--cl-primary);
+  box-shadow:
+    0 0 0 3px var(--cl-primary-10),
+    inset 0 1px 0 var(--cl-reflection);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-nav-link {
+  transition:
+    background-color 160ms var(--cl-ease-out),
+    color 160ms var(--cl-ease-out),
+    box-shadow 180ms var(--cl-ease-out),
+    transform 160ms var(--cl-ease-ui);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-nav-link-active {
+  box-shadow:
+    inset 2.5px 0 0 var(--cl-primary),
+    inset 0 1px 0 var(--cl-reflection);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-nav-link:not(.cl-nav-link-active):hover {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tab-item {
+  transition:
+    background-color 160ms var(--cl-ease-out),
+    color 160ms var(--cl-ease-out),
+    box-shadow 180ms var(--cl-ease-out),
+    transform 140ms var(--cl-ease-ui);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tab-item-active {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--cl-shadow-sm);
+}
+
+/* 5. Controlled Motion: page enter, tab switch, dropdown/tooltip/toast, single-shot scroll reveal */
+@keyframes clCustomPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes clCustomTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes clCustomRevealIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes clCustomPopoverIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes clCustomToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-page-stage.cl-page-enter {
+  animation: clCustomPageEnter 240ms var(--cl-ease-out) both;
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tab-stage {
+  animation: clCustomTabEnter 200ms var(--cl-ease-out) both;
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-popover-surface,
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tooltip-surface {
+  animation: clCustomPopoverIn 150ms var(--cl-ease-out) both;
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-toast-item {
+  animation: clCustomToastIn 200ms var(--cl-ease-out) both;
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-cl-reveal="pending"] {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+
+:is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-cl-reveal="visible"] {
+  animation: clCustomRevealIn 280ms var(--cl-ease-out) var(--cl-reveal-delay, 0ms) both;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-sidebar-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-header-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-chrome-pill,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-settings-nav,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-popover-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-modal-panel,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-toast-item,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tooltip-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-sonner-toast] {
+    background-color: var(--cl-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-page-stage,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tab-stage,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-popover-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tooltip-surface,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-toast-item,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-cl-reveal="pending"],
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) [data-cl-reveal="visible"] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-card,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-btn,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-nav-link,
+  :is(html[data-theme="obsidian"], html[data-theme="porcelain"], html[data-theme="espresso"]) .cl-tab-item {
+    transition: none !important;
   }
 }

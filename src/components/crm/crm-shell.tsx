@@ -52,6 +52,7 @@ import { CrmDataProvider, useCrmData } from '@/components/crm/crm-data-context';
 import { useTheme } from '@/lib/contexts/theme-context';
 import { updateUserPreferences } from '@/lib/services/user-service';
 import { formatRelativeTime } from '@/lib/utils/format';
+import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
 import './crm-theme.css';
 
 interface CrmNavSection {
@@ -140,6 +141,9 @@ function CrmShellInner({ children }: { children: ReactNode }) {
 
   const quickAddRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useCustomThemeMotion(mainRef, pathname);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -423,9 +427,9 @@ function CrmShellInner({ children }: { children: ReactNode }) {
                   onClick={() => setMobileOpen(false)}
                   aria-current={active ? 'page' : undefined}
                   title={collapsed ? item.label : undefined}
-                  className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-[13px] transition-colors ${
+                  className={`cl-nav-link flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-[13px] transition-colors ${
                     active
-                      ? 'bg-cl-primary-10 text-cl-primary-deep font-semibold'
+                      ? 'cl-nav-link-active bg-cl-primary-10 text-cl-primary-deep font-semibold'
                       : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
                   }`}
                 >
@@ -488,11 +492,11 @@ function CrmShellInner({ children }: { children: ReactNode }) {
   return (
     <div
       data-crm-theme={crmTheme}
-      className="crm-workspace min-h-screen flex bg-cl-bg text-cl-text-primary transition-colors duration-200"
+      className="cl-app-shell crm-workspace min-h-screen flex bg-cl-bg text-cl-text-primary transition-colors duration-200"
     >
       {/* Desktop CRM Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
+        className={`cl-sidebar-surface hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
           collapsed ? 'w-[68px]' : 'w-[252px]'
         }`}
       >
@@ -503,11 +507,11 @@ function CrmShellInner({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            className="cl-modal-backdrop fixed inset-0 bg-black/45 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-[256px] max-w-[85vw] cl-material-elevated border-r border-cl-border h-full z-10 shadow-cl-lg">
+          <aside className="cl-sidebar-surface relative w-[256px] max-w-[85vw] cl-material-elevated border-r border-cl-border h-full z-10 shadow-cl-lg">
             {sidebarBody}
           </aside>
         </div>
@@ -515,7 +519,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-14 cl-material-chrome border-b border-cl-border px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="cl-header-surface sticky top-0 z-30 h-14 cl-material-chrome border-b border-cl-border px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -564,7 +568,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
                   <span className="hidden sm:inline">Quick Add</span>
                 </Button>
                 {quickAddOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 z-40 w-48 rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-1.5 shadow-cl-lg">
+                  <div className="cl-popover-surface absolute right-0 top-full mt-1.5 z-40 w-48 rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-1.5 shadow-cl-lg">
                     {[
                       { label: 'New Lead', href: `${ROUTES.CRM.LEADS}?new=1` },
                       { label: 'New Account', href: `${ROUTES.CRM.ACCOUNTS}?new=1` },
@@ -628,7 +632,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-full mt-1.5 z-40 w-80 max-w-[90vw] rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-3 shadow-cl-lg">
+                <div className="cl-popover-surface absolute right-0 top-full mt-1.5 z-40 w-80 max-w-[90vw] rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-3 shadow-cl-lg">
                   <div className="flex items-center justify-between pb-2 border-b border-cl-border">
                     <span className="text-xs font-semibold text-cl-text-primary">Notifications</span>
                     <Link
@@ -677,7 +681,9 @@ function CrmShellInner({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main ref={mainRef} className="cl-page-stage flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          {children}
+        </main>
       </div>
 
       {/* Global CRM Command Palette */}

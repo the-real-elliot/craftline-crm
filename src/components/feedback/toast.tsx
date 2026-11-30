@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-[var(--cl-radius-lg)] border cl-material-elevated px-3.5 py-3 shadow-cl-md ${borderColors[toast.type]}`}
+              className={`cl-toast-item pointer-events-auto flex items-start gap-2.5 rounded-[var(--cl-radius-lg)] border cl-material-elevated px-3.5 py-3 shadow-cl-md ${borderColors[toast.type]}`}
               role="alert"
             >
               <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${iconColors[toast.type]}`} aria-hidden="true" />

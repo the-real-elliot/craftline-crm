@@ -138,7 +138,7 @@ function TrendChart({
               onMouseLeave={() => setHoveredIdx(null)}
             >
               {isHovered && (
-                <div className="absolute -top-2 z-10 px-2 py-1 rounded bg-cl-surface text-cl-text-primary border border-cl-border text-[11px] font-medium whitespace-nowrap shadow-md pointer-events-none">
+                <div className="cl-tooltip-surface absolute -top-2 z-10 px-2 py-1 rounded bg-cl-surface text-cl-text-primary border border-cl-border text-[11px] font-medium whitespace-nowrap shadow-md pointer-events-none">
                   {pt.date}: {val.toLocaleString()}
                 </div>
               )}

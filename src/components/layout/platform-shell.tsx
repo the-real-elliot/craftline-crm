@@ -37,6 +37,7 @@ import { getModuleById } from '@/lib/constants/modules';
 import { createWorkspace } from '@/lib/services/workspace-service';
 import { subscribeToUserUnreadNotifications } from '@/lib/services/notification-service';
 import { validateWorkspaceName } from '@/lib/utils/validation';
+import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
 
 gsap.registerPlugin(useGSAP);
 
@@ -90,6 +91,9 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   const searchListRef = useRef<HTMLDivElement>(null);
   const drawerPanelRef = useRef<HTMLElement>(null);
   const drawerScrimRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useCustomThemeMotion(mainRef, pathname);
 
   const unreadScopeKey = user?.uid
     ? `${user.uid}:${currentWorkspace?.id ?? 'none'}`
@@ -316,9 +320,9 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors ${
+              className={`cl-nav-link flex items-center gap-2.5 h-8 px-2.5 rounded-[var(--cl-radius-md)] text-sm transition-colors ${
                 active
-                  ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
+                  ? 'cl-nav-link-active bg-cl-primary-10 text-cl-primary-deep font-medium'
                   : 'text-cl-text-secondary hover:bg-cl-primary-10/60 hover:text-cl-text-primary'
               }`}
               title={
@@ -417,10 +421,10 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-cl-bg text-cl-text-primary">
+    <div className="cl-app-shell min-h-screen flex bg-cl-bg text-cl-text-primary">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 transition-[width] duration-[var(--cl-duration-normal)] ${
+        className={`cl-sidebar-surface hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 transition-[width] duration-[var(--cl-duration-normal)] ${
           collapsed ? 'w-16' : 'w-[260px]'
         }`}
       >
@@ -432,13 +436,13 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
             ref={drawerScrimRef}
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            className="cl-modal-backdrop fixed inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
           <aside
             ref={drawerPanelRef}
-            className="relative w-[260px] max-w-[85vw] cl-material-elevated border-r border-cl-border h-full z-10 shadow-cl-lg"
+            className="cl-sidebar-surface relative w-[260px] max-w-[85vw] cl-material-elevated border-r border-cl-border h-full z-10 shadow-cl-lg"
           >
             {sidebarContent}
           </aside>
@@ -448,7 +452,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Clean Sticky Header */}
-        <header className="sticky top-0 z-30 h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="cl-header-surface sticky top-0 z-30 h-14 border-b border-cl-border bg-cl-surface px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -527,7 +531,9 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
           </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main ref={mainRef} className="cl-page-stage flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          {children}
+        </main>
       </div>
 
       {/* Global Command Palette Search */}

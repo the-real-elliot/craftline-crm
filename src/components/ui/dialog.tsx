@@ -100,13 +100,13 @@ export function Dialog({
     >
       <div
         ref={backdropRef}
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+        className="cl-modal-backdrop fixed inset-0 bg-black/40 backdrop-blur-xs"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         ref={contentRef}
-        className={`relative z-10 ${widthStyles[maxWidth]} w-full rounded-[var(--cl-radius-xl)] border border-cl-border cl-material-elevated p-5 shadow-cl-lg max-h-[90vh] overflow-y-auto`}
+        className={`cl-modal-panel relative z-10 ${widthStyles[maxWidth]} w-full rounded-[var(--cl-radius-xl)] border border-cl-border cl-material-elevated p-5 shadow-cl-lg max-h-[90vh] overflow-y-auto`}
       >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>

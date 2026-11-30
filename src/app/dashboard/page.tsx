@@ -157,7 +157,7 @@ function DashboardContent() {
       {/* Summary Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Organization Card */}
-        <div className="rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
+        <div className="cl-card rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cl-bg border border-cl-border text-cl-text-secondary">
@@ -185,7 +185,7 @@ function DashboardContent() {
         </div>
 
         {/* Active Workspace Card */}
-        <div className="rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
+        <div className="cl-card rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cl-bg border border-cl-border text-cl-text-secondary">
@@ -212,7 +212,7 @@ function DashboardContent() {
         </div>
 
         {/* Active Modules Card */}
-        <div className="rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
+        <div className="cl-card rounded-[var(--cl-radius-lg)] bg-cl-surface border border-cl-border p-5 shadow-cl-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cl-bg border border-cl-border text-cl-text-secondary">

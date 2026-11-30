@@ -603,7 +603,7 @@ export function HostingConsole() {
 
         {/* Navigation Tabs */}
         <div
-          className="flex flex-wrap items-center gap-1.5 border-b border-cl-border pb-3"
+          className="cl-tab-bar flex flex-wrap items-center gap-1.5 border-b border-cl-border pb-3"
           role="tablist"
           aria-label="Hosting workspace views"
         >
@@ -617,9 +617,9 @@ export function HostingConsole() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--cl-radius-md)] text-sm font-medium transition-colors cursor-pointer ${
+                className={`cl-tab-item inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--cl-radius-md)] text-sm font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-cl-primary-solid text-white'
+                    ? 'cl-tab-item-active bg-cl-primary-solid text-white'
                     : 'text-cl-text-secondary hover:text-cl-text-primary hover:bg-cl-primary-10/60'
                 }`}
               >
@@ -630,6 +630,7 @@ export function HostingConsole() {
           })}
         </div>
 
+        <div key={activeTab} className="cl-tab-stage">
         {/* OVERVIEW TAB */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
@@ -1676,6 +1677,7 @@ export function HostingConsole() {
             </Card>
           </div>
         )}
+        </div>
 
         {/* Delete Domain Confirmation Dialog */}
         <Dialog

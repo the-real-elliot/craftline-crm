@@ -41,7 +41,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-col md:flex-row gap-6 items-start">
           <nav
             aria-label="Settings sections"
-            className="w-full md:w-56 shrink-0 flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0"
+            className="cl-settings-nav w-full md:w-56 shrink-0 flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0"
           >
             {SETTINGS_NAV.map((item) => {
               const Icon = item.icon;
@@ -50,9 +50,9 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2.5 h-8 px-3 rounded-[var(--cl-radius-md)] text-sm whitespace-nowrap transition-colors ${
+                  className={`cl-nav-link flex items-center gap-2.5 h-8 px-3 rounded-[var(--cl-radius-md)] text-sm whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-cl-primary-10 text-cl-primary-deep font-medium'
+                      ? 'cl-nav-link-active bg-cl-primary-10 text-cl-primary-deep font-medium'
                       : 'text-cl-text-secondary hover:bg-cl-primary-10/50 hover:text-cl-text-primary'
                   }`}
                 >
@@ -63,7 +63,9 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div className="flex-1 w-full min-w-0">{children}</div>
+          <div key={pathname} className="cl-tab-stage flex-1 w-full min-w-0">
+            {children}
+          </div>
         </div>
       </div>
     </PlatformShell>

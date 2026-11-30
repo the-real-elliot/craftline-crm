@@ -1,6 +1,6 @@
 'use client';
 
-import { Monitor, Moon, Sun, Check, Layers, Anchor, Coffee } from 'lucide-react';
+import { Monitor, Moon, Sun, Check, Layers, Landmark, Coffee } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTheme, type ThemeMode } from '@/lib/contexts/theme-context';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -52,37 +52,37 @@ const THEME_OPTIONS: {
     previewText: 'text-[#f1f5f9]',
   },
   {
-    value: 'graphite',
-    label: 'Graphite',
-    description: 'Charcoal enterprise surface',
+    value: 'obsidian',
+    label: 'Obsidian',
+    description: 'Deep charcoal & graphite depth',
     icon: Layers,
-    previewBg: 'bg-[#141418]',
-    previewSidebar: 'bg-[#1e1e24] border-r border-[#cbd5e1]/18',
-    previewCard: 'bg-[#1e1e24] border-[#cbd5e1]/18',
-    previewAccent: 'bg-[#6366f1]',
-    previewText: 'text-[#f0f0f4]',
+    previewBg: 'bg-[#08080a]',
+    previewSidebar: 'bg-[#101013]/85 border-r border-white/12',
+    previewCard: 'bg-[#151519] border-white/14',
+    previewAccent: 'bg-[#d4d4d8]',
+    previewText: 'text-[#f4f4f6]',
   },
   {
-    value: 'midnight',
-    label: 'Midnight',
-    description: 'Navy slate enterprise theme',
-    icon: Anchor,
-    previewBg: 'bg-[#060d1b]',
-    previewSidebar: 'bg-[#0e1a30] border-r border-[#93c5fd]/20',
-    previewCard: 'bg-[#0e1a30] border-[#93c5fd]/20',
-    previewAccent: 'bg-[#3b82f6]',
-    previewText: 'text-[#f0f6ff]',
-  },
-  {
-    value: 'warmStone',
-    label: 'Warm Stone',
-    description: 'Warm ivory & neutral bronze',
-    icon: Coffee,
-    previewBg: 'bg-[#f3ede2]',
-    previewSidebar: 'bg-[#faf7f0] border-r border-[#785a3a]/18',
-    previewCard: 'bg-[#faf7f0] border-[#785a3a]/18',
-    previewAccent: 'bg-[#9a5b25]',
+    value: 'porcelain',
+    label: 'Porcelain',
+    description: 'Warm ivory & translucent cream',
+    icon: Landmark,
+    previewBg: 'bg-[#f4efe6]',
+    previewSidebar: 'bg-[#f9f5ed]/85 border-r border-[#72624e]/16',
+    previewCard: 'bg-[#fbf8f2] border-[#72624e]/16',
+    previewAccent: 'bg-[#6e5f4d]',
     previewText: 'text-[#1f1c18]',
+  },
+  {
+    value: 'espresso',
+    label: 'Espresso',
+    description: 'Roasted walnut & muted bronze',
+    icon: Coffee,
+    previewBg: 'bg-[#120b08]',
+    previewSidebar: 'bg-[#1a110c]/85 border-r border-[#d4a373]/20',
+    previewCard: 'bg-[#1e140f] border-[#d4a373]/20',
+    previewAccent: 'bg-[#c08652]',
+    previewText: 'text-[#f5ede4]',
   },
 ];
 

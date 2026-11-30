@@ -15,49 +15,43 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { getFirebaseAuth } from '@/lib/firebase/auth';
 import { getUserPreferences } from '@/lib/services/user-service';
 
-export type ThemeMode =
-  | 'light'
-  | 'dark'
-  | 'system'
-  | 'graphite'
-  | 'midnight'
-  | 'warmStone';
+import {
+  THEME_STORAGE_KEY,
+  isCustomTheme,
+  isValidTheme,
+  normalizeThemePreference,
+  resolveColorMode,
+  type CustomThemeMode,
+  type ThemeMode,
+} from '@/lib/theme/theme-config';
 
-const VALID_THEMES: readonly ThemeMode[] = [
-  'light',
-  'dark',
-  'system',
-  'graphite',
-  'midnight',
-  'warmStone',
-];
-
-export const THEME_STORAGE_KEY = 'craftline-theme';
-
-export function isValidTheme(value: unknown): value is ThemeMode {
-  return typeof value === 'string' && VALID_THEMES.includes(value as ThemeMode);
-}
-
-export function resolveColorMode(
-  theme: ThemeMode,
-  systemPrefersDark: boolean
-): 'light' | 'dark' {
-  if (theme === 'system') return systemPrefersDark ? 'dark' : 'light';
-  if (theme === 'dark' || theme === 'graphite' || theme === 'midnight') return 'dark';
-  return 'light';
-}
+export {
+  THEME_STORAGE_KEY,
+  isCustomTheme,
+  isValidTheme,
+  normalizeThemePreference,
+  resolveColorMode,
+  type CustomThemeMode,
+  type ThemeMode,
+};
 
 function applyThemeToDocument(theme: ThemeMode, colorMode: 'light' | 'dark'): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-color-mode', colorMode);
+  if (isCustomTheme(theme)) {
+    root.setAttribute('data-theme-variant', 'custom');
+  } else {
+    root.removeAttribute('data-theme-variant');
+  }
   root.style.colorScheme = colorMode;
 }
 
 interface ThemeContextValue {
   theme: ThemeMode;
   resolvedTheme: 'light' | 'dark';
+  isCustom: boolean;
   setTheme: (theme: ThemeMode) => void;
 }
 
@@ -82,12 +76,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     let initial: ThemeMode = 'system';
     try {
-      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (isValidTheme(stored)) {
+      const stored = normalizeThemePreference(window.localStorage.getItem(THEME_STORAGE_KEY));
+      if (stored) {
         initial = stored;
+        window.localStorage.setItem(THEME_STORAGE_KEY, stored);
       } else {
-        const attr = document.documentElement.getAttribute('data-theme');
-        if (isValidTheme(attr)) initial = attr;
+        const attr = normalizeThemePreference(document.documentElement.getAttribute('data-theme'));
+        if (attr) initial = attr;
       }
     } catch {
       // Ignore storage read errors in restricted contexts
@@ -113,8 +108,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Cross-tab synchronization (e.g. Settings tab updating open CRM tab)
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === THEME_STORAGE_KEY && isValidTheme(e.newValue)) {
-        setThemeState(e.newValue);
+      if (e.key === THEME_STORAGE_KEY) {
+        const normalized = normalizeThemePreference(e.newValue);
+        if (normalized) setThemeState(normalized);
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -125,6 +121,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => resolveColorMode(theme, systemPrefersDark),
     [theme, systemPrefersDark]
   );
+
+  const isCustom = useMemo(() => isCustomTheme(theme), [theme]);
 
   useEffect(() => {
     if (!initializedRef.current) return;
@@ -155,17 +153,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       try {
         const prefs = await getUserPreferences(firebaseUser.uid);
         if (cancelled || userChangedDuringSessionRef.current) return;
-        if (isValidTheme(prefs.theme)) {
-          setThemeState(prefs.theme);
+        const normalized = normalizeThemePreference(prefs.theme);
+        if (normalized) {
+          setThemeState(normalized);
           applyThemeToDocument(
-            prefs.theme,
+            normalized,
             resolveColorMode(
-              prefs.theme,
+              normalized,
               Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
             )
           );
           try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, prefs.theme);
+            window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
           } catch {
             // Ignore storage write errors
           }
@@ -182,26 +181,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = useCallback((nextTheme: ThemeMode) => {
-    if (!isValidTheme(nextTheme)) return;
+    const normalized = normalizeThemePreference(nextTheme);
+    if (!normalized) return;
     initializedRef.current = true;
     userChangedDuringSessionRef.current = true;
     const prefersDark = Boolean(
       typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-color-scheme: dark)').matches
     );
-    const nextMode = resolveColorMode(nextTheme, prefersDark);
-    applyThemeToDocument(nextTheme, nextMode);
+    const nextMode = resolveColorMode(normalized, prefersDark);
+    applyThemeToDocument(normalized, nextMode);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
     } catch {
       // Ignore storage write errors
     }
-    setThemeState(nextTheme);
+    setThemeState(normalized);
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, resolvedTheme, setTheme }),
-    [theme, resolvedTheme, setTheme]
+    () => ({ theme, resolvedTheme, isCustom, setTheme }),
+    [theme, resolvedTheme, isCustom, setTheme]
   );
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

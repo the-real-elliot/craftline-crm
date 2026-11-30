@@ -190,7 +190,7 @@ export function Select({
           zIndex: 90,
           ...(coords.openUpward ? { bottom: coords.bottom } : { top: coords.top }),
         }}
-        className="overflow-y-auto rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-1 shadow-cl-lg origin-top"
+        className="cl-popover-surface overflow-y-auto rounded-[var(--cl-radius-lg)] border border-cl-border cl-material-elevated p-1 shadow-cl-lg origin-top"
       >
         {placeholder && (
           <li role="option" aria-selected={value === ''}>
@@ -259,7 +259,7 @@ export function Select({
           }
         }}
         onKeyDown={handleKeyDown}
-        className={`h-9 w-full flex items-center justify-between gap-2 rounded-[var(--cl-radius-md)] border bg-cl-surface px-3 text-sm text-left transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+        className={`cl-input cl-select-trigger h-9 w-full flex items-center justify-between gap-2 rounded-[var(--cl-radius-md)] border bg-cl-surface px-3 text-sm text-left transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-cl-primary focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
           error ? 'border-cl-error' : 'border-cl-border hover:border-cl-text-secondary/60'
         } ${selectedOption ? 'text-cl-text-primary' : 'text-cl-text-secondary'} ${className}`}
       >

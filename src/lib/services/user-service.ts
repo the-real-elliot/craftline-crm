@@ -8,6 +8,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
+import { normalizeThemePreference } from '@/lib/theme/theme-config';
 import type { UserPreferences, UserProfile } from '@/lib/types/auth';
 
 function toDate(value: unknown): Date {
@@ -122,9 +123,9 @@ export async function getUserPreferences(uid: string): Promise<UserPreferences> 
 
   const data = snap.data();
   const notif = (data.notificationSettings ?? {}) as Record<string, unknown>;
-  const validThemes = ['light', 'dark', 'system', 'graphite', 'midnight', 'warmStone'];
+  const normalizedTheme = normalizeThemePreference(data.theme) ?? 'system';
   return {
-    theme: validThemes.includes(data.theme) ? data.theme : 'system',
+    theme: normalizedTheme,
     sidebarCollapsed: Boolean(data.sidebarCollapsed),
     lastWorkspaceId: typeof data.lastWorkspaceId === 'string' ? data.lastWorkspaceId : null,
     lastOrganizationId: typeof data.lastOrganizationId === 'string' ? data.lastOrganizationId : null,
