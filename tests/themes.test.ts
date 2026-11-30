@@ -69,7 +69,10 @@ describe('Custom Themes & Isolation Guards', () => {
     assert.ok(customSection.includes('prefers-reduced-transparency: reduce'));
     assert.equal(customSection.includes('cursor: url('), false);
 
-    // Extract the three custom theme variable blocks and ensure no purple/navy/bright-blue tokens exist
+    // Every custom theme defines zero purple/navy/bright-blue/neon tokens and supports reduced motion & 3D transitions
+    assert.ok(css.includes('clRoute3dBlurEnter'));
+    assert.ok(css.includes('clTab3dBlurEnter'));
+    assert.ok(css.includes('perspective('));
     for (const themeName of ['obsidian', 'porcelain', 'espresso']) {
       const match = css.match(new RegExp(`html\\[data-theme="${themeName}"\\]\\s*\\{([\\s\\S]*?)\\}`));
       assert.ok(match, `Missing block for ${themeName}`);

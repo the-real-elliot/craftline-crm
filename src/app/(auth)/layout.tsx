@@ -8,6 +8,7 @@ import { useGSAP } from '@gsap/react';
 import { ROUTES } from '@/lib/constants/routes';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { ThemedBackground } from '@/components/ui/themed-background';
+import { usePendingStageTransition } from '@/components/layout/route-transition';
 
 gsap.registerPlugin(useGSAP);
 
@@ -15,6 +16,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isWide = pathname === ROUTES.LOGIN;
   const layoutRef = useRef<HTMLDivElement>(null);
+  const authMainRef = useRef<HTMLElement>(null);
+
+  usePendingStageTransition(authMainRef, pathname ?? '/login');
 
   useGSAP(
     () => {
@@ -73,7 +77,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </header>
       </div>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
+      <main
+        ref={authMainRef}
+        data-cl-page-stage="true"
+        data-cl-pathname={pathname ?? '/login'}
+        className="cl-page-stage relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6"
+      >
         <div className={`w-full ${isWide ? 'max-w-5xl' : 'max-w-md'}`}>{children}</div>
       </main>
 

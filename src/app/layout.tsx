@@ -6,6 +6,7 @@ import { AuthProvider } from '@/lib/contexts/auth-context';
 import { WorkspaceProvider } from '@/lib/contexts/workspace-context';
 import { ToastProvider } from '@/components/feedback/toast';
 import { ThemedToaster } from '@/components/feedback/themed-toaster';
+import { RouteTransitionCoordinator } from '@/components/layout/route-transition';
 import './globals.css';
 
 const inter = Inter({
@@ -60,7 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <AuthProvider>
             <WorkspaceProvider>
               <ToastProvider>
-                {children}
+                <RouteTransitionCoordinator>{children}</RouteTransitionCoordinator>
                 <ThemedToaster />
               </ToastProvider>
             </WorkspaceProvider>

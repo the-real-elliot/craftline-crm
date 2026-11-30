@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -28,6 +28,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PlatformShell } from '@/components/layout/platform-shell';
+import { useTabStageTransition } from '@/components/layout/route-transition';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -143,6 +144,9 @@ export function HostingConsole() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = parseHostingTab(searchParams.get('tab'));
+  const tabStageRef = useRef<HTMLDivElement>(null);
+
+  useTabStageTransition(tabStageRef, activeTab);
 
   const { user } = useAuth();
   const { currentOrganization, currentWorkspace, workspaceModules } = useWorkspace();
@@ -630,7 +634,7 @@ export function HostingConsole() {
           })}
         </div>
 
-        <div key={activeTab} className="cl-tab-stage">
+        <div ref={tabStageRef} className="cl-tab-stage">
         {/* OVERVIEW TAB */}
         {activeTab === 'overview' && (
           <div className="space-y-6">

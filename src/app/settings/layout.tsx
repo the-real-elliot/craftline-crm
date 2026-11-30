@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PlatformShell } from '@/components/layout/platform-shell';
+import { useTabStageTransition } from '@/components/layout/route-transition';
 import { ROUTES } from '@/lib/constants/routes';
 
 const SETTINGS_NAV = [
@@ -27,6 +28,9 @@ const SETTINGS_NAV = [
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useTabStageTransition(panelRef, pathname);
 
   return (
     <PlatformShell>
@@ -63,7 +67,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div key={pathname} className="cl-tab-stage flex-1 w-full min-w-0">
+          <div ref={panelRef} className="cl-tab-stage flex-1 w-full min-w-0">
             {children}
           </div>
         </div>

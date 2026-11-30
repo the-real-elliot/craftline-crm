@@ -53,6 +53,7 @@ import { useTheme } from '@/lib/contexts/theme-context';
 import { updateUserPreferences } from '@/lib/services/user-service';
 import { formatRelativeTime } from '@/lib/utils/format';
 import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
+import { usePendingStageTransition } from '@/components/layout/route-transition';
 import './crm-theme.css';
 
 interface CrmNavSection {
@@ -144,6 +145,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
 
   useCustomThemeMotion(mainRef, pathname);
+  usePendingStageTransition(mainRef, pathname);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -681,7 +683,12 @@ function CrmShellInner({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main ref={mainRef} className="cl-page-stage flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main
+          ref={mainRef}
+          data-cl-page-stage="true"
+          data-cl-pathname={pathname}
+          className="cl-page-stage flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto"
+        >
           {children}
         </main>
       </div>

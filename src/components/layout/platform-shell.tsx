@@ -38,6 +38,7 @@ import { createWorkspace } from '@/lib/services/workspace-service';
 import { subscribeToUserUnreadNotifications } from '@/lib/services/notification-service';
 import { validateWorkspaceName } from '@/lib/utils/validation';
 import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
+import { usePendingStageTransition } from '@/components/layout/route-transition';
 
 gsap.registerPlugin(useGSAP);
 
@@ -94,6 +95,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
 
   useCustomThemeMotion(mainRef, pathname);
+  usePendingStageTransition(mainRef, pathname);
 
   const unreadScopeKey = user?.uid
     ? `${user.uid}:${currentWorkspace?.id ?? 'none'}`
@@ -531,7 +533,12 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
           </header>
 
         {/* Page Content */}
-        <main ref={mainRef} className="cl-page-stage flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        <main
+          ref={mainRef}
+          data-cl-page-stage="true"
+          data-cl-pathname={pathname}
+          className="cl-page-stage flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto"
+        >
           {children}
         </main>
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, type RefObject } from 'react';
 import { useTheme } from '@/lib/contexts/theme-context';
+import { hasActivePendingTransition } from '@/components/layout/route-transition';
 
 const REVEAL_SELECTOR = [
   '.cl-card',
@@ -29,7 +30,6 @@ function collectRevealTargets(container: HTMLElement): HTMLElement[] {
 
 function clearRevealState(container: HTMLElement | null): void {
   if (!container) return;
-  container.classList.remove('cl-page-enter');
   const tagged = container.querySelectorAll<HTMLElement>('[data-cl-reveal]');
   for (const el of tagged) {
     el.removeAttribute('data-cl-reveal');
@@ -38,9 +38,9 @@ function clearRevealState(container: HTMLElement | null): void {
 }
 
 /**
- * Attaches GPU-composited page transition + single-shot IntersectionObserver scroll reveals
+ * Attaches GPU-composited single-shot IntersectionObserver scroll reveals
  * strictly when Obsidian, Porcelain, or Espresso is active and reduced motion is off.
- * Light, Dark, and System modes receive zero DOM mutations or motion overrides.
+ * Light, Dark, and System modes receive zero scroll-reveal DOM mutations.
  */
 export function useCustomThemeMotion(
   containerRef: RefObject<HTMLElement | null>,
@@ -58,10 +58,7 @@ export function useCustomThemeMotion(
       return;
     }
 
-    // Subtle single-pass page entrance transition on navigation
-    container.classList.remove('cl-page-enter');
-    void container.offsetWidth;
-    container.classList.add('cl-page-enter');
+    const skipAboveFoldFade = hasActivePendingTransition(routeKey);
 
     const observed = new WeakSet<HTMLElement>();
     const io = new IntersectionObserver(
@@ -94,9 +91,14 @@ export function useCustomThemeMotion(
 
         const rect = el.getBoundingClientRect();
         if (rect.top <= viewportLimit) {
-          el.style.setProperty('--cl-reveal-delay', `${Math.min(aboveFoldIdx, 5) * 32}ms`);
-          el.setAttribute('data-cl-reveal', 'visible');
-          aboveFoldIdx += 1;
+          if (skipAboveFoldFade) {
+            // Avoid double-fading cards above the fold while the 3D route entrance runs
+            el.setAttribute('data-cl-reveal', 'shown');
+          } else {
+            el.style.setProperty('--cl-reveal-delay', `${Math.min(aboveFoldIdx, 5) * 32}ms`);
+            el.setAttribute('data-cl-reveal', 'visible');
+            aboveFoldIdx += 1;
+          }
         } else {
           el.setAttribute('data-cl-reveal', 'pending');
           io.observe(el);
