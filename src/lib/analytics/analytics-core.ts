@@ -79,10 +79,49 @@ export interface SanitizedTrackerEvent {
   browser: string;
   sessionId: string;
   visitorHash: string;
+  clientEventId: string | null;
   durationMs: number;
   isNewSession: boolean;
+  isNewVisitor: boolean;
   isBounce: boolean;
   properties: Record<string, string | number | boolean>;
+}
+
+/**
+ * Derives coarse device and browser categories from a User-Agent string without fingerprinting.
+ */
+export function parseDeviceAndBrowserCategory(userAgent: string): {
+  deviceType: SanitizedTrackerEvent['deviceType'];
+  browser: string;
+} {
+  const ua = String(userAgent || '');
+  if (!ua.trim()) {
+    return { deviceType: 'unknown', browser: 'Other' };
+  }
+
+  let deviceType: SanitizedTrackerEvent['deviceType'] = 'unknown';
+  if (/Tablet|iPad|PlayBook|Silk|Android(?!.*Mobile)/i.test(ua)) {
+    deviceType = 'tablet';
+  } else if (/Mobi|iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry/i.test(ua)) {
+    deviceType = 'mobile';
+  } else if (/Windows|Macintosh|Mac OS X|Linux|CrOS|X11/i.test(ua)) {
+    deviceType = 'desktop';
+  }
+
+  let browser = 'Other';
+  if (/EdgA?\/|Edge\//i.test(ua)) {
+    browser = 'Edge';
+  } else if (/OPR\/|Opera\//i.test(ua)) {
+    browser = 'Opera';
+  } else if (/Chrome\/|CriOS\//i.test(ua)) {
+    browser = 'Chrome';
+  } else if (/Firefox\/|FxiOS\//i.test(ua)) {
+    browser = 'Firefox';
+  } else if (/Safari\//i.test(ua)) {
+    browser = 'Safari';
+  }
+
+  return { deviceType, browser };
 }
 
 export function sanitizeTrackerEventPayload(raw: Record<string, unknown>): SanitizedTrackerEvent | null {
@@ -105,24 +144,38 @@ export function sanitizeTrackerEventPayload(raw: Record<string, unknown>): Sanit
     typeof raw.utmSource === 'string' ? raw.utmSource : undefined
   );
 
+  const parsedUa = parseDeviceAndBrowserCategory(
+    typeof raw.userAgent === 'string' ? raw.userAgent : ''
+  );
+
   const rawDevice = raw.deviceType;
   const deviceType: SanitizedTrackerEvent['deviceType'] =
     rawDevice === 'desktop' || rawDevice === 'tablet' || rawDevice === 'mobile'
       ? rawDevice
-      : 'unknown';
+      : parsedUa.deviceType;
 
-  const browserRaw = typeof raw.browser === 'string' ? raw.browser.trim() : 'Other';
-  const browser = (browserRaw || 'Other').slice(0, 40);
+  const browserRaw = typeof raw.browser === 'string' ? raw.browser.trim() : '';
+  const browser = (browserRaw || parsedUa.browser || 'Other').slice(0, 40);
 
   const sessionIdRaw = typeof raw.sessionId === 'string' ? raw.sessionId.trim() : '';
-  const visitorHashRaw = typeof raw.visitorHash === 'string' ? raw.visitorHash.trim() : '';
+  const visitorHashRaw =
+    typeof raw.visitorHash === 'string' && raw.visitorHash.trim()
+      ? raw.visitorHash.trim()
+      : typeof raw.visitorId === 'string'
+        ? raw.visitorId.trim()
+        : '';
+  const clientEventIdRaw = typeof raw.clientEventId === 'string' ? raw.clientEventId.trim() : '';
   const sessionId = /^[A-Za-z0-9_-]{6,64}$/.test(sessionIdRaw) ? sessionIdRaw : 'anon-session';
   const visitorHash = /^[A-Za-z0-9_-]{6,64}$/.test(visitorHashRaw) ? visitorHashRaw : sessionId;
+  const clientEventId = /^[A-Za-z0-9_-]{6,64}$/.test(clientEventIdRaw) ? clientEventIdRaw : null;
 
   const durationRaw = typeof raw.durationMs === 'number' && Number.isFinite(raw.durationMs)
     ? raw.durationMs
     : 0;
   const durationMs = Math.max(0, Math.min(Math.round(durationRaw), 3_600_000));
+  const isNewSession = raw.isNewSession === true;
+  const isNewVisitor =
+    raw.isNewVisitor === true || (raw.isNewVisitor === undefined && isNewSession);
 
   return {
     websiteId,
@@ -135,8 +188,10 @@ export function sanitizeTrackerEventPayload(raw: Record<string, unknown>): Sanit
     browser,
     sessionId,
     visitorHash,
+    clientEventId,
     durationMs,
-    isNewSession: raw.isNewSession === true,
+    isNewSession,
+    isNewVisitor,
     isBounce: raw.isBounce === true,
     properties: sanitizeAnalyticsProperties(
       raw.properties && typeof raw.properties === 'object'

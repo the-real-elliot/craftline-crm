@@ -1,11 +1,12 @@
 export class AppError extends Error {
-  constructor(
-    message: string,
-    public code: string,
-    public statusCode: number = 400
-  ) {
+  code: string;
+  statusCode: number;
+
+  constructor(message: string, code: string, statusCode: number = 400) {
     super(message);
     this.name = 'AppError';
+    this.code = code;
+    this.statusCode = statusCode;
   }
 }
 
@@ -21,6 +22,10 @@ const FIREBASE_AUTH_ERRORS: Record<string, string> = {
   'auth/invalid-credential': 'Invalid email or password.',
   'auth/network-request-failed': 'Network error. Check your connection.',
   'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+  'auth/popup-blocked': 'Popup blocked by your browser. Please allow popups for this site and try again.',
+  'auth/cancelled-popup-request': 'Another sign-in popup is already open. Please complete or close it first.',
+  'auth/web-storage-unsupported': 'Sign-in requires browser storage and cookies to be enabled.',
+  'auth/internal-error': 'Authentication service encountered an unexpected error. Please try again.',
   'auth/unauthorized-domain': 'This domain is not authorized for sign-in. Please contact your administrator.',
   'auth/account-exists-with-different-credential': 'An account already exists with this email using a different sign-in method.',
   'auth/requires-recent-login': 'Please sign in again to complete this action.',

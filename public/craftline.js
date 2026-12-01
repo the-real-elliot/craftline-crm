@@ -1,258 +1,226 @@
+/**
+ * Craftline Lightweight First-Party Analytics (< 8 KB, zero cookies, no fingerprinting, zero PII)
+ */
 (function (w, d) {
-  'use strict';
-  if (w.__craftlineAnalyticsLoaded) return;
-  w.__craftlineAnalyticsLoaded = true;
+  if (!w || !d || w.__craftlineTrackerInitialized) return;
+  w.__craftlineTrackerInitialized = true;
 
-  var scriptEl = d.currentScript;
-  var siteId = scriptEl ? (scriptEl.getAttribute('data-site-id') || '').trim() : '';
-  var endpoint = scriptEl ? (scriptEl.getAttribute('data-endpoint') || '').trim() : '';
-  var respectDnt = scriptEl && scriptEl.getAttribute('data-respect-dnt') === 'true';
-  var consentRequired = scriptEl && scriptEl.getAttribute('data-consent-required') === 'true';
-  var allowInternal = scriptEl && scriptEl.getAttribute('data-allow-internal') === 'true';
+  var s =
+    d.currentScript ||
+    [].slice.call(d.getElementsByTagName('script')).reverse().find(function (el) {
+      return el.getAttribute('data-website-id') || el.getAttribute('data-site-id');
+    });
+  if (!s) return;
 
-  var CONSENT_KEY = 'cl_analytics_consent';
-  var SESSION_KEY = 'cl_analytics_session_v1';
-  var VISITOR_KEY = 'cl_analytics_visitor_v1';
-  var SESSION_TTL_MS = 30 * 60 * 1000;
-  var SENSITIVE_KEY_RE = /(pass(word|wd)?|secret|token|auth|jwt|bearer|api[_-]?key|card|cc|cvv|cvc|ssn|email|phone)/i;
-  var INTERNAL_APP_PREFIXES = ['/analytics', '/api-management', '/backend', '/crm', '/dashboard', '/modules', '/settings', '/webstudio'];
+  var websiteId = (s.getAttribute('data-website-id') || s.getAttribute('data-site-id') || '').trim();
+  if (!websiteId) return;
 
-  var hasConsent = !consentRequired;
-  try {
-    var savedConsent = w.localStorage.getItem(CONSENT_KEY);
-    if (savedConsent === 'granted') hasConsent = true;
-    if (savedConsent === 'denied') hasConsent = false;
-  } catch {}
+  var requireConsent =
+    s.getAttribute('data-require-consent') === 'true' ||
+    s.getAttribute('data-consent-required') === 'true';
+  var respectDnt = s.getAttribute('data-respect-dnt') !== 'false';
 
-  function randId(prefix) {
-    if (w.crypto && typeof w.crypto.randomUUID === 'function') {
-      return prefix + '_' + w.crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  var endpoint = (s.getAttribute('data-endpoint') || '').trim();
+  if (!endpoint) {
+    try {
+      var src = s.getAttribute('src') || '';
+      endpoint = (src.indexOf('http') === 0 ? new URL(src).origin : w.location.origin) + '/v1/analytics/collect';
+    } catch {
+      return;
     }
-    return prefix + '_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
 
-  function detectDeviceType() {
-    var width = w.innerWidth || 1280;
-    var ua = (w.navigator.userAgent || '').toLowerCase();
-    if (/ipad|tablet/.test(ua) || (width >= 640 && width < 1024 && /mobi|android/.test(ua))) {
-      return 'tablet';
-    }
-    if (/mobi|iphone|android/.test(ua) || width < 640) {
-      return 'mobile';
-    }
-    return 'desktop';
+  var BLOCKED = [
+    '/dashboard', '/crm', '/modules', '/settings', '/hosting', '/analytics',
+    '/backend', '/api-management', '/finance', '/portals', '/portal',
+    '/notifications', '/onboarding', '/webstudio', '/login', '/register',
+    '/forgot-password', '/verify-email',
+  ];
+  var BAD_KEY = /(password|passcode|token|secret|cvv|cvc|pan|card|ssn|otp|auth|email|phone|authorization|cookie|session)/i;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var CARD_RE = /(?:\d[ -]*?){13,19}/;
+  var OPT_OUT = 'craftline_analytics_opt_out';
+  var CONSENT = 'craftline_analytics_consent';
+  var SID_KEY = 'cl_sid_' + websiteId;
+  var VID_KEY = 'cl_vid_' + websiteId;
+  var DAY_KEY = 'cl_vday_' + websiteId;
+
+  function normPath(p) {
+    var b = String(p || '/').split('#')[0].split('?')[0].replace(/\/{2,}/g, '/').trim() || '/';
+    if (b.charAt(0) !== '/') b = '/' + b;
+    if (b.length > 1 && b.charAt(b.length - 1) === '/') b = b.slice(0, -1);
+    return b.slice(0, 220) || '/';
   }
 
-  function detectBrowserFamily() {
-    var ua = w.navigator.userAgent || '';
-    if (/Edg\//.test(ua)) return 'Edge';
-    if (/Firefox\//.test(ua)) return 'Firefox';
-    if (/Chrome\//.test(ua) && !/Edg\//.test(ua)) return 'Chrome';
-    if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) return 'Safari';
-    return 'Other';
-  }
-
-  function isDntBlocked() {
-    if (!respectDnt) return false;
-    var dnt = w.navigator.doNotTrack || w.doNotTrack || w.navigator.msDoNotTrack;
-    return dnt === '1' || dnt === 'yes';
-  }
-
-  function isInternalLoopPath(pathname) {
-    if (allowInternal) return false;
-    for (var i = 0; i < INTERNAL_APP_PREFIXES.length; i++) {
-      if (pathname === INTERNAL_APP_PREFIXES[i] || pathname.indexOf(INTERNAL_APP_PREFIXES[i] + '/') === 0) {
-        return true;
-      }
+  function isInternal(p) {
+    var l = normPath(p).toLowerCase();
+    for (var i = 0; i < BLOCKED.length; i++) {
+      if (l === BLOCKED[i] || l.indexOf(BLOCKED[i] + '/') === 0) return true;
     }
     return false;
   }
 
-  function getOrCreateSession() {
-    var now = Date.now();
-    var isNew = false;
-    var sessionId = '';
+  function optedOut() {
+    var dnt = w.navigator && (w.navigator.doNotTrack || w.doNotTrack || w.navigator.msDoNotTrack);
+    if (respectDnt && (dnt === '1' || dnt === 'yes')) return true;
     try {
-      var raw = w.sessionStorage.getItem(SESSION_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.id && now - parsed.lastSeen < SESSION_TTL_MS) {
-          sessionId = parsed.id;
-        }
-      }
-      if (!sessionId) {
-        sessionId = randId('s');
+      if (w.localStorage.getItem(OPT_OUT) === '1') return true;
+      if (requireConsent && w.localStorage.getItem(CONSENT) !== 'granted') return true;
+    } catch {}
+    return false;
+  }
+
+  function hex(n) {
+    var a = new Uint8Array(n);
+    if (w.crypto && w.crypto.getRandomValues) w.crypto.getRandomValues(a);
+    else for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    for (var o = '', j = 0; j < a.length; j++) o += (a[j] < 16 ? '0' : '') + a[j].toString(16);
+    return o;
+  }
+
+  function getVisitor() {
+    var today = new Date().toISOString().slice(0, 10);
+    try {
+      var id = w.localStorage.getItem(VID_KEY);
+      if (id && w.localStorage.getItem(DAY_KEY) === today) return { visitorId: id, isNewVisitor: false };
+      id = 'v_' + hex(12);
+      w.localStorage.setItem(DAY_KEY, today);
+      w.localStorage.setItem(VID_KEY, id);
+      return { visitorId: id, isNewVisitor: true };
+    } catch {
+      return { visitorId: 'v_' + hex(12), isNewVisitor: true };
+    }
+  }
+
+  var memSid = null;
+  var claimed = false;
+  function getSession() {
+    var isNew = false;
+    var sid = memSid;
+    try {
+      sid = w.sessionStorage.getItem(SID_KEY);
+      if (!sid) {
+        sid = 's_' + hex(12);
+        w.sessionStorage.setItem(SID_KEY, sid);
         isNew = true;
       }
-      w.sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id: sessionId, lastSeen: now, startAt: now }));
     } catch {
-      sessionId = randId('s');
-      isNew = true;
-    }
-    return { sessionId: sessionId, isNewSession: isNew };
-  }
-
-  function getOrCreateVisitorHash() {
-    if (!hasConsent) return randId('eph');
-    try {
-      var today = new Date().toISOString().slice(0, 10);
-      var raw = w.localStorage.getItem(VISITOR_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.day === today && parsed.id) return parsed.id;
+      if (!sid) {
+        memSid = 's_' + hex(12);
+        sid = memSid;
+        isNew = true;
       }
-      var id = randId('v');
-      w.localStorage.setItem(VISITOR_KEY, JSON.stringify({ day: today, id: id }));
-      return id;
-    } catch {
-      return randId('v');
     }
+    if (claimed) isNew = false;
+    else if (isNew) claimed = true;
+    return { sessionId: sid, isNewSession: isNew };
   }
 
-  function sanitizeProps(props) {
-    if (!props || typeof props !== 'object') return {};
-    var out = {};
-    var keys = Object.keys(props);
-    for (var i = 0; i < keys.length && i < 10; i++) {
-      var k = String(keys[i]).slice(0, 48);
-      if (!k || SENSITIVE_KEY_RE.test(k)) continue;
-      var val = props[k];
-      if (typeof val === 'string' && val.indexOf('@') === -1) {
-        out[k] = val.slice(0, 120);
-      } else if (typeof val === 'number' && isFinite(val)) {
-        out[k] = val;
-      } else if (typeof val === 'boolean') {
-        out[k] = val;
+  function cleanProps(raw) {
+    if (!raw || typeof raw !== 'object') return {};
+    var out = {}, count = 0;
+    for (var k in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k) || count >= 8) continue;
+      var key = String(k).trim().slice(0, 48);
+      if (!key || BAD_KEY.test(key)) continue;
+      var v = raw[k];
+      if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) {
+        out[key] = v; count++;
+      } else if (typeof v === 'string') {
+        var t = v.trim().slice(0, 120);
+        if (t && !EMAIL_RE.test(t) && !CARD_RE.test(t)) { out[key] = t; count++; }
       }
     }
     return out;
   }
 
-  var lastSig = '';
-  var lastSigAt = 0;
-  var pageEnteredAt = Date.now();
-  var pageViewsInSession = 0;
+  var recent = {}, lastPath = '', sentRef = false, startedAt = Date.now(), ended = false;
 
-  function dispatch(eventType, eventName, extraProps, durationMs, forceKeepalive) {
-    try {
-      if (!siteId || !endpoint) return;
-      if (!hasConsent || isDntBlocked()) return;
-      if (w.navigator && w.navigator.onLine === false) return;
+  function send(type, name, props, dur, overridePath) {
+    if (optedOut()) return;
+    var path = normPath(overridePath || w.location.pathname || '/');
+    if (isInternal(path)) return;
+    var now = Date.now(), sig = type + ':' + (name || '') + ':' + path;
+    if (type !== 'session_end' && recent[sig] && now - recent[sig] < 2000) return;
+    recent[sig] = now;
 
-      var pathname = (d.location && d.location.pathname) || '/';
-      if (isInternalLoopPath(pathname)) return;
+    var sess = getSession(), vis = getVisitor();
+    var ref = '';
+    if (type === 'pageview' && !sentRef) { ref = d.referrer || ''; sentRef = true; }
 
-      var now = Date.now();
-      var sig = eventType + '|' + eventName + '|' + pathname;
-      if (sig === lastSig && now - lastSigAt < 1000 && eventType !== 'session_end') return;
-      lastSig = sig;
-      lastSigAt = now;
+    var body = JSON.stringify({
+      websiteId: websiteId,
+      eventType: type,
+      eventName: String(name || type).slice(0, 64),
+      clientEventId: 'ev_' + hex(10),
+      path: path,
+      referrer: ref,
+      sessionId: sess.sessionId,
+      visitorId: vis.visitorId,
+      isNewSession: sess.isNewSession,
+      isNewVisitor: vis.isNewVisitor,
+      userAgent: (w.navigator && w.navigator.userAgent) || '',
+      durationMs: typeof dur === 'number' && isFinite(dur) ? Math.max(0, Math.round(dur)) : 0,
+      properties: cleanProps(props),
+    });
 
-      var sessionInfo = getOrCreateSession();
-      var searchParams = new URLSearchParams((d.location && d.location.search) || '');
-      var payload = JSON.stringify({
-        websiteId: siteId,
-        eventType: eventType,
-        eventName: eventName || eventType,
-        path: pathname,
-        referrer: d.referrer || '',
-        utmSource: searchParams.get('utm_source') || '',
-        deviceType: detectDeviceType(),
-        browser: detectBrowserFamily(),
-        sessionId: sessionInfo.sessionId,
-        visitorHash: getOrCreateVisitorHash(),
-        isNewSession: sessionInfo.isNewSession,
-        isBounce: eventType === 'session_end' && pageViewsInSession <= 1,
-        durationMs: durationMs || 0,
-        properties: sanitizeProps(extraProps),
-      });
-
-      if ((forceKeepalive || w.navigator.sendBeacon) && w.navigator.sendBeacon) {
-        var blob = new Blob([payload], { type: 'application/json' });
-        if (w.navigator.sendBeacon(endpoint, blob)) return;
-      }
-
-      if (typeof w.fetch === 'function') {
-        w.fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-          keepalive: true,
-          mode: 'cors',
-        }).catch(function () {});
-      }
-    } catch {
-      // Never block or throw inside host pages
+    if (type === 'session_end' && w.navigator && w.navigator.sendBeacon) {
+      try {
+        if (w.navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }))) return;
+      } catch {}
+    }
+    if (w.fetch) {
+      w.fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true, credentials: 'omit' }).catch(function () {});
     }
   }
 
-  function trackPageview() {
-    pageEnteredAt = Date.now();
-    pageViewsInSession += 1;
-    dispatch('pageview', 'pageview', {}, 0, false);
+  function trackPage(p) {
+    var norm = normPath(p || w.location.pathname || '/');
+    if (norm === lastPath || isInternal(norm)) return;
+    lastPath = norm;
+    send('pageview', 'page_view', null, 0, norm);
   }
 
-  var lastTrackedUrl = d.location ? d.location.pathname : '/';
-  function onRouteChange() {
-    var current = d.location ? d.location.pathname : '/';
-    if (current !== lastTrackedUrl) {
-      lastTrackedUrl = current;
-      trackPageview();
-    }
+  function finishSession() {
+    if (ended || optedOut()) return;
+    var path = normPath(w.location.pathname || '/');
+    if (isInternal(path)) return;
+    ended = true;
+    send('session_end', 'session_end', null, Date.now() - startedAt, path);
   }
 
-  if (w.history && typeof w.history.pushState === 'function') {
-    var origPush = w.history.pushState;
-    w.history.pushState = function () {
-      var res = origPush.apply(this, arguments);
-      setTimeout(onRouteChange, 0);
-      return res;
-    };
-    var origReplace = w.history.replaceState;
-    w.history.replaceState = function () {
-      var res = origReplace.apply(this, arguments);
-      setTimeout(onRouteChange, 0);
-      return res;
-    };
-  }
-  w.addEventListener('popstate', onRouteChange);
+  trackPage(w.location.pathname);
 
-  var sentEnd = false;
-  d.addEventListener('visibilitychange', function () {
-    if (d.visibilityState === 'hidden' && !sentEnd) {
-      sentEnd = true;
-      dispatch('session_end', 'session_end', {}, Math.max(0, Date.now() - pageEnteredAt), true);
+  ['pushState', 'replaceState'].forEach(function (m) {
+    if (w.history && typeof w.history[m] === 'function') {
+      var orig = w.history[m];
+      w.history[m] = function () {
+        var r = orig.apply(this, arguments);
+        trackPage(w.location.pathname);
+        return r;
+      };
     }
   });
+  w.addEventListener('popstate', function () { trackPage(w.location.pathname); });
+
+  d.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-analytics-conversion], [data-craftline-conversion]') : null;
+    if (!el) return;
+    var n = el.getAttribute('data-analytics-conversion') || el.getAttribute('data-craftline-conversion') || '';
+    if (n.trim()) send('conversion', n.trim(), { target: (el.getAttribute('href') || el.tagName || '').slice(0, 80) });
+  }, true);
+
+  w.addEventListener('pagehide', finishSession);
+  d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'hidden') finishSession(); });
 
   w.craftlineAnalytics = {
-    track: function (eventName, props) {
-      dispatch('custom', String(eventName || 'custom_event'), props, 0, false);
+    track: function (n, p) { if (typeof n === 'string' && n.trim()) send('custom', n.trim(), p); },
+    trackConversion: function (n, p) { send('conversion', n || 'conversion', p); },
+    optOut: function () {
+      try { w.localStorage.setItem(OPT_OUT, '1'); w.localStorage.removeItem(VID_KEY); w.localStorage.removeItem(DAY_KEY); } catch {}
     },
-    conversion: function (goalName, value) {
-      var meta = typeof value === 'number' ? { value: value } : {};
-      dispatch('conversion', String(goalName || 'conversion'), meta, 0, true);
-    },
-    setConsent: function (granted) {
-      hasConsent = Boolean(granted);
-      try {
-        w.localStorage.setItem(CONSENT_KEY, hasConsent ? 'granted' : 'denied');
-      } catch {}
-      if (hasConsent) trackPageview();
-    },
-    getState: function () {
-      return {
-        siteId: siteId,
-        configured: Boolean(siteId && endpoint),
-        consentGranted: hasConsent,
-        dntBlocked: isDntBlocked(),
-      };
+    grantConsent: function () {
+      try { w.localStorage.removeItem(OPT_OUT); w.localStorage.setItem(CONSENT, 'granted'); } catch {}
     },
   };
-
-  if (d.readyState === 'complete' || d.readyState === 'interactive') {
-    trackPageview();
-  } else {
-    d.addEventListener('DOMContentLoaded', trackPageview);
-  }
 })(window, document);

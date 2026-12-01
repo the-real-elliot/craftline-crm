@@ -7,6 +7,7 @@ import {
   buildDemoAnalyticsSummary,
   enumerateIsoDates,
   getDateRangeBounds,
+  parseDeviceAndBrowserCategory,
   sanitizeTrackerEventPayload,
 } from '../src/lib/analytics/analytics-core.ts';
 import {
@@ -358,5 +359,100 @@ describe('Platform Edge Gateway Worker (Spark Free Tier)', () => {
     assert.equal(resp.status, 202);
     assert.ok(commitPayload.includes('organizations/org_real/analyticsDaily/site_123_'));
     assert.ok(!commitPayload.includes('org_SPOOFED_IGNORED'));
+    assert.ok(commitPayload.includes('pages.`/pricing`'));
+  });
+
+  it('parses UA categories safely, routes public craftline-site via env, counts session dimensions once, and deduplicates clientEventId', async () => {
+    const parsed = parseDeviceAndBrowserCategory(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+    );
+    assert.deepEqual(parsed, { deviceType: 'mobile', browser: 'Safari' });
+
+    const sanitizedFollowup = sanitizeTrackerEventPayload({
+      websiteId: 'craftline-site',
+      eventType: 'pageview',
+      path: '/pricing?utm_source=test',
+      referrer: 'https://google.com/search?q=crm',
+      visitorId: 'v_daily_abc123',
+      sessionId: 's_sess_xyz789',
+      clientEventId: 'ev_unique_001',
+      isNewSession: false,
+      isNewVisitor: false,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+    });
+    assert.ok(sanitizedFollowup);
+    assert.equal(sanitizedFollowup.visitorHash, 'v_daily_abc123');
+    assert.equal(sanitizedFollowup.deviceType, 'desktop');
+    assert.equal(sanitizedFollowup.browser, 'Chrome');
+    assert.equal(sanitizedFollowup.isNewVisitor, false);
+    assert.equal(sanitizedFollowup.clientEventId, 'ev_unique_001');
+
+    const commitBodies: string[] = [];
+    let attempt = 0;
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith(':commit')) {
+        attempt += 1;
+        commitBodies.push(String(init?.body ?? ''));
+        if (attempt === 1) {
+          return new Response(JSON.stringify({ writeResults: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: { status: 'ALREADY_EXISTS' } }), { status: 409 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const reqInit: RequestInit = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'cf-ipcountry': 'IN' },
+      body: JSON.stringify({
+        websiteId: 'craftline-site',
+        eventType: 'pageview',
+        path: '/features.html',
+        referrer: 'https://google.com/search',
+        visitorId: 'v_daily_abc123',
+        sessionId: 's_sess_xyz789',
+        clientEventId: 'ev_unique_001',
+        isNewSession: false,
+        isNewVisitor: false,
+      }),
+    };
+
+    const env = {
+      FIREBASE_PROJECT_ID: 'craftline-64762',
+      FIRESTORE_ACCESS_TOKEN: 'tok',
+      PUBLIC_ORGANIZATION_ID: 'org_public',
+      PUBLIC_WORKSPACE_ID: 'ws_public',
+    };
+
+    const first = await handleAnalyticsCollect(
+      new Request('https://gw.craftline.site/v1/analytics/collect', reqInit),
+      env,
+      {},
+      { fetchFn: mockFetch }
+    );
+    assert.equal(first.status, 202);
+    const parsedCommit = JSON.parse(commitBodies[0] ?? '{}') as {
+      writes: Array<{ updateTransforms?: Array<{ fieldPath: string; increment?: { integerValue: string } }>; currentDocument?: { exists: boolean } }>;
+    };
+    const dailyTransforms = parsedCommit.writes[0]?.updateTransforms ?? [];
+    assert.ok(dailyTransforms.some((t) => t.fieldPath === 'pages.`/features.html`'));
+    assert.ok(!dailyTransforms.some((t) => t.fieldPath.startsWith('devices.')));
+    assert.equal(
+      dailyTransforms.find((t) => t.fieldPath === 'estimatedUniqueVisitors')?.increment?.integerValue,
+      '0'
+    );
+    assert.equal(parsedCommit.writes[2]?.currentDocument?.exists, false);
+
+    // Duplicate retry with same clientEventId triggers atomic precondition deduplication
+    const second = await handleAnalyticsCollect(
+      new Request('https://gw.craftline.site/v1/analytics/collect', reqInit),
+      env,
+      {},
+      { fetchFn: mockFetch }
+    );
+    assert.equal(second.status, 200);
+    const secondJson = (await second.json()) as { deduplicated?: boolean };
+    assert.equal(secondJson.deduplicated, true);
   });
 });

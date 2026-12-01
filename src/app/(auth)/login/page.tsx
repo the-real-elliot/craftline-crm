@@ -8,6 +8,7 @@ import { useGSAP } from '@gsap/react';
 import { toast } from 'sonner';
 import { Building2, Eye, EyeOff, Lock, Mail, ShieldCheck, Users } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { useAuthMotion } from '@/components/auth/auth-motion';
 import { ROUTES } from '@/lib/constants/routes';
 import { loginWithEmail, loginWithGoogle } from '@/lib/services/auth-service';
@@ -36,6 +37,7 @@ const WORKSPACE_HIGHLIGHTS = [
 
 function LoginForm() {
   const scopeRef = useRef<HTMLDivElement>(null);
+  const googleInFlightRef = useRef(false);
   const searchParams = useSearchParams();
   const inviteId = sanitizeInviteParam(searchParams.get('invite'));
 
@@ -90,6 +92,8 @@ function LoginForm() {
   );
 
   async function handleGoogleSignIn() {
+    if (googleInFlightRef.current || submitting) return;
+    googleInFlightRef.current = true;
     setFormError(null);
     setGoogleSubmitting(true);
     const toastId = toast.loading('Connecting with Google…');
@@ -97,10 +101,16 @@ function LoginForm() {
       await loginWithGoogle();
       toast.success('Signed in with Google.', { id: toastId });
     } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setFormError(msg);
-      toast.error(msg, { id: toastId });
+      if (code === 'auth/popup-closed-by-user') {
+        toast.info(msg, { id: toastId });
+      } else {
+        setFormError(msg);
+        toast.error(msg, { id: toastId });
+      }
     } finally {
+      googleInFlightRef.current = false;
       setGoogleSubmitting(false);
     }
   }
@@ -345,21 +355,21 @@ function LoginForm() {
             </div>
           </form>
 
-          <div className="mt-2" data-auth-stagger>
-            <span className="block text-center text-[10px] text-[#aaaaaa]">Or Sign in with</span>
-            <div className="w-full flex justify-center mt-2">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={submitting || googleSubmitting}
-                aria-label="Sign in with Google"
-                className="w-10 h-10 aspect-square rounded-full border-[5px] border-white p-1 grid place-content-center bg-[linear-gradient(45deg,#050315_0%,#4e4c66_100%)] shadow-[0_12px_10px_-8px_rgba(47,39,206,0.22)] hover:scale-[1.2] active:scale-[0.9] disabled:opacity-50 transition-transform duration-200 ease-in-out cursor-pointer"
-              >
-                <svg className="h-[1em] w-[1em] fill-white m-auto" viewBox="0 0 488 512" aria-hidden="true">
-                  <path d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z" />
-                </svg>
-              </button>
+          <div className="mt-4" data-auth-stagger>
+            <div className="my-3 flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#d8dfeb]" />
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#64748b]">
+                or
+              </span>
+              <div className="h-px flex-1 bg-[#d8dfeb]" />
             </div>
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              loading={googleSubmitting}
+              disabled={submitting}
+              label="Continue with Google"
+              loadingLabel="Signing in with Google…"
+            />
           </div>
 
           <span className="block text-center mt-4" data-auth-stagger>

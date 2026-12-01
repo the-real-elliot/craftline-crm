@@ -102,6 +102,7 @@ export function PublicNavbar() {
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <Link
             href={ROUTES.LOGIN}
+            data-analytics-conversion="signin_cta_click"
             className="hidden sm:inline-flex items-center justify-center h-8 px-3 text-sm font-medium text-[#050315]/75 hover:text-[#2f27ce] hover:bg-white/45 hover:shadow-[inset_2px_2px_5px_-2px_rgba(255,255,255,0.6),inset_-2px_-1px_5px_0_rgba(255,255,255,0.5)] active:scale-[0.98] transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] rounded-full whitespace-nowrap"
           >
             Sign in
@@ -109,6 +110,7 @@ export function PublicNavbar() {
 
           <Link
             href={ROUTES.REGISTER}
+            data-analytics-conversion="signup_cta_click"
             className="h-8 px-3.5 sm:px-4 inline-flex items-center justify-center text-xs sm:text-sm font-medium bg-[#433bff] hover:bg-[#362ee6] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-2px_rgba(67,59,255,0.42)] active:scale-[0.97] rounded-full transition-[background-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] whitespace-nowrap"
           >
             Create account
@@ -154,6 +156,7 @@ export function PublicNavbar() {
           <div className="mt-2.5 pt-2.5 border-t border-[#2f27ce]/10 grid grid-cols-2 gap-2">
             <Link
               href={ROUTES.LOGIN}
+              data-analytics-conversion="signin_cta_click"
               onClick={() => setMobileOpen(false)}
               className="min-h-[44px] inline-flex items-center justify-center rounded-full border border-[#2f27ce]/15 bg-white text-sm font-medium text-[#050315] hover:bg-[#dedcff]/35 transition-colors"
             >
@@ -161,6 +164,7 @@ export function PublicNavbar() {
             </Link>
             <Link
               href={ROUTES.REGISTER}
+              data-analytics-conversion="signup_cta_click"
               onClick={() => setMobileOpen(false)}
               className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-[#433bff] hover:bg-[#362ee6] text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] active:scale-[0.97] transition-[background-color,transform] duration-150"
             >

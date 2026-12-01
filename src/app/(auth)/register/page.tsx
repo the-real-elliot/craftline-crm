@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Mail } from 'lucide-react';
 import { GuestGuard } from '@/components/auth/auth-guard';
-import { GoogleIcon } from '@/components/auth/google-icon';
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { useAuthMotion } from '@/components/auth/auth-motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,7 @@ function RegisterForm() {
   const inviteId = sanitizeInviteParam(searchParams.get('invite'));
   const { addToast } = useToast();
   const scopeRef = useRef<HTMLDivElement>(null);
+  const googleInFlightRef = useRef(false);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -49,15 +50,23 @@ function RegisterForm() {
   useAuthMotion(scopeRef, formError);
 
   async function handleGoogleSignUp() {
+    if (googleInFlightRef.current || submitting) return;
+    googleInFlightRef.current = true;
     setFormError(null);
     setGoogleSubmitting(true);
     try {
       await loginWithGoogle();
       addToast('success', 'Signed in with Google.');
     } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setFormError(msg);
+      if (code === 'auth/popup-closed-by-user') {
+        addToast('info', msg);
+      } else {
+        setFormError(msg);
+      }
     } finally {
+      googleInFlightRef.current = false;
       setGoogleSubmitting(false);
     }
   }
@@ -241,16 +250,13 @@ function RegisterForm() {
           </div>
 
           <div data-auth-stagger>
-            <Button
-              variant="outline"
+            <GoogleSignInButton
               onClick={handleGoogleSignUp}
               loading={googleSubmitting}
               disabled={submitting}
-              className="w-full"
-              icon={<GoogleIcon />}
-            >
-              Continue with Google
-            </Button>
+              label="Continue with Google"
+              loadingLabel="Signing in with Google…"
+            />
           </div>
 
           <p className="mt-5 text-center text-sm text-cl-text-secondary" data-auth-stagger>

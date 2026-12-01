@@ -3,8 +3,12 @@ import {
   getDocs,
   limit,
   query,
+  startAfter,
   where,
   writeBatch,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
   type Timestamp,
 } from 'firebase/firestore';
 import { COLLECTIONS, requireFirebaseDb } from '@/lib/firebase/firestore';
@@ -100,6 +104,9 @@ export async function fetchWorkspaceAnalyticsSummary(params: {
   hourlyBuckets: AnalyticsHourlyAggregate[];
   bounds: { startDate: string; endDate: string; prevStartDate: string; prevEndDate: string };
 }> {
+  if (!params.organizationId.trim() || !params.workspaceId.trim()) {
+    throw new Error('Organization and workspace identifiers are required for analytics queries.');
+  }
   const db = requireFirebaseDb();
   const bounds = getDateRangeBounds(params.preset, params.customStart, params.customEnd);
   const dateAxis = enumerateIsoDates(bounds.startDate, bounds.endDate);
@@ -119,7 +126,7 @@ export async function fetchWorkspaceAnalyticsSummary(params: {
 
   const [dailySnap, hourlySnap] = await Promise.all([
     getDocs(query(dailyRef, where('workspaceId', '==', params.workspaceId), limit(450))),
-    getDocs(query(hourlyRef, where('workspaceId', '==', params.workspaceId), limit(72))).catch(
+    getDocs(query(hourlyRef, where('workspaceId', '==', params.workspaceId), limit(96))).catch(
       () => null
     ),
   ]);
@@ -137,7 +144,11 @@ export async function fetchWorkspaceAnalyticsSummary(params: {
 
   const hourlyBuckets = (hourlySnap?.docs ?? [])
     .map((d) => mapHourlyBucket(d.id, d.data()))
-    .filter((h) => params.websiteId === 'all' || h.websiteId === params.websiteId)
+    .filter((h) => {
+      if (params.websiteId !== 'all' && h.websiteId !== params.websiteId) return false;
+      const day = h.hourBucket.slice(0, 10);
+      return day >= bounds.startDate && day <= bounds.endDate;
+    })
     .sort((a, b) => b.hourBucket.localeCompare(a.hourBucket))
     .slice(0, 24);
 
@@ -151,14 +162,17 @@ export async function fetchWorkspaceAnalyticsSummary(params: {
 }
 
 /**
- * Spark-compatible manual / client-triggered retention cleanup (replaces paid Blaze TTL / cron jobs).
- * Deletes expired event logs in batches up to 200 documents per trigger.
+ * Spark-compatible paginated retention cleanup (replaces paid Blaze TTL / cron jobs).
+ * Scans up to 5 pages of 200 documents (max 1,000 events per manual run) and commits bounded delete batches.
  */
 export async function purgeExpiredAnalyticsEvents(params: {
   organizationId: string;
   workspaceId: string;
   retentionDays: number;
-}): Promise<{ deletedCount: number; scannedCount: number }> {
+}): Promise<{ deletedCount: number; scannedCount: number; hasMore: boolean }> {
+  if (!params.organizationId.trim() || !params.workspaceId.trim()) {
+    throw new Error('Organization and workspace identifiers are required.');
+  }
   const db = requireFirebaseDb();
   const eventsRef = collection(
     db,
@@ -166,28 +180,57 @@ export async function purgeExpiredAnalyticsEvents(params: {
     params.organizationId,
     COLLECTIONS.ANALYTICS_EVENTS
   );
-  const snap = await getDocs(
-    query(eventsRef, where('workspaceId', '==', params.workspaceId), limit(200))
-  );
 
-  const cutoffMs = Date.now() - Math.max(1, params.retentionDays) * 86_400_000;
   const nowMs = Date.now();
-  const expiredDocs = snap.docs.filter((d) => {
-    const data = d.data();
-    const exp = data.expiresAt ? toDate(data.expiresAt).getTime() : null;
-    const occurred = toDate(data.occurredAt).getTime();
-    return (exp !== null && exp <= nowMs) || occurred < cutoffMs;
-  });
+  const cutoffMs = nowMs - Math.max(1, params.retentionDays) * 86_400_000;
+  const pageSize = 200;
+  const maxPages = 5;
 
-  if (expiredDocs.length === 0) {
-    return { deletedCount: 0, scannedCount: snap.size };
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  let scannedCount = 0;
+  let deletedCount = 0;
+  let hasMore = false;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const pageQuery: Query<DocumentData> = cursor
+      ? query(
+          eventsRef,
+          where('workspaceId', '==', params.workspaceId),
+          startAfter(cursor),
+          limit(pageSize)
+        )
+      : query(eventsRef, where('workspaceId', '==', params.workspaceId), limit(pageSize));
+
+    const snap = await getDocs(pageQuery);
+    if (snap.empty) {
+      hasMore = false;
+      break;
+    }
+
+    scannedCount += snap.size;
+    const expiredDocs = snap.docs.filter((d) => {
+      const data = d.data();
+      const exp = data.expiresAt ? toDate(data.expiresAt).getTime() : null;
+      const occurred = toDate(data.occurredAt).getTime();
+      return (exp !== null && exp <= nowMs) || occurred < cutoffMs;
+    });
+
+    if (expiredDocs.length > 0) {
+      const batch = writeBatch(db);
+      for (const d of expiredDocs) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+      deletedCount += expiredDocs.length;
+    }
+
+    if (snap.size < pageSize) {
+      hasMore = false;
+      break;
+    }
+    cursor = snap.docs[snap.docs.length - 1] ?? null;
+    hasMore = page === maxPages - 1;
   }
 
-  const batch = writeBatch(db);
-  for (const d of expiredDocs) {
-    batch.delete(d.ref);
-  }
-  await batch.commit();
-
-  return { deletedCount: expiredDocs.length, scannedCount: snap.size };
+  return { deletedCount, scannedCount, hasMore };
 }

@@ -29,6 +29,7 @@ import { useToast } from '@/components/feedback/toast';
 import { usePermissions } from '@/lib/hooks/use-permissions';
 import { useWorkspace } from '@/lib/hooks/use-workspace';
 import { ROUTES } from '@/lib/constants/routes';
+import { PUBLIC_SITE_WEBSITE_ID } from '@/lib/analytics/public-tracker-core';
 import {
   fetchWorkspaceAnalyticsSummary,
   purgeExpiredAnalyticsEvents,
@@ -276,20 +277,29 @@ export function AnalyticsDashboard() {
   const displayedSummary = liveSummary;
 
   const targetSiteForSnippet = useMemo(() => {
-    if (selectedSiteId !== 'all') {
-      return projects.find((p) => p.id === selectedSiteId) ?? projects[0] ?? null;
+    if (selectedSiteId === PUBLIC_SITE_WEBSITE_ID) {
+      return { id: PUBLIC_SITE_WEBSITE_ID, name: 'Craftline Website (craftline.site)' };
     }
-    return projects[0] ?? null;
+    if (selectedSiteId !== 'all') {
+      return projects.find((p) => p.id === selectedSiteId) ?? projects[0] ?? {
+        id: PUBLIC_SITE_WEBSITE_ID,
+        name: 'Craftline Website (craftline.site)',
+      };
+    }
+    return projects[0] ?? {
+      id: PUBLIC_SITE_WEBSITE_ID,
+      name: 'Craftline Website (craftline.site)',
+    };
   }, [selectedSiteId, projects]);
 
   const scriptSnippet = useMemo(() => {
-    const siteToken = targetSiteForSnippet?.id ?? 'YOUR_WEBSITE_ID';
+    const siteToken = targetSiteForSnippet?.id ?? PUBLIC_SITE_WEBSITE_ID;
     const scriptOrigin =
       typeof window !== 'undefined' ? window.location.origin : 'https://craftline.site';
     const collectTarget = gatewayUrl
       ? `${gatewayUrl.replace(/\/+$/, '')}/v1/analytics/collect`
       : 'https://api.yourdomain.com/v1/analytics/collect';
-    return `<script\n  src="${scriptOrigin}/craftline.js"\n  data-site-id="${siteToken}"\n  data-endpoint="${collectTarget}"${respectDntFlag ? '\n  data-respect-dnt="true"' : ''}${consentRequiredFlag ? '\n  data-consent-required="true"' : ''}\n  defer>\n</script>`;
+    return `<script\n  src="${scriptOrigin}/craftline.js"\n  data-website-id="${siteToken}"\n  data-endpoint="${collectTarget}"${respectDntFlag ? '\n  data-respect-dnt="true"' : ''}${consentRequiredFlag ? '\n  data-require-consent="true"' : ''}\n  defer>\n</script>`;
   }, [targetSiteForSnippet, gatewayUrl, respectDntFlag, consentRequiredFlag]);
 
   const handleCopy = async (key: string, text: string) => {
@@ -472,7 +482,13 @@ export function AnalyticsDashboard() {
                 value={selectedSiteId}
                 onChange={(e) => setSelectedSiteId(e.target.value)}
                 options={[
-                  { value: 'all', label: `All Websites (${projects.length})` },
+                  {
+                    value: 'all',
+                    label: `All Websites (${projects.some((p) => p.id === PUBLIC_SITE_WEBSITE_ID) ? projects.length : projects.length + 1})`,
+                  },
+                  ...(!projects.some((p) => p.id === PUBLIC_SITE_WEBSITE_ID)
+                    ? [{ value: PUBLIC_SITE_WEBSITE_ID, label: 'Craftline Website (craftline.site)' }]
+                    : []),
                   ...projects.map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />

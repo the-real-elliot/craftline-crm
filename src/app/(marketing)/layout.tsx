@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PublicWebsiteTracker } from '@/components/analytics/PublicWebsiteTracker';
 import { PublicNavbar } from '@/components/landing/public-navbar';
 import { PublicFooter } from '@/components/landing/public-footer';
 import { PerfectPumaPattern } from '@/components/ui/perfect-puma-pattern';
@@ -29,6 +30,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       }
       className="relative min-h-screen flex flex-col bg-[#fbfbfe] text-[#050315] overflow-x-hidden"
     >
+      <PublicWebsiteTracker />
       <PerfectPumaPattern className="pointer-events-none !absolute inset-0 z-0 opacity-75" />
       <PublicNavbar />
       <main className="relative z-10 flex-1">{children}</main>

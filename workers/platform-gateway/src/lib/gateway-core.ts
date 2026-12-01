@@ -26,6 +26,9 @@ export interface PlatformGatewayEnv {
   FIRESTORE_ACCESS_TOKEN?: string;
   ALLOWED_ORIGINS?: string;
   ANALYTICS_RETENTION_DAYS?: string;
+  PUBLIC_WEBSITE_ID?: string;
+  PUBLIC_ORGANIZATION_ID?: string;
+  PUBLIC_WORKSPACE_ID?: string;
 }
 
 export interface VerifiedFirebaseCaller {
@@ -114,6 +117,13 @@ function readStringArray(fields: Record<string, unknown>, key: string): string[]
 
 function mapKeyForCounter(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_.:/-]/g, '_').slice(0, 64) || 'unknown';
+}
+
+function formatTransformFieldPath(parentField: string, rawKey: string): string {
+  const safeKey = mapKeyForCounter(rawKey);
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(safeKey)
+    ? `${parentField}.${safeKey}`
+    : `${parentField}.\`${safeKey}\``;
 }
 
 function fsBaseUrl(projectId: string): string {
@@ -249,7 +259,17 @@ export async function handleAnalyticsCollect(
     return jsonGatewayResponse(400, { ok: false, error: 'Invalid JSON payload.' }, corsHeaders);
   }
 
-  const sanitized = sanitizeTrackerEventPayload(body);
+  const headerUa = request.headers.get('user-agent') ?? '';
+  const bodyObj = body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+  const sanitized = bodyObj
+    ? sanitizeTrackerEventPayload({
+        ...bodyObj,
+        userAgent:
+          typeof bodyObj.userAgent === 'string' && bodyObj.userAgent.trim()
+            ? bodyObj.userAgent
+            : headerUa,
+      })
+    : null;
   if (!sanitized) {
     return jsonGatewayResponse(400, { ok: false, error: 'Invalid websiteId or event payload.' }, corsHeaders);
   }
@@ -259,20 +279,34 @@ export async function handleAnalyticsCollect(
     return jsonGatewayResponse(503, { ok: false, error: 'Service credentials unavailable.' }, corsHeaders);
   }
 
-  // Derive organizationId & workspaceId strictly from registered WebStudio project
-  const projectDoc = await fetchFsDoc(
-    env.FIREBASE_PROJECT_ID,
-    `webstudioProjects/${encodeURIComponent(sanitized.websiteId)}`,
-    token,
-    fetchFn
-  );
-  if (!projectDoc) {
-    return jsonGatewayResponse(404, { ok: false, error: 'Registered site not found.' }, corsHeaders);
+  const publicSiteId = (env.PUBLIC_WEBSITE_ID ?? '').trim() || 'craftline-site';
+  const configuredPublicOrg = (env.PUBLIC_ORGANIZATION_ID ?? '').trim();
+  const configuredPublicWs = (env.PUBLIC_WORKSPACE_ID ?? '').trim();
+
+  let organizationId = '';
+  let workspaceId = '';
+  let websiteName = sanitized.websiteId;
+
+  if (sanitized.websiteId === publicSiteId && configuredPublicOrg && configuredPublicWs) {
+    organizationId = configuredPublicOrg;
+    workspaceId = configuredPublicWs;
+    websiteName = 'Craftline Website (craftline.site)';
+  } else {
+    // Derive organizationId & workspaceId strictly from registered WebStudio project
+    const projectDoc = await fetchFsDoc(
+      env.FIREBASE_PROJECT_ID,
+      `webstudioProjects/${encodeURIComponent(sanitized.websiteId)}`,
+      token,
+      fetchFn
+    );
+    if (!projectDoc) {
+      return jsonGatewayResponse(404, { ok: false, error: 'Registered site not found.' }, corsHeaders);
+    }
+    organizationId = readStr(projectDoc.fields, 'organizationId');
+    workspaceId = readStr(projectDoc.fields, 'workspaceId');
+    websiteName = readStr(projectDoc.fields, 'name') || sanitized.websiteId;
   }
 
-  const organizationId = readStr(projectDoc.fields, 'organizationId');
-  const workspaceId = readStr(projectDoc.fields, 'workspaceId');
-  const websiteName = readStr(projectDoc.fields, 'name') || sanitized.websiteId;
   if (!organizationId || !workspaceId) {
     return jsonGatewayResponse(403, { ok: false, error: 'Tenant ownership incomplete.' }, corsHeaders);
   }
@@ -287,7 +321,9 @@ export async function handleAnalyticsCollect(
 
   const dailyId = `${sanitized.websiteId}_${dateKey}`;
   const hourlyId = `${sanitized.websiteId}_${hourKey}`;
-  const eventId = uuidFn().replace(/-/g, '').slice(0, 24);
+  const eventId = sanitized.clientEventId
+    ? `${sanitized.websiteId}_${sanitized.clientEventId}`.slice(0, 120)
+    : uuidFn().replace(/-/g, '').slice(0, 24);
 
   const dailyPath = `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/organizations/${organizationId}/analyticsDaily/${dailyId}`;
   const hourlyPath = `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/organizations/${organizationId}/analyticsHourly/${hourlyId}`;
@@ -297,14 +333,7 @@ export async function handleAnalyticsCollect(
   const incSessions = sanitized.isNewSession ? 1 : 0;
   const incBounces = sanitized.isBounce ? 1 : 0;
   const incConversions = sanitized.eventType === 'conversion' ? 1 : 0;
-
-  const pageField = mapKeyForCounter(sanitized.path);
-  const refField = mapKeyForCounter(sanitized.referrerHost);
-  const srcField = mapKeyForCounter(sanitized.source);
-  const devField = mapKeyForCounter(sanitized.deviceType);
-  const brwField = mapKeyForCounter(sanitized.browser);
-  const cntField = mapKeyForCounter(country);
-  const convField = mapKeyForCounter(sanitized.eventName);
+  const incUnique = sanitized.isNewVisitor ? 1 : 0;
 
   const dailyTransforms: Array<Record<string, unknown>> = [
     { fieldPath: 'pageViews', increment: { integerValue: String(incPageViews) } },
@@ -312,27 +341,72 @@ export async function handleAnalyticsCollect(
     { fieldPath: 'bounces', increment: { integerValue: String(incBounces) } },
     { fieldPath: 'totalDurationMs', increment: { integerValue: String(sanitized.durationMs) } },
     { fieldPath: 'conversions', increment: { integerValue: String(incConversions) } },
-    { fieldPath: 'estimatedUniqueVisitors', increment: { integerValue: String(sanitized.isNewSession ? 1 : 0) } },
+    { fieldPath: 'estimatedUniqueVisitors', increment: { integerValue: String(incUnique) } },
     {
       fieldPath: 'uniqueVisitorHashes',
       appendMissingElements: { values: [{ stringValue: sanitized.visitorHash }] },
     },
   ];
   if (incPageViews > 0) {
-    dailyTransforms.push({ fieldPath: `pages.${pageField}`, increment: { integerValue: '1' } });
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('pages', sanitized.path),
+      increment: { integerValue: '1' },
+    });
   }
-  if (sanitized.isNewSession || incPageViews > 0) {
-    dailyTransforms.push({ fieldPath: `referrers.${refField}`, increment: { integerValue: '1' } });
-    dailyTransforms.push({ fieldPath: `sources.${srcField}`, increment: { integerValue: '1' } });
-    dailyTransforms.push({ fieldPath: `devices.${devField}`, increment: { integerValue: '1' } });
-    dailyTransforms.push({ fieldPath: `browsers.${brwField}`, increment: { integerValue: '1' } });
-    dailyTransforms.push({ fieldPath: `countries.${cntField}`, increment: { integerValue: '1' } });
+  if (sanitized.isNewSession) {
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('referrers', sanitized.referrerHost),
+      increment: { integerValue: '1' },
+    });
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('sources', sanitized.source),
+      increment: { integerValue: '1' },
+    });
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('devices', sanitized.deviceType),
+      increment: { integerValue: '1' },
+    });
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('browsers', sanitized.browser),
+      increment: { integerValue: '1' },
+    });
+    dailyTransforms.push({
+      fieldPath: formatTransformFieldPath('countries', country),
+      increment: { integerValue: '1' },
+    });
   }
   if (incConversions > 0) {
     dailyTransforms.push({
-      fieldPath: `conversionEvents.${convField}`,
+      fieldPath: formatTransformFieldPath('conversionEvents', sanitized.eventName),
       increment: { integerValue: '1' },
     });
+  }
+
+  const eventWrite: Record<string, unknown> = {
+    update: {
+      name: eventPath,
+      fields: {
+        organizationId: { stringValue: organizationId },
+        workspaceId: { stringValue: workspaceId },
+        websiteId: { stringValue: sanitized.websiteId },
+        eventType: { stringValue: sanitized.eventType },
+        eventName: { stringValue: sanitized.eventName },
+        path: { stringValue: sanitized.path },
+        referrerHost: { stringValue: sanitized.referrerHost },
+        source: { stringValue: sanitized.source },
+        deviceType: { stringValue: sanitized.deviceType },
+        browser: { stringValue: sanitized.browser },
+        country: { stringValue: country },
+        sessionId: { stringValue: sanitized.sessionId },
+        visitorHash: { stringValue: sanitized.visitorHash },
+        durationMs: { integerValue: String(sanitized.durationMs) },
+        occurredAt: { timestampValue: nowIso },
+        expiresAt: { timestampValue: expiresIso },
+      },
+    },
+  };
+  if (sanitized.clientEventId) {
+    eventWrite.currentDocument = { exists: false };
   }
 
   const commitResp = await fetchFn(`${fsBaseUrl(env.FIREBASE_PROJECT_ID)}:commit`, {
@@ -380,34 +454,27 @@ export async function handleAnalyticsCollect(
             { fieldPath: 'conversions', increment: { integerValue: String(incConversions) } },
           ],
         },
-        {
-          update: {
-            name: eventPath,
-            fields: {
-              organizationId: { stringValue: organizationId },
-              workspaceId: { stringValue: workspaceId },
-              websiteId: { stringValue: sanitized.websiteId },
-              eventType: { stringValue: sanitized.eventType },
-              eventName: { stringValue: sanitized.eventName },
-              path: { stringValue: sanitized.path },
-              referrerHost: { stringValue: sanitized.referrerHost },
-              source: { stringValue: sanitized.source },
-              deviceType: { stringValue: sanitized.deviceType },
-              browser: { stringValue: sanitized.browser },
-              country: { stringValue: country },
-              sessionId: { stringValue: sanitized.sessionId },
-              visitorHash: { stringValue: sanitized.visitorHash },
-              durationMs: { integerValue: String(sanitized.durationMs) },
-              occurredAt: { timestampValue: nowIso },
-              expiresAt: { timestampValue: expiresIso },
-            },
-          },
-        },
+        eventWrite,
       ],
     }),
   });
 
   if (!commitResp.ok) {
+    if (sanitized.clientEventId && commitResp.status === 409) {
+      return jsonGatewayResponse(
+        200,
+        { ok: true, deduplicated: true, bucket: dateKey },
+        corsHeaders
+      );
+    }
+    const errText = await commitResp.text().catch(() => '');
+    if (sanitized.clientEventId && errText.includes('ALREADY_EXISTS')) {
+      return jsonGatewayResponse(
+        200,
+        { ok: true, deduplicated: true, bucket: dateKey },
+        corsHeaders
+      );
+    }
     return jsonGatewayResponse(502, { ok: false, error: 'Failed to store analytics event.' }, corsHeaders);
   }
 

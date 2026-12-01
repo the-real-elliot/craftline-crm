@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { JellyButton } from '@/components/ui/jelly-button';
 import { ErrorState } from '@/components/feedback/error-state';
 import { useToast } from '@/components/feedback/toast';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -382,8 +381,8 @@ export function PendingInvitationsPanel({
             <div className="flex items-center gap-2 shrink-0">
               {highlightNotice.workspaceId && (
                 <Button
+                  variant="primary"
                   size="sm"
-                  className="h-8 rounded-lg border-0 bg-gradient-to-b from-[#4FA8E8] to-[#2374B5] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_2px_8px_-2px_rgba(40,127,193,0.4)] hover:brightness-105 active:scale-[0.97] transition-[transform,filter] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
                   onClick={async () => {
                     await switchWorkspace(highlightNotice.workspaceId!);
                     clearInviteContext();
@@ -460,14 +459,16 @@ export function PendingInvitationsPanel({
                     >
                       Decline
                     </Button>
-                    <JellyButton
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Check className="h-3.5 w-3.5" />}
+                      loading={isBusy && actingMode === 'accept'}
                       disabled={Boolean(actingId)}
                       onClick={() => handleAccept(inv)}
-                      className="justify-center gap-1 px-2.5 text-[11px] font-medium leading-none whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none"
                     >
-                      <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>{isBusy && actingMode === 'accept' ? 'Accepting…' : 'Accept invitation'}</span>
-                    </JellyButton>
+                      Accept invitation
+                    </Button>
                   </div>
                 </div>
               );
