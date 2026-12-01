@@ -396,9 +396,9 @@ export function FinanceWorkspace() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setTab(t.id)}
-                  className={`px-3 py-1.5 rounded-[var(--cl-radius-md)] text-xs font-medium transition-colors cursor-pointer ${
+                  className={`cl-tab-item px-3 py-1.5 rounded-[var(--cl-radius-md)] text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-cl-primary-10 text-cl-primary-deep'
+                      ? 'cl-tab-item-active bg-cl-primary-10 text-cl-primary-deep'
                       : 'text-cl-text-secondary hover:bg-cl-surface hover:text-cl-text-primary'
                   }`}
                 >

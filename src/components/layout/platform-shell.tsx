@@ -39,7 +39,8 @@ import { subscribeToUserUnreadNotifications } from '@/lib/services/notification-
 import { validateWorkspaceName } from '@/lib/utils/validation';
 import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
 import { usePendingStageTransition } from '@/components/layout/route-transition';
-import { useTheme } from '@/lib/contexts/theme-context';
+import { useTheme, isLuxuryTheme } from '@/lib/contexts/theme-context';
+import { LuxuryStageBackdrop } from '@/components/theme/luxury-stage-backdrop';
 
 gsap.registerPlugin(useGSAP);
 
@@ -76,7 +77,8 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
   } = useWorkspace();
   const { can } = usePermissions();
   const { addToast } = useToast();
-  const { isLuxury } = useTheme();
+  const { theme } = useTheme();
+  const luxuryTheme = isLuxuryTheme(theme) ? theme : null;
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -426,7 +428,7 @@ function PlatformShellInner({ children }: { children: ReactNode }) {
 
   return (
     <div className="cl-app-shell min-h-screen flex bg-cl-bg text-cl-text-primary">
-      {isLuxury && <div className="cl-luxury-atmosphere" aria-hidden="true" />}
+      {luxuryTheme && <LuxuryStageBackdrop theme={luxuryTheme} />}
       {/* Desktop Sidebar */}
       <aside
         className={`cl-sidebar-surface hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 transition-[width] duration-[var(--cl-duration-normal)] ${

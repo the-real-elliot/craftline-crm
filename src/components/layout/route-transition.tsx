@@ -117,6 +117,9 @@ export function useTabStageTransition(
     const prev = prevKeyRef.current;
     prevKeyRef.current = activeKey;
     if (prev !== null && prev !== activeKey) {
+      window.dispatchEvent(
+        new CustomEvent('craftline:luxury-nav', { detail: { pathname: activeKey } })
+      );
       triggerStage3dEntrance(stageRef.current, 'tab');
     }
   }, [stageRef, activeKey]);
@@ -180,6 +183,11 @@ export function RouteTransitionCoordinator({ children }: { children: ReactNode }
     };
 
     const wrapper = wrapperRef.current;
+    if (wrapper) {
+      window.dispatchEvent(
+        new CustomEvent('craftline:luxury-nav', { detail: { pathname } })
+      );
+    }
     if (!wrapper) return;
 
     if (crossShell) {

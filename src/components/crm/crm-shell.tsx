@@ -49,7 +49,8 @@ import {
 } from '@/lib/services/notification-service';
 import type { Notification } from '@/lib/types/notification';
 import { CrmDataProvider, useCrmData } from '@/components/crm/crm-data-context';
-import { useTheme } from '@/lib/contexts/theme-context';
+import { useTheme, isLuxuryTheme } from '@/lib/contexts/theme-context';
+import { LuxuryStageBackdrop } from '@/components/theme/luxury-stage-backdrop';
 import { updateUserPreferences } from '@/lib/services/user-service';
 import { formatRelativeTime } from '@/lib/utils/format';
 import { useCustomThemeMotion } from '@/lib/hooks/use-custom-theme-motion';
@@ -130,8 +131,9 @@ function CrmShellInner({ children }: { children: ReactNode }) {
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { resolvedTheme, isLuxury, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const crmTheme = resolvedTheme;
+  const luxuryTheme = isLuxuryTheme(theme) ? theme : null;
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
@@ -496,7 +498,7 @@ function CrmShellInner({ children }: { children: ReactNode }) {
       data-crm-theme={crmTheme}
       className="cl-app-shell crm-workspace min-h-screen flex bg-cl-bg text-cl-text-primary transition-colors duration-200"
     >
-      {isLuxury && <div className="cl-luxury-atmosphere" aria-hidden="true" />}
+      {luxuryTheme && <LuxuryStageBackdrop theme={luxuryTheme} />}
       {/* Desktop CRM Sidebar */}
       <aside
         className={`cl-sidebar-surface hidden lg:flex flex-col border-r border-cl-border bg-cl-surface shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${

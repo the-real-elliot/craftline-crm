@@ -122,8 +122,16 @@ describe('Custom & Luxury Themes & Isolation Guards', () => {
     assert.ok(luxCss.includes('html[data-theme="forma"]'));
     assert.ok(luxCss.includes('prefers-reduced-motion: reduce'));
     assert.ok(luxCss.includes('prefers-reduced-transparency: reduce'));
-    assert.ok(luxCss.includes('.cl-chart-svg'));
+    assert.ok(luxCss.includes('.cl-chart-line'));
+    assert.ok(luxCss.includes('.cl-chart-area'));
     assert.ok(luxCss.includes('.cl-chart-bar'));
+    assert.ok(luxCss.includes('.cl-lux-layer-depth'));
+    assert.ok(luxCss.includes('.cl-lux-layer-geometry'));
+    assert.ok(luxCss.includes('.cl-card::after'));
+    assert.ok(luxCss.includes('clAtelierCinematicEnter'));
+    assert.ok(luxCss.includes('clEpureArchitecturalEnter'));
+    assert.ok(luxCss.includes('clFormaPrecisionEnter'));
+    assert.ok(luxCss.includes('.cl-preview-ray'));
     assert.equal(luxCss.includes('cursor: url('), false);
     assert.equal(luxCss.toLowerCase().includes(':root'), false);
     assert.equal(luxCss.includes('html[data-theme="light"]'), false);

@@ -42,6 +42,25 @@ function clearRevealState(container: HTMLElement | null): void {
  * strictly when Obsidian, Porcelain, or Espresso is active and reduced motion is off.
  * Light, Dark, and System modes receive zero scroll-reveal DOM mutations.
  */
+function clearLuxuryMotionVars(container: HTMLElement | null): void {
+  if (typeof document !== 'undefined') {
+    const rootStyle = document.documentElement.style;
+    rootStyle.removeProperty('--cl-lux-parallax');
+    rootStyle.removeProperty('--cl-lux-parallax-far');
+    rootStyle.removeProperty('--cl-lux-parallax-mid');
+    rootStyle.removeProperty('--cl-lux-scroll-ratio');
+    rootStyle.removeProperty('--cl-lux-tilt-x');
+    rootStyle.removeProperty('--cl-lux-tilt-y');
+  }
+  if (container) {
+    const cards = container.querySelectorAll<HTMLElement>('.cl-card');
+    for (const c of cards) {
+      c.style.removeProperty('--cl-card-mx');
+      c.style.removeProperty('--cl-card-my');
+    }
+  }
+}
+
 export function useCustomThemeMotion(
   containerRef: RefObject<HTMLElement | null>,
   routeKey: string
@@ -56,7 +75,7 @@ export function useCustomThemeMotion(
     const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (!enabled || motionQuery?.matches) {
       clearRevealState(container);
-      document.documentElement.style.removeProperty('--cl-lux-parallax');
+      clearLuxuryMotionVars(container);
       return;
     }
 
@@ -142,29 +161,95 @@ export function useCustomThemeMotion(
       }
     }, 650);
 
-    let parallaxRaf: number | null = null;
-    const handleParallaxScroll = () => {
-      if (!isLuxury || parallaxRaf !== null) return;
-      parallaxRaf = window.requestAnimationFrame(() => {
-        parallaxRaf = null;
-        const offset = -Math.min(14, Math.round(window.scrollY * 0.035));
-        document.documentElement.style.setProperty('--cl-lux-parallax', `${offset}px`);
-      });
+    let motionRaf: number | null = null;
+    let lastCardEl: HTMLElement | null = null;
+    let pendingScrollUpdate = false;
+    let pendingPointerUpdate = false;
+    const pointerClient = { x: 0, y: 0, nx: 0, ny: 0 };
+
+    const flushMotionFrame = () => {
+      motionRaf = null;
+      if (!isLuxury) return;
+
+      if (pendingScrollUpdate) {
+        pendingScrollUpdate = false;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        const far = -(ratio * 18);
+        const mid = -(ratio * 34);
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--cl-lux-scroll-ratio', ratio.toFixed(4));
+        rootStyle.setProperty('--cl-lux-parallax', `${far.toFixed(1)}px`);
+        rootStyle.setProperty('--cl-lux-parallax-far', `${far.toFixed(1)}px`);
+        rootStyle.setProperty('--cl-lux-parallax-mid', `${mid.toFixed(1)}px`);
+      }
+
+      if (pendingPointerUpdate) {
+        pendingPointerUpdate = false;
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--cl-lux-tilt-x', `${(pointerClient.nx * 7).toFixed(2)}px`);
+        rootStyle.setProperty('--cl-lux-tilt-y', `${(pointerClient.ny * 5).toFixed(2)}px`);
+
+        if (lastCardEl && container.contains(lastCardEl)) {
+          const rect = lastCardEl.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const mx = Math.min(100, Math.max(0, ((pointerClient.x - rect.left) / rect.width) * 100));
+            const my = Math.min(100, Math.max(0, ((pointerClient.y - rect.top) / rect.height) * 100));
+            lastCardEl.style.setProperty('--cl-card-mx', `${mx.toFixed(1)}%`);
+            lastCardEl.style.setProperty('--cl-card-my', `${my.toFixed(1)}%`);
+          }
+        }
+      }
+    };
+
+    const queueMotionFrame = () => {
+      if (motionRaf === null) {
+        motionRaf = window.requestAnimationFrame(flushMotionFrame);
+      }
+    };
+
+    const handleScroll = () => {
+      if (!isLuxury) return;
+      pendingScrollUpdate = true;
+      queueMotionFrame();
+    };
+
+    const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!isLuxury || e.pointerType !== 'mouse') return;
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      pointerClient.x = e.clientX;
+      pointerClient.y = e.clientY;
+      pointerClient.nx = (e.clientX / w) * 2 - 1;
+      pointerClient.ny = (e.clientY / h) * 2 - 1;
+      const targetEl = e.target instanceof Element ? e.target.closest<HTMLElement>('.cl-card') : null;
+      lastCardEl = targetEl;
+      pendingPointerUpdate = true;
+      queueMotionFrame();
     };
 
     if (isLuxury) {
-      handleParallaxScroll();
-      window.addEventListener('scroll', handleParallaxScroll, { passive: true });
+      pendingScrollUpdate = true;
+      queueMotionFrame();
+      window.dispatchEvent(
+        new CustomEvent('craftline:luxury-nav', { detail: { pathname: routeKey } })
+      );
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      if (finePointer) {
+        container.addEventListener('pointermove', handlePointerMove, { passive: true });
+      }
     } else {
-      document.documentElement.style.removeProperty('--cl-lux-parallax');
+      clearLuxuryMotionVars(container);
     }
 
     return () => {
       window.clearTimeout(safetyTimer);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (parallaxRaf !== null) window.cancelAnimationFrame(parallaxRaf);
-      window.removeEventListener('scroll', handleParallaxScroll);
-      document.documentElement.style.removeProperty('--cl-lux-parallax');
+      if (motionRaf !== null) window.cancelAnimationFrame(motionRaf);
+      window.removeEventListener('scroll', handleScroll);
+      container.removeEventListener('pointermove', handlePointerMove);
+      clearLuxuryMotionVars(container);
       io.disconnect();
       mo.disconnect();
       motionQuery?.removeEventListener?.('change', handleMotionPrefChange);

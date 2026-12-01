@@ -576,7 +576,7 @@ export function BusinessPerformanceCard({
 
               {/* Area fill + primary line */}
               {currentAreaPath && (
-                <path d={currentAreaPath} fill={`url(#area-${gradientId})`} />
+                <path d={currentAreaPath} fill={`url(#area-${gradientId})`} className="cl-chart-area" />
               )}
               {currentLinePath && (
                 <path

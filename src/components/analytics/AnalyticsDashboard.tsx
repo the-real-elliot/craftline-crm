@@ -446,9 +446,9 @@ export function AnalyticsDashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setPreset(item.id)}
-                  className={`h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  className={`cl-tab-item h-8 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     preset === item.id
-                      ? 'bg-cl-primary-solid text-white'
+                      ? 'cl-tab-item-active bg-cl-primary-solid text-white'
                       : 'bg-cl-bg text-cl-text-secondary hover:text-cl-text-primary border border-cl-border'
                   }`}
                 >
