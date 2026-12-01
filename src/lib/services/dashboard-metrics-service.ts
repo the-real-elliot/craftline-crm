@@ -8,6 +8,9 @@ import {
   orderBy,
   query,
   where,
+  type DocumentData,
+  type Query,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { COLLECTIONS, getFirebaseDb } from '@/lib/firebase/firestore';
@@ -83,10 +86,61 @@ export async function getWorkspacePreferredCurrency(
   return null;
 }
 
+function isMissingIndexError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = String((err as { code?: unknown }).code ?? '');
+  const message = String((err as { message?: unknown }).message ?? '').toLowerCase();
+  return (
+    code === 'failed-precondition' ||
+    message.includes('requires an index') ||
+    message.includes('currently building')
+  );
+}
+
+function subscribeWithIndexFallback(
+  primaryQuery: Query<DocumentData>,
+  fallbackQuery: Query<DocumentData>,
+  onSnap: (snap: QuerySnapshot<DocumentData>) => void,
+  onError: (err: unknown) => void
+): Unsubscribe {
+  let disposed = false;
+  let fallbackUnsub: Unsubscribe | null = null;
+  let primaryUnsub: Unsubscribe | null = null;
+
+  primaryUnsub = onSnapshot(
+    primaryQuery,
+    (snap) => {
+      if (!disposed) onSnap(snap);
+    },
+    (err) => {
+      if (disposed) return;
+      if (isMissingIndexError(err) && !fallbackUnsub) {
+        primaryUnsub?.();
+        primaryUnsub = null;
+        fallbackUnsub = onSnapshot(
+          fallbackQuery,
+          (snap) => {
+            if (!disposed) onSnap(snap);
+          },
+          onError
+        );
+        return;
+      }
+      onError(err);
+    }
+  );
+
+  return () => {
+    disposed = true;
+    primaryUnsub?.();
+    fallbackUnsub?.();
+  };
+}
+
 /**
  * Subscribes only to the Firestore collection(s) required for the active metric
  * when its owning module (erp or crm) is enabled, bounding reads by workspaceId,
- * lower-bound date (where composite indexes exist), and document limit.
+ * lower-bound date (with resilient fallback while composite indexes build), and document limit.
  */
 export function subscribeToDashboardMetricData({
   workspaceId,
@@ -114,14 +168,22 @@ export function subscribeToDashboardMetricData({
   };
 
   if (metric === 'revenue' && active.has('erp')) {
-    const q = query(
+    const primary = query(
+      collection(db, COLLECTIONS.FINANCE_INVOICES),
+      where('workspaceId', '==', workspaceId),
+      where('createdAt', '>=', paddedStartTs),
+      orderBy('createdAt', 'desc'),
+      limit(350)
+    );
+    const fallback = query(
       collection(db, COLLECTIONS.FINANCE_INVOICES),
       where('workspaceId', '==', workspaceId),
       limit(350)
     );
     unsubscribers.push(
-      onSnapshot(
-        q,
+      subscribeWithIndexFallback(
+        primary,
+        fallback,
         (snap) => {
           const invoices = snap.docs.map((d) => {
             const data = d.data();
@@ -140,14 +202,22 @@ export function subscribeToDashboardMetricData({
       )
     );
   } else if (metric === 'expenses' && active.has('erp')) {
-    const q = query(
+    const primary = query(
+      collection(db, COLLECTIONS.FINANCE_EXPENSES),
+      where('workspaceId', '==', workspaceId),
+      where('createdAt', '>=', paddedStartTs),
+      orderBy('createdAt', 'desc'),
+      limit(350)
+    );
+    const fallback = query(
       collection(db, COLLECTIONS.FINANCE_EXPENSES),
       where('workspaceId', '==', workspaceId),
       limit(350)
     );
     unsubscribers.push(
-      onSnapshot(
-        q,
+      subscribeWithIndexFallback(
+        primary,
+        fallback,
         (snap) => {
           const expenses = snap.docs.map((d) => {
             const data = d.data();
@@ -165,16 +235,22 @@ export function subscribeToDashboardMetricData({
       )
     );
   } else if (metric === 'orders' && active.has('erp')) {
-    const q = query(
+    const primary = query(
       collection(db, COLLECTIONS.ERP_ORDERS),
       where('workspaceId', '==', workspaceId),
       where('createdAt', '>=', paddedStartTs),
       orderBy('createdAt', 'desc'),
       limit(400)
     );
+    const fallback = query(
+      collection(db, COLLECTIONS.ERP_ORDERS),
+      where('workspaceId', '==', workspaceId),
+      limit(400)
+    );
     unsubscribers.push(
-      onSnapshot(
-        q,
+      subscribeWithIndexFallback(
+        primary,
+        fallback,
         (snap) => {
           const orders = snap.docs.map((d) => {
             const data = d.data();
@@ -191,16 +267,22 @@ export function subscribeToDashboardMetricData({
       )
     );
   } else if (metric === 'customers' && active.has('crm')) {
-    const q = query(
+    const primary = query(
       collection(db, COLLECTIONS.CRM_CONTACTS),
       where('workspaceId', '==', workspaceId),
       where('updatedAt', '>=', paddedStartTs),
       orderBy('updatedAt', 'desc'),
       limit(400)
     );
+    const fallback = query(
+      collection(db, COLLECTIONS.CRM_CONTACTS),
+      where('workspaceId', '==', workspaceId),
+      limit(400)
+    );
     unsubscribers.push(
-      onSnapshot(
-        q,
+      subscribeWithIndexFallback(
+        primary,
+        fallback,
         (snap) => {
           const contacts = snap.docs.map((d) => {
             const data = d.data();
@@ -216,24 +298,35 @@ export function subscribeToDashboardMetricData({
       )
     );
   } else if (metric === 'sales_activity' && active.has('crm')) {
-    const dealsQuery = query(
+    const dealsPrimary = query(
       collection(db, COLLECTIONS.CRM_DEALS),
       where('workspaceId', '==', workspaceId),
       where('updatedAt', '>=', paddedStartTs),
       orderBy('updatedAt', 'desc'),
       limit(350)
     );
-    const activitiesQuery = query(
+    const dealsFallback = query(
+      collection(db, COLLECTIONS.CRM_DEALS),
+      where('workspaceId', '==', workspaceId),
+      limit(350)
+    );
+    const activitiesPrimary = query(
       collection(db, COLLECTIONS.CRM_ACTIVITIES),
       where('workspaceId', '==', workspaceId),
       where('occurredAt', '>=', paddedStartTs),
       orderBy('occurredAt', 'desc'),
       limit(400)
     );
+    const activitiesFallback = query(
+      collection(db, COLLECTIONS.CRM_ACTIVITIES),
+      where('workspaceId', '==', workspaceId),
+      limit(400)
+    );
 
     unsubscribers.push(
-      onSnapshot(
-        dealsQuery,
+      subscribeWithIndexFallback(
+        dealsPrimary,
+        dealsFallback,
         (snap) => {
           const deals = snap.docs.map((d) => {
             const data = d.data();
@@ -248,8 +341,9 @@ export function subscribeToDashboardMetricData({
         },
         handleError
       ),
-      onSnapshot(
-        activitiesQuery,
+      subscribeWithIndexFallback(
+        activitiesPrimary,
+        activitiesFallback,
         (snap) => {
           const crmActivities = snap.docs.map((d) => {
             const data = d.data();
