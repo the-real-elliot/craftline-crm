@@ -46,15 +46,17 @@ export function useCustomThemeMotion(
   containerRef: RefObject<HTMLElement | null>,
   routeKey: string
 ): void {
-  const { isCustom } = useTheme();
+  const { isCustom, isLuxury } = useTheme();
+  const enabled = isCustom || isLuxury;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!isCustom || motionQuery?.matches) {
+    if (!enabled || motionQuery?.matches) {
       clearRevealState(container);
+      document.documentElement.style.removeProperty('--cl-lux-parallax');
       return;
     }
 
@@ -140,13 +142,33 @@ export function useCustomThemeMotion(
       }
     }, 650);
 
+    let parallaxRaf: number | null = null;
+    const handleParallaxScroll = () => {
+      if (!isLuxury || parallaxRaf !== null) return;
+      parallaxRaf = window.requestAnimationFrame(() => {
+        parallaxRaf = null;
+        const offset = -Math.min(14, Math.round(window.scrollY * 0.035));
+        document.documentElement.style.setProperty('--cl-lux-parallax', `${offset}px`);
+      });
+    };
+
+    if (isLuxury) {
+      handleParallaxScroll();
+      window.addEventListener('scroll', handleParallaxScroll, { passive: true });
+    } else {
+      document.documentElement.style.removeProperty('--cl-lux-parallax');
+    }
+
     return () => {
       window.clearTimeout(safetyTimer);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (parallaxRaf !== null) window.cancelAnimationFrame(parallaxRaf);
+      window.removeEventListener('scroll', handleParallaxScroll);
+      document.documentElement.style.removeProperty('--cl-lux-parallax');
       io.disconnect();
       mo.disconnect();
       motionQuery?.removeEventListener?.('change', handleMotionPrefChange);
       clearRevealState(container);
     };
-  }, [containerRef, isCustom, routeKey]);
+  }, [containerRef, enabled, isLuxury, routeKey]);
 }

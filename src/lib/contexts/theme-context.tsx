@@ -18,20 +18,26 @@ import { getUserPreferences } from '@/lib/services/user-service';
 import {
   THEME_STORAGE_KEY,
   isCustomTheme,
+  isEnhancedTheme,
+  isLuxuryTheme,
   isValidTheme,
   normalizeThemePreference,
   resolveColorMode,
   type CustomThemeMode,
+  type LuxuryThemeMode,
   type ThemeMode,
 } from '@/lib/theme/theme-config';
 
 export {
   THEME_STORAGE_KEY,
   isCustomTheme,
+  isEnhancedTheme,
+  isLuxuryTheme,
   isValidTheme,
   normalizeThemePreference,
   resolveColorMode,
   type CustomThemeMode,
+  type LuxuryThemeMode,
   type ThemeMode,
 };
 
@@ -40,7 +46,9 @@ function applyThemeToDocument(theme: ThemeMode, colorMode: 'light' | 'dark'): vo
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-color-mode', colorMode);
-  if (isCustomTheme(theme)) {
+  if (isLuxuryTheme(theme)) {
+    root.setAttribute('data-theme-variant', 'luxury');
+  } else if (isCustomTheme(theme)) {
     root.setAttribute('data-theme-variant', 'custom');
   } else {
     root.removeAttribute('data-theme-variant');
@@ -52,6 +60,7 @@ interface ThemeContextValue {
   theme: ThemeMode;
   resolvedTheme: 'light' | 'dark';
   isCustom: boolean;
+  isLuxury: boolean;
   setTheme: (theme: ThemeMode) => void;
 }
 
@@ -123,6 +132,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   const isCustom = useMemo(() => isCustomTheme(theme), [theme]);
+  const isLuxury = useMemo(() => isLuxuryTheme(theme), [theme]);
 
   useEffect(() => {
     if (!initializedRef.current) return;
@@ -200,8 +210,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, resolvedTheme, isCustom, setTheme }),
-    [theme, resolvedTheme, isCustom, setTheme]
+    () => ({ theme, resolvedTheme, isCustom, isLuxury, setTheme }),
+    [theme, resolvedTheme, isCustom, isLuxury, setTheme]
   );
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

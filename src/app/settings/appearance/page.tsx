@@ -1,15 +1,27 @@
 'use client';
 
-import { Monitor, Moon, Sun, Check, Layers, Landmark, Coffee } from 'lucide-react';
+import {
+  Check,
+  Coffee,
+  Compass,
+  Cpu,
+  Feather,
+  Landmark,
+  Layers,
+  Monitor,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTheme, type ThemeMode } from '@/lib/contexts/theme-context';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { useToast } from '@/components/feedback/toast';
 import { updateUserPreferences } from '@/lib/services/user-service';
 
-const THEME_OPTIONS: {
+interface ThemeOptionMeta {
   value: ThemeMode;
   label: string;
+  edition?: string;
   description: string;
   icon: typeof Sun;
   previewBg: string;
@@ -17,7 +29,11 @@ const THEME_OPTIONS: {
   previewCard: string;
   previewAccent: string;
   previewText: string;
-}[] = [
+  previewRadius?: string;
+  previewTitleClass?: string;
+}
+
+const STANDARD_THEME_OPTIONS: ThemeOptionMeta[] = [
   {
     value: 'system',
     label: 'System',
@@ -86,13 +102,130 @@ const THEME_OPTIONS: {
   },
 ];
 
+const LUXURY_THEME_OPTIONS: ThemeOptionMeta[] = [
+  {
+    value: 'atelier',
+    label: 'ATELIER',
+    edition: 'Editorial Luxury',
+    description: 'Deep charcoal, warm gallery ivory, serif headlines & bronze hairlines',
+    icon: Feather,
+    previewBg: 'bg-[#0c0b0a] bg-[radial-gradient(ellipse_at_top_left,rgba(197,155,109,0.22),transparent_65%)]',
+    previewSidebar: 'bg-[#141210]/90 border-r border-[#d6b892]/20',
+    previewCard: 'bg-[#171512] border-[#d6b892]/25 rounded-[4px]',
+    previewAccent: 'bg-[#c59b6d]',
+    previewText: 'text-[#f3eee5]',
+    previewRadius: 'rounded-[6px]',
+    previewTitleClass: 'font-serif tracking-[-0.01em]',
+  },
+  {
+    value: 'epure',
+    label: 'ÉPURE',
+    edition: 'Architectural Minimalism',
+    description: 'Natural limestone, warm ivory, structural grid & composed hierarchy',
+    icon: Compass,
+    previewBg: 'bg-[#efebe3] bg-[linear-gradient(to_right,rgba(46,40,34,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(46,40,34,0.06)_1px,transparent_1px)] bg-[length:14px_14px]',
+    previewSidebar: 'bg-[#f7f4ed]/90 border-r border-[#2e2822]/15',
+    previewCard: 'bg-[#fcfaf5] border-[#2e2822]/18 rounded-[2px]',
+    previewAccent: 'bg-[#2f2a24]',
+    previewText: 'text-[#1a1917]',
+    previewRadius: 'rounded-[3px]',
+    previewTitleClass: 'font-medium tracking-[-0.02em]',
+  },
+  {
+    value: 'forma',
+    label: 'FORMA',
+    edition: 'Industrial Precision',
+    description: 'Brushed metal graphite, calibrated steel planes & warm titanium focus',
+    icon: Cpu,
+    previewBg: 'bg-[#111315] bg-[linear-gradient(180deg,rgba(255,255,255,0.06)_0%,transparent_60%)]',
+    previewSidebar: 'bg-[#181b1e]/95 border-r border-[#d6dce2]/15',
+    previewCard: 'bg-[#1d2125] border-[#d6dce2]/18 rounded-[2px]',
+    previewAccent: 'bg-[#c4b59d]',
+    previewText: 'text-[#eceef0]',
+    previewRadius: 'rounded-[3px]',
+    previewTitleClass: 'font-mono tracking-[0.04em]',
+  },
+];
+
+const ALL_THEME_OPTIONS = [...STANDARD_THEME_OPTIONS, ...LUXURY_THEME_OPTIONS];
+
+function ThemeOptionCard({
+  opt,
+  selected,
+  onSelect,
+}: {
+  opt: ThemeOptionMeta;
+  selected: boolean;
+  onSelect: (theme: ThemeMode) => void;
+}) {
+  const Icon = opt.icon;
+  const radiusClass = opt.previewRadius ?? 'rounded-[var(--cl-radius-md)]';
+
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={() => onSelect(opt.value)}
+      className={`text-left p-3 rounded-[var(--cl-radius-lg)] border transition-colors cursor-pointer ${
+        selected
+          ? 'border-cl-primary bg-cl-primary-10/45 ring-2 ring-cl-primary/25'
+          : 'border-cl-border bg-cl-bg/40 hover:border-cl-primary/40 hover:bg-cl-surface'
+      }`}
+    >
+      <div
+        className={`h-20 ${radiusClass} border border-cl-border/70 overflow-hidden mb-3 flex ${opt.previewBg} ${opt.previewText}`}
+      >
+        <div className={`w-7 shrink-0 ${opt.previewSidebar} flex flex-col gap-1.5 p-1.5`}>
+          <span className={`h-1.5 w-3.5 rounded-full ${opt.previewAccent}`} />
+          <span className="h-1 w-4 rounded-full bg-current opacity-25" />
+          <span className="h-1 w-3 rounded-full bg-current opacity-20" />
+          <span className="mt-auto h-1 w-3 rounded-full bg-current opacity-15" />
+        </div>
+        <div className="flex-1 p-2 flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className={`text-[10px] leading-none truncate ${opt.previewTitleClass ?? 'font-medium'}`}>
+              {opt.edition ? 'Aa 01' : ''}
+            </span>
+            <div className="flex items-center gap-1 ml-auto">
+              <span className={`h-1.5 w-1.5 rounded-full ${opt.previewAccent}`} />
+              <span className="h-1 w-6 rounded-full bg-current opacity-25" />
+            </div>
+          </div>
+          <div className={`h-6 border ${opt.previewCard} px-1.5 flex items-center justify-between`}>
+            <span className="h-1 w-8 rounded-full bg-current opacity-30" />
+            <span className={`h-1.5 w-4 rounded-[1px] ${opt.previewAccent} opacity-80`} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-cl-text-primary">
+          <Icon className="h-3.5 w-3.5 text-cl-primary-deep" strokeWidth={1.75} aria-hidden="true" />
+          <span>{opt.label}</span>
+          {opt.edition && (
+            <span className="text-[10px] font-normal text-cl-text-secondary">
+              · {opt.edition}
+            </span>
+          )}
+        </span>
+        {selected && (
+          <span className="h-4 w-4 rounded-full bg-cl-primary-solid text-white inline-flex items-center justify-center shrink-0">
+            <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-cl-text-secondary mt-1">{opt.description}</p>
+    </button>
+  );
+}
+
 export default function AppearanceSettingsPage() {
   const { user } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { addToast } = useToast();
 
   const activeThemeLabel =
-    THEME_OPTIONS.find((opt) => opt.value === theme)?.label ?? 'System';
+    ALL_THEME_OPTIONS.find((opt) => opt.value === theme)?.label ?? 'System';
 
   async function handleThemeChange(nextTheme: ThemeMode) {
     setTheme(nextTheme);
@@ -106,74 +239,56 @@ export default function AppearanceSettingsPage() {
   }
 
   return (
-    <Card padding="lg">
-      <CardHeader>
-        <CardTitle>Appearance</CardTitle>
-        <CardDescription>
-          Choose how Craftline looks across your workspace. Active theme:{' '}
-          <span className="font-medium text-cl-text-primary">{activeThemeLabel}</span>
-          {theme === 'system' ? ` (${resolvedTheme})` : ''}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {THEME_OPTIONS.map((opt) => {
-            const Icon = opt.icon;
-            const selected = theme === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => handleThemeChange(opt.value)}
-                className={`text-left p-3 rounded-[var(--cl-radius-lg)] border transition-colors cursor-pointer ${
-                  selected
-                    ? 'border-cl-primary bg-cl-primary-10/45 ring-2 ring-cl-primary/25'
-                    : 'border-cl-border bg-cl-bg/40 hover:border-cl-primary/40 hover:bg-cl-surface'
-                }`}
-              >
-                <div
-                  className={`h-16 rounded-[var(--cl-radius-md)] border border-cl-border/70 overflow-hidden mb-3 flex ${opt.previewBg} ${opt.previewText}`}
-                >
-                  <div
-                    className={`w-6 shrink-0 ${opt.previewSidebar} flex flex-col gap-1 p-1.5`}
-                  >
-                    <span className={`h-1 w-3 rounded-full ${opt.previewAccent}`} />
-                    <span className="h-1 w-3 rounded-full bg-current opacity-25" />
-                    <span className="h-1 w-2.5 rounded-full bg-current opacity-20" />
-                  </div>
-                  <div className="flex-1 p-2 flex flex-col justify-between">
-                    <div className="flex items-center gap-1">
-                      <span className={`h-1.5 w-1.5 rounded-full ${opt.previewAccent}`} />
-                      <span className="h-1 w-8 rounded-full bg-current opacity-25" />
-                    </div>
-                    <div className={`h-5 rounded-[4px] border ${opt.previewCard} px-1.5 flex items-center`}>
-                      <span className="h-1 w-7 rounded-full bg-current opacity-25" />
-                    </div>
-                  </div>
-                </div>
+    <div className="flex flex-col gap-6">
+      <Card padding="lg">
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+          <CardDescription>
+            Choose how Craftline looks across your workspace without altering or resetting any live
+            business data. Active theme:{' '}
+            <span className="font-medium text-cl-text-primary">{activeThemeLabel}</span>
+            {theme === 'system' ? ` (${resolvedTheme})` : ''}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-cl-text-secondary mb-3">
+              Core &amp; Studio Editions
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {STANDARD_THEME_OPTIONS.map((opt) => (
+                <ThemeOptionCard
+                  key={opt.value}
+                  opt={opt}
+                  selected={theme === opt.value}
+                  onSelect={handleThemeChange}
+                />
+              ))}
+            </div>
+          </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-medium text-cl-text-primary">
-                    <Icon
-                      className="h-3.5 w-3.5 text-cl-primary-deep"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    {opt.label}
-                  </span>
-                  {selected && (
-                    <span className="h-4 w-4 rounded-full bg-cl-primary-solid text-white inline-flex items-center justify-center">
-                      <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-cl-text-secondary mt-1">{opt.description}</p>
-              </button>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+          <div className="pt-4 border-t border-cl-border">
+            <div className="mb-3">
+              <p className="text-xs font-medium uppercase tracking-wider text-cl-text-secondary">
+                Luxury Editions
+              </p>
+              <p className="text-xs text-cl-text-secondary mt-0.5">
+                Editorial, architectural, and precision industrial systems crafted for focused enterprise workflows.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {LUXURY_THEME_OPTIONS.map((opt) => (
+                <ThemeOptionCard
+                  key={opt.value}
+                  opt={opt}
+                  selected={theme === opt.value}
+                  onSelect={handleThemeChange}
+                />
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

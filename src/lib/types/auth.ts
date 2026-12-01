@@ -1,4 +1,5 @@
 import type { User as FirebaseUser } from 'firebase/auth';
+import type { ThemeMode } from '@/lib/theme/theme-config';
 
 export interface AuthUser {
   uid: string;
@@ -23,7 +24,7 @@ export interface UserProfile {
 }
 
 export interface UserPreferences {
-  theme: 'light' | 'dark' | 'system' | 'obsidian' | 'porcelain' | 'espresso';
+  theme: ThemeMode;
   sidebarCollapsed: boolean;
   lastWorkspaceId: string | null;
   lastOrganizationId: string | null;

@@ -1,12 +1,13 @@
+export type CustomThemeMode = 'obsidian' | 'porcelain' | 'espresso';
+
+export type LuxuryThemeMode = 'atelier' | 'epure' | 'forma';
+
 export type ThemeMode =
   | 'light'
   | 'dark'
   | 'system'
-  | 'obsidian'
-  | 'porcelain'
-  | 'espresso';
-
-export type CustomThemeMode = 'obsidian' | 'porcelain' | 'espresso';
+  | CustomThemeMode
+  | LuxuryThemeMode;
 
 export const VALID_THEMES: readonly ThemeMode[] = [
   'light',
@@ -15,12 +16,21 @@ export const VALID_THEMES: readonly ThemeMode[] = [
   'obsidian',
   'porcelain',
   'espresso',
+  'atelier',
+  'epure',
+  'forma',
 ];
 
 export const CUSTOM_THEMES: readonly CustomThemeMode[] = [
   'obsidian',
   'porcelain',
   'espresso',
+];
+
+export const LUXURY_THEMES: readonly LuxuryThemeMode[] = [
+  'atelier',
+  'epure',
+  'forma',
 ];
 
 export const LEGACY_THEME_MAP: Record<string, CustomThemeMode> = {
@@ -46,11 +56,27 @@ export function isCustomTheme(theme: ThemeMode): theme is CustomThemeMode {
   return CUSTOM_THEMES.includes(theme as CustomThemeMode);
 }
 
+export function isLuxuryTheme(theme: ThemeMode): theme is LuxuryThemeMode {
+  return LUXURY_THEMES.includes(theme as LuxuryThemeMode);
+}
+
+export function isEnhancedTheme(theme: ThemeMode): boolean {
+  return isCustomTheme(theme) || isLuxuryTheme(theme);
+}
+
 export function resolveColorMode(
   theme: ThemeMode,
   systemPrefersDark: boolean
 ): 'light' | 'dark' {
   if (theme === 'system') return systemPrefersDark ? 'dark' : 'light';
-  if (theme === 'dark' || theme === 'obsidian' || theme === 'espresso') return 'dark';
+  if (
+    theme === 'dark' ||
+    theme === 'obsidian' ||
+    theme === 'espresso' ||
+    theme === 'atelier' ||
+    theme === 'forma'
+  ) {
+    return 'dark';
+  }
   return 'light';
 }

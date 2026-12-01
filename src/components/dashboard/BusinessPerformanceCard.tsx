@@ -526,7 +526,7 @@ export function BusinessPerformanceCard({
               viewBox={`0 0 ${svgW} ${svgH}`}
               role="img"
               aria-label={`${activeMetric?.label ?? 'Business metric'} ${activeGranularity} chart`}
-              className="w-full h-56 overflow-visible"
+              className="cl-chart-svg w-full h-56 overflow-visible"
             >
               <defs>
                 <linearGradient id={`area-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
@@ -586,6 +586,7 @@ export function BusinessPerformanceCard({
                   strokeWidth="2.25"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  className="cl-chart-line"
                 />
               )}
 

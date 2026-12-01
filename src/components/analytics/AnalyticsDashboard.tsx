@@ -100,7 +100,7 @@ function BreakdownCard({
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-cl-border/40 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-cl-primary-deep transition-all duration-300"
+                    className="cl-progress-fill h-full rounded-full bg-cl-primary-deep transition-all duration-300"
                     style={{ width: `${Math.max(4, Math.min(100, item.percent))}%` }}
                   />
                 </div>
@@ -144,7 +144,7 @@ function TrendChart({
                 </div>
               )}
               <div
-                className={`w-full max-w-[34px] rounded-t-md transition-all duration-200 ${
+                className={`cl-chart-bar w-full max-w-[34px] rounded-t-md transition-all duration-200 ${
                   val > 0
                     ? isHovered
                       ? 'bg-cl-primary-hover'

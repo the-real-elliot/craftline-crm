@@ -33,7 +33,7 @@ export function CardHeader({ className = '', children, ...props }: HTMLAttribute
 export function CardTitle({ className = '', children, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={`text-base font-semibold tracking-[-0.01em] text-cl-text-primary ${className}`}
+      className={`cl-card-title text-base font-semibold tracking-[-0.01em] text-cl-text-primary ${className}`}
       {...props}
     >
       {children}
